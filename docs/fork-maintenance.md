@@ -166,3 +166,66 @@ fork 增量（单文件专辑歌词识别及 fork 专属修复），双语。
   打印。
 - fork 构建的遥测不回连上游；没有 R2 镜像、Discord 公告和 itch.io
   推送。
+
+### Local packaging fallback / 本地打包兜底
+
+If macOS runners stay queued through repeated auto-retries (jobs
+cancelled in the queue at ~15 minutes), package locally on the
+maintainer's Mac with the same inputs and upload with `gh`:
+
+1. Check out the exact tagged commit; import the fork signing
+   certificate from the local secret backup into a temporary keychain
+   (same "Lyrimuse Release Signing" identity as Actions).
+2. Fetch media-control (`lyrimuse/scripts/fetch-media-control.sh
+   arm64_sonoma`), install `xz` (and `dmgbuild` if available), then
+   `LYRIMUSE_VERSION=<version> ./lyrimuse/package.sh` — the same script
+   Actions runs; it produces the 9 release assets plus symbols in
+   `lyrimuse/dist/`.
+3. Generate `appcast.xml` exactly as the workflow's publish job does
+   (two items, arm64 first with `hardwareRequirements`, enclosures
+   under this repo's `releases/download/<tag>/`), sign both archives
+   with the fork Sparkle private key via `sign_update`, and validate
+   with `.github/scripts/check_appcast.py --deltas <empty file>`.
+4. Create the Release with `gh release create <tag>` using the display
+   notes (`compose_release_notes.py` output) and upload the 9 assets
+   plus `appcast.xml` (symbols stay local). If a release already
+   exists, upload with `--clobber` instead of creating a duplicate.
+5. Verify: asset names/sizes on the Release, checksums,
+   `releases/latest/download/appcast.xml` enclosures and signatures,
+   and the app's version/`SUFeedURL` inside the archive.
+
+Conflict safety: cancel the in-flight Actions run before publishing
+locally. If an Actions run still reaches Publish afterwards, its
+"Make sure the release is still unpublished" gate
+(`check_release_unpublished.sh`) fails before anything uploads, so
+locally published assets are never overwritten; that run failing is
+expected and harmless. The same fallback applies to daily-sync
+prereleases when the queue times out.
+
+若 macOS runner 多轮自动重试仍排队超时（job 排队约 15 分钟被取消），
+在维护者的 Mac 上用相同输入本地打包并用 `gh` 上传：
+
+1. 切到 tag 指向的确切提交；从本地密钥备份把 fork 签名证书导入临时
+   钥匙串（与 Actions 同一个 "Lyrimuse Release Signing" 身份）。
+2. 取 media-control（`lyrimuse/scripts/fetch-media-control.sh
+   arm64_sonoma`），装好 `xz`（有条件再装 `dmgbuild`），然后跑
+   `LYRIMUSE_VERSION=<版本> ./lyrimuse/package.sh`——与 Actions 同一
+   脚本，产出 9 个发布资产加符号包到 `lyrimuse/dist/`。
+3. 按 workflow publish job 的同一方法生成 `appcast.xml`（两个 item，
+   arm64 在前带 `hardwareRequirements`，enclosure 指向本仓库
+   `releases/download/<tag>/`），用 fork Sparkle 私钥经
+   `sign_update` 签两个更新包，并用
+   `.github/scripts/check_appcast.py --deltas <空文件>` 校验。
+4. 用 `gh release create <tag>` 建 Release（说明用
+   `compose_release_notes.py` 的展示说明），上传 9 个资产加
+   `appcast.xml`（符号包只留本地）。Release 已存在则
+   `--clobber` 补齐/覆盖，不重复创建。
+5. 验证：Release 资产名称/大小、校验和、
+   `releases/latest/download/appcast.xml` 的 enclosure 与签名、
+   包内 App 版本与 `SUFeedURL`。
+
+冲突安全：本地发布前先取消在飞的 Actions run。若之后仍有 Actions
+run 走到 Publish，其 "Make sure the release is still unpublished"
+闸门（`check_release_unpublished.sh`）会在上传任何东西之前失败，
+本地发布的资产不会被覆盖；该 run 失败是预期且无害的。每日同步预
+发布排队超时时同样适用此兜底。
