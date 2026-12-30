@@ -10,7 +10,8 @@ on:
   pull_request:
   workflow_call:
     inputs:
-      # 发布不带实时活动附加件时传 off,跳过下面那个作业。别的触发方式没有这个输入,照常编。
+      # fork:默认 off。直接 push/PR 触发时没有这个输入(inputs 为空),下面作业只在显式 require 时跑,
+      # 免得 xcode-27 标签在 fork 里不存在、永远排队。
       live-activity:
         type: string
         default: off
@@ -31,7 +32,7 @@ jobs:
   # 在这里编一遍,免得发版时才发现编不过;产物不留。
   live-activity:
     name: 编译实时活动附加件
-    if: inputs.live-activity != 'off'
+    if: inputs.live-activity == 'require'
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
