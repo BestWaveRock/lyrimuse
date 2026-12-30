@@ -7,7 +7,7 @@ import Foundation
 /// 要同步的真源。这里只做"按界面语言挑哪份 README、拼哪个锚点"这一个纯判断;打开动作在 App 侧
 /// `LegalNotices`,两处入口(设置「关于」页、引导欢迎页)都走它。
 public enum LegalNoticeLinks {
-    public static let repo = "https://github.com/Yudaotor/lyrimuse"
+    public static let repo = "https://github.com/BestWaveRock/lyrimuse"
 
     /// 随包分发的 THIRD_PARTY_LICENSES 在 GitHub 上的同一份;包里那份打不开时的兜底。
     public static let thirdPartyLicensesOnGitHub = URL(string: repo + "/blob/main/THIRD_PARTY_LICENSES")!
@@ -23,49 +23,49 @@ public enum LegalNoticeLinks {
         var components = URLComponents(string: repo)!
         let lang = language.lowercased()
         if lang.hasPrefix("zh") {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.zh-CN.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.zh-CN.md"
             components.fragment = "许可与版权说明"
         } else if lang == "ja" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.ja.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.ja.md"
             components.fragment = "ライセンスと著作権"
         } else if lang == "ko" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.ko.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.ko.md"
             components.fragment = "라이선스-및-저작권"
         } else if lang == "es" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.es.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.es.md"
             components.fragment = "licencia-y-derechos-de-autor"
         } else if lang == "fr" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.fr.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.fr.md"
             components.fragment = "licence-et-droits-dauteur"
         } else if lang == "de" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.de.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.de.md"
             components.fragment = "lizenz-und-urheberrecht"
         } else if lang == "it" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.it.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.it.md"
             components.fragment = "licenza-e-diritti-dautore"
         } else if lang == "pt-br" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.pt-BR.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.pt-BR.md"
             components.fragment = "licença-e-direitos-autorais"
         } else if lang == "vi" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.vi.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.vi.md"
             components.fragment = "giấy-phép-và-bản-quyền"
         } else if lang == "ru" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.ru.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.ru.md"
             components.fragment = "лицензия-и-авторские-права"
         } else if lang == "uk" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.uk.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.uk.md"
             components.fragment = "ліцензія-та-авторські-права"
         } else if lang == "th" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.th.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.th.md"
             components.fragment = "สัญญาอนุญาตและลิขสิทธิ์"
         } else if lang == "tr" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.tr.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.tr.md"
             components.fragment = "lisans-ve-telif-hakkı"
         } else if lang == "hi" {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.hi.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.hi.md"
             components.fragment = "लाइसेंस-और-कॉपीराइट"
         } else {
-            components.path = "/Yudaotor/lyrimuse/blob/main/README.md"
+            components.path = "/BestWaveRock/lyrimuse/blob/main/README.md"
             components.fragment = "license-and-copyright"
         }
         return components.url!

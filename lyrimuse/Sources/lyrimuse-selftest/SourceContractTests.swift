@@ -3784,7 +3784,7 @@ func runSourceContractSurfaceTests() {
         }
         let env = FeedbackLinks.Environment(appVersion: "1.9.0 (Apple Silicon)", macOSVersion: "27.0.1", player: "QQ 音乐")
         let chooser = FeedbackLinks.newIssueURL(env)
-        expectEqual(chooser.path, "/Yudaotor/lyrimuse/issues/new/choose", "反馈链接: 进 issue 模板选择页")
+        expectEqual(chooser.path, "/BestWaveRock/lyrimuse/issues/new/choose", "反馈链接: 进 fork 仓库的 issue 模板选择页")
         expectEqual(query(chooser), ["version": "1.9.0 (Apple Silicon)", "macos": "27.0.1", "player": "QQ 音乐"],
                     "反馈链接: 版本、系统、播放器按表单字段 id 带上,原样解得回来")
         let bare = FeedbackLinks.newIssueURL(.init(appVersion: "1.9.0 (Intel)", macOSVersion: "14.6.1"))
@@ -3793,7 +3793,7 @@ func runSourceContractSurfaceTests() {
         expectEqual(plus.absoluteString.contains("player=Player%2B"), true, "反馈链接: 「+」编成 %2B")
         let lyrics = FeedbackLinks.lyricsIssueURL(.init(song: "Flavor", artist: "Khalil Fong", source: "汽水音乐",
                                                         answered: "汽水音乐、酷我音乐"), environment: env)
-        expectEqual(lyrics.path, "/Yudaotor/lyrimuse/issues/new", "反馈链接: 歌词类表单不经选择页")
+        expectEqual(lyrics.path, "/BestWaveRock/lyrimuse/issues/new", "反馈链接: fork 仓库的歌词类表单不经选择页")
         expectEqual(query(lyrics), ["template": "2-lyrics.yml", "title": "[Lyrics] Title: Flavor · Artist: Khalil Fong", "song": "Flavor",
                                     "artist": "Khalil Fong", "player": "QQ 音乐", "source": "汽水音乐",
                                     "answered": "汽水音乐、酷我音乐", "version": "1.9.0 (Apple Silicon)"],
@@ -3813,31 +3813,27 @@ func runSourceContractSurfaceTests() {
         expectEqual(query(mail)["subject"], "Lyrimuse 反馈", "反馈链接: 邮件主题原样带上")
         expectEqual(query(mail)["body"]?.hasSuffix("Lyrimuse 1.9.0 (Apple Silicon) · macOS 27.0.1 · QQ 音乐"), true,
                     "反馈链接: 邮件正文末尾带版本、系统、播放器")
-        expectEqual(FeedbackLinks.helpURL.absoluteString, "https://github.com/Yudaotor/lyrimuse/discussions/categories/q-a",
-                    "反馈链接: 使用求助进讨论区问答分类")
+        expectEqual(FeedbackLinks.helpURL.absoluteString, "https://github.com/BestWaveRock/lyrimuse/discussions/categories/q-a",
+                    "反馈链接: 使用求助进 fork 仓库讨论区问答分类")
+        expectEqual(FeedbackLinks.repositoryURL.absoluteString, "https://github.com/BestWaveRock/lyrimuse",
+                    "反馈链接: 仓库页(point star 入口)开 fork 仓库")
         expectEqual(["en", "zh-hans", "zh-hant", "ja", "ko", "es", "fr", "de", "it", "pt-br", "vi", "ru", "uk", "th", "tr", "hi", "pl"].map { FeedbackLinks.featureListURL(language: $0).absoluteString },
-                    ["https://yudaotor.github.io/lyrimuse/features/", "https://yudaotor.github.io/lyrimuse/zh/features/",
-                     "https://yudaotor.github.io/lyrimuse/zh-Hant/features/", "https://yudaotor.github.io/lyrimuse/ja/features/",
-                     "https://yudaotor.github.io/lyrimuse/ko/features/", "https://yudaotor.github.io/lyrimuse/es/features/",
-                     "https://yudaotor.github.io/lyrimuse/fr/features/", "https://yudaotor.github.io/lyrimuse/de/features/",
-                     "https://yudaotor.github.io/lyrimuse/it/features/", "https://yudaotor.github.io/lyrimuse/pt-BR/features/", "https://yudaotor.github.io/lyrimuse/vi/features/", "https://yudaotor.github.io/lyrimuse/ru/features/", "https://yudaotor.github.io/lyrimuse/uk/features/", "https://yudaotor.github.io/lyrimuse/th/features/",
-                     "https://yudaotor.github.io/lyrimuse/tr/features/", "https://yudaotor.github.io/lyrimuse/hi/features/", "https://yudaotor.github.io/lyrimuse/features/"],
-                    "反馈链接: 功能清单按界面语言开落地页对应的那一份,认不出的语言开英文")
+                    ["feature-list.md", "feature-list.zh-CN.md", "feature-list.zh-Hant.md", "feature-list.ja.md",
+                     "feature-list.ko.md", "feature-list.es.md", "feature-list.fr.md", "feature-list.de.md",
+                     "feature-list.it.md", "feature-list.pt-BR.md", "feature-list.vi.md", "feature-list.ru.md",
+                     "feature-list.uk.md", "feature-list.th.md", "feature-list.tr.md", "feature-list.hi.md",
+                     "feature-list.md"].map { "https://github.com/BestWaveRock/lyrimuse/blob/main/docs/" + $0 },
+                    "反馈链接: 功能清单按界面语言开 fork 仓库 docs/feature-list*.md 对应的那一份,认不出的语言开英文")
         expectEqual(["en", "zh-hans", "zh-hant", "ja", "ko", "es", "fr", "de", "it", "pt-br", "vi", "ru", "uk", "th", "tr", "hi", "pl"].map { FeedbackLinks.websiteURL(language: $0).absoluteString },
-                    ["https://yudaotor.github.io/lyrimuse/", "https://yudaotor.github.io/lyrimuse/zh/",
-                     "https://yudaotor.github.io/lyrimuse/zh-Hant/", "https://yudaotor.github.io/lyrimuse/ja/",
-                     "https://yudaotor.github.io/lyrimuse/ko/", "https://yudaotor.github.io/lyrimuse/es/",
-                     "https://yudaotor.github.io/lyrimuse/fr/", "https://yudaotor.github.io/lyrimuse/de/", "https://yudaotor.github.io/lyrimuse/it/",
-                     "https://yudaotor.github.io/lyrimuse/pt-BR/", "https://yudaotor.github.io/lyrimuse/vi/", "https://yudaotor.github.io/lyrimuse/ru/", "https://yudaotor.github.io/lyrimuse/uk/", "https://yudaotor.github.io/lyrimuse/th/", "https://yudaotor.github.io/lyrimuse/tr/", "https://yudaotor.github.io/lyrimuse/hi/", "https://yudaotor.github.io/lyrimuse/"],
-                    "反馈链接: 官网按界面语言开落地页对应的那一份,认不出的语言开英文")
-        let changelogDirs = ["", "zh/", "zh-Hant/", "ja/", "ko/", "es/", "fr/", "de/", "it/", "pt-BR/", "vi/", "ru/", "uk/", "th/", "tr/", "hi/", ""]
+                    Array(repeating: "https://github.com/BestWaveRock/lyrimuse", count: 17),
+                    "反馈链接: 官网恒开 fork 仓库根,不分界面语言、不去原作者落地页")
         expectEqual(["en", "zh-hans", "zh-hant", "ja", "ko", "es", "fr", "de", "it", "pt-br", "vi", "ru", "uk", "th", "tr", "hi", "pl"].map {
                         FeedbackLinks.changelogURL(language: $0, version: "1.15.1").absoluteString },
-                    changelogDirs.map { "https://yudaotor.github.io/lyrimuse/\($0)changelog/#v1.15.1" },
-                    "反馈链接: 更新日志按界面语言开落地页那一份、带这一版的锚点,认不出的语言开英文")
+                    Array(repeating: "https://github.com/BestWaveRock/lyrimuse/releases/tag/v1.15.1", count: 17),
+                    "反馈链接: 更新日志正式版开 fork 仓库对应版本的 Release 页,不分界面语言")
         expectEqual(["1.16.0-beta.1", "", "1.15.", "dev"].map { FeedbackLinks.changelogURL(language: "de", version: $0).absoluteString },
-                    Array(repeating: "https://yudaotor.github.io/lyrimuse/de/changelog/", count: 4),
-                    "反馈链接: 测试版、空版本、不像版本号的不带锚点,只开页面顶部")
+                    Array(repeating: "https://github.com/BestWaveRock/lyrimuse/releases", count: 4),
+                    "反馈链接: 测试版、空版本、不像版本号的开 fork 仓库 Releases 列表")
         // 捐赠页认得的语言代码(Yudaotor/donate 的 index.html 字典键),每种界面语言都要落到其中一个、互不相同。
         let donatePageCodes: Set<String> = ["zh-Hans", "zh-Hant", "en", "ja", "ko", "es", "fr", "de", "it", "pt-BR", "vi", "ru",
                                             "uk", "th", "tr", "hi"]
@@ -4017,55 +4013,55 @@ func runSourceContractSurfaceTests() {
     // ④ build.sh 还在把 THIRD_PARTY_LICENSES 拷进包、CI 还在跑声明覆盖检查。
     do {
         let en = LegalNoticeLinks.usageNoticeURL(language: "en")
-        expectEqual(en.absoluteString, "https://github.com/Yudaotor/lyrimuse/blob/main/README.md#license-and-copyright",
+        expectEqual(en.absoluteString, "https://github.com/BestWaveRock/lyrimuse/blob/main/README.md#license-and-copyright",
                     "版权说明: 英文界面开英文 README 的 License and Copyright 一节")
         let hans = LegalNoticeLinks.usageNoticeURL(language: "zh-hans")
         expectEqual(hans.absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.zh-CN.md#%E8%AE%B8%E5%8F%AF%E4%B8%8E%E7%89%88%E6%9D%83%E8%AF%B4%E6%98%8E",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.zh-CN.md#%E8%AE%B8%E5%8F%AF%E4%B8%8E%E7%89%88%E6%9D%83%E8%AF%B4%E6%98%8E",
                     "版权说明: 简体界面开中文 README 的「许可与版权说明」,锚点百分号编码")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "zh-hant"), hans, "版权说明: 繁体界面跟简体开同一份中文 README")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "system"), en, "版权说明: 认不出的取值当英文")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "ja").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.ja.md#%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9%E3%81%A8%E8%91%97%E4%BD%9C%E6%A8%A9",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.ja.md#%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9%E3%81%A8%E8%91%97%E4%BD%9C%E6%A8%A9",
                     "版权说明: 日文界面开日文 README 的「ライセンスと著作権」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "ko").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.ko.md#%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-%EB%B0%8F-%EC%A0%80%EC%9E%91%EA%B6%8C",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.ko.md#%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-%EB%B0%8F-%EC%A0%80%EC%9E%91%EA%B6%8C",
                     "版权说明: 韩文界面开韩文 README 的「라이선스 및 저작권」,空格在锚点里是连字符")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "es").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.es.md#licencia-y-derechos-de-autor",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.es.md#licencia-y-derechos-de-autor",
                     "版权说明: 西语界面开西语 README 的「Licencia y derechos de autor」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "fr").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.fr.md#licence-et-droits-dauteur",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.fr.md#licence-et-droits-dauteur",
                     "版权说明: 法语界面开法语 README 的「Licence et droits d’auteur」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "de").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.de.md#lizenz-und-urheberrecht",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.de.md#lizenz-und-urheberrecht",
                     "版权说明: 德语界面开德语 README 的「Lizenz und Urheberrecht」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "it").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.it.md#licenza-e-diritti-dautore",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.it.md#licenza-e-diritti-dautore",
                     "版权说明: 意大利语界面开意大利语 README 的「Licenza e diritti d’autore」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "pt-br").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.pt-BR.md#licen%C3%A7a-e-direitos-autorais",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.pt-BR.md#licen%C3%A7a-e-direitos-autorais",
                     "版权说明: 巴西葡语界面开巴西葡语 README 的「Licença e direitos autorais」")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "vi").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.vi.md#gi%E1%BA%A5y-ph%C3%A9p-v%C3%A0-b%E1%BA%A3n-quy%E1%BB%81n",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.vi.md#gi%E1%BA%A5y-ph%C3%A9p-v%C3%A0-b%E1%BA%A3n-quy%E1%BB%81n",
                     "版权说明: 越南语界面开越南语 README 的「Giấy phép và bản quyền」(GitHub 锚点保留声调字母)")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "ru").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.ru.md#%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-%D0%B8-%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D1%81%D0%BA%D0%B8%D0%B5-%D0%BF%D1%80%D0%B0%D0%B2%D0%B0",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.ru.md#%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-%D0%B8-%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D1%81%D0%BA%D0%B8%D0%B5-%D0%BF%D1%80%D0%B0%D0%B2%D0%B0",
                     "版权说明: 俄语界面开俄语 README 的「Лицензия и авторские права」(GitHub 锚点把西里尔字母转小写、保留原字母)")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "uk").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.uk.md#%D0%BB%D1%96%D1%86%D0%B5%D0%BD%D0%B7%D1%96%D1%8F-%D1%82%D0%B0-%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D1%81%D1%8C%D0%BA%D1%96-%D0%BF%D1%80%D0%B0%D0%B2%D0%B0",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.uk.md#%D0%BB%D1%96%D1%86%D0%B5%D0%BD%D0%B7%D1%96%D1%8F-%D1%82%D0%B0-%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D1%81%D1%8C%D0%BA%D1%96-%D0%BF%D1%80%D0%B0%D0%B2%D0%B0",
                     "版权说明: 乌克兰语界面开乌克兰语 README 的「Ліцензія та авторські права」(GitHub 锚点转小写、保留西里尔字母)")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "th").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.th.md#%E0%B8%AA%E0%B8%B1%E0%B8%8D%E0%B8%8D%E0%B8%B2%E0%B8%AD%E0%B8%99%E0%B8%B8%E0%B8%8D%E0%B8%B2%E0%B8%95%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%A5%E0%B8%B4%E0%B8%82%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4%E0%B9%8C",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.th.md#%E0%B8%AA%E0%B8%B1%E0%B8%8D%E0%B8%8D%E0%B8%B2%E0%B8%AD%E0%B8%99%E0%B8%B8%E0%B8%8D%E0%B8%B2%E0%B8%95%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%A5%E0%B8%B4%E0%B8%82%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4%E0%B9%8C",
                     "版权说明: 泰语界面开泰语 README 的「สัญญาอนุญาตและลิขสิทธิ์」(GitHub 锚点保留泰文的元音和声调符号)")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "tr").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.tr.md#lisans-ve-telif-hakk%C4%B1",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.tr.md#lisans-ve-telif-hakk%C4%B1",
                     "版权说明: 土耳其语界面开土耳其语 README 的「Lisans ve telif hakkı」(GitHub 锚点转小写、保留无点 ı)")
         expectEqual(LegalNoticeLinks.usageNoticeURL(language: "hi").absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/README.hi.md#%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-%E0%A4%94%E0%A4%B0-%E0%A4%95%E0%A5%89%E0%A4%AA%E0%A5%80%E0%A4%B0%E0%A4%BE%E0%A4%87%E0%A4%9F",
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/README.hi.md#%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-%E0%A4%94%E0%A4%B0-%E0%A4%95%E0%A5%89%E0%A4%AA%E0%A5%80%E0%A4%B0%E0%A4%BE%E0%A4%87%E0%A4%9F",
                     "版权说明: 印地语界面开印地语 README 的「लाइसेंस और कॉपीराइट」(GitHub 锚点保留天城文的元音符号)")
         expectEqual(LegalNoticeLinks.thirdPartyLicensesOnGitHub.absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/THIRD_PARTY_LICENSES", "版权说明: 第三方许可的 GitHub 兜底指向仓库根那份")
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/THIRD_PARTY_LICENSES", "版权说明: 第三方许可的 GitHub 兜底指向 fork 仓库根那份")
 
         let packageDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()  // …/lyrimuse(包目录)
@@ -6380,46 +6376,53 @@ func runSourceContractSettingsTests() {
                     && packageSh.contains("*.tar.xz) /usr/bin/tar -zxC \"$out\" < \"$archive\" ;;"), true,
                     "发布链路: 更新包是 tar.xz,换大字典、按架构选滤镜,自检按 Sparkle 的解法解")
         expectEqual(yml.contains("command -v xz || brew install xz"), true, "发布链路: CI 先备好 xz 命令行")
-        // 增量更新:生成失败不拦发布,appcast 列的增量跟生成的一致,上传、核对、镜像都按同一份 deltas.txt。
-        if let deltasAt = yml.range(of: "- name: Generate delta updates")?.lowerBound,
-           let packageAt = yml.range(of: "- name: Build + package release assets")?.lowerBound,
-           let appcastAt = yml.range(of: "- name: Generate signed appcast")?.lowerBound {
-            expectEqual(packageAt < deltasAt && deltasAt < appcastAt, true, "增量更新: 打包之后、写 appcast 之前生成")
-            let step = String(yml[deltasAt..<appcastAt])
-            expectEqual(step.contains("continue-on-error: true") && step.contains("make_deltas.py --tag"), true,
-                        "增量更新: 生成失败不拦发布")
-        } else {
-            expectEqual(false, true, "增量更新: release.yml 有生成增量那一步")
-        }
-        expectEqual(yml.contains("--deltas \"$DELTA_DIR/deltas.txt\"")
-                    && yml.components(separatedBy: "done < \"$RUNNER_TEMP/deltas/deltas.txt\"").count - 1 == 3, true,
-                    "增量更新: appcast 自检、传 R2、上线探测、R2 镜像都按同一份 deltas.txt")
-        // 增量包和崩溃符号包只放 R2,GitHub Release 只留 9 个包加 appcast.xml(15 章决策 170、190)。
-        if let r2DeltasAt = yml.range(of: "- name: Upload delta updates to R2")?.lowerBound,
-           let r2SymbolsAt = yml.range(of: "- name: Upload crash-report symbols to R2")?.lowerBound,
-           let deltasAt = yml.range(of: "- name: Generate delta updates")?.lowerBound,
+        // fork 不发增量包、不传 R2:release.yml 里没有生成增量、传增量、传符号到 R2 的步骤,
+        // appcast 自检拿到的是空的增量清单;崩溃符号只留 workflow artifact。
+        expectEqual(["- name: Generate delta updates", "make_deltas.py", "- name: Upload delta updates to R2",
+                     "- name: Upload crash-report symbols to R2", "- name: Mirror to R2", "mirror_to_r2.py",
+                     "- name: Announce on Discord", "itch.io", "dl.yudaotor.me", "Yudaotor"].filter { yml.contains($0) }, [],
+                    "fork 发布: release.yml 不含增量 / R2 / Discord 公告 / itch 步骤,也不指向原作者镜像或仓库")
+        expectEqual(yml.contains(": > \"$RUNNER_TEMP/no-deltas.txt\"")
+                    && yml.components(separatedBy: "--deltas \"$RUNNER_TEMP/no-deltas.txt\"").count - 1 == 1
+                    && !yml.contains("DELTA_DIR") && !yml.contains("deltas/deltas.txt"), true,
+                    "fork 发布: appcast 自检按空增量清单判,不生成也不引用 deltas.txt")
+        expectEqual(yml.contains("DOWNLOAD_URL=\"https://github.com/${{ github.repository }}/releases/download/${TAG}/${UPDATE_NAME}\"")
+                    && yml.contains("INTEL_DOWNLOAD_URL=\"https://github.com/${{ github.repository }}/releases/download/${TAG}/${INTEL_UPDATE_NAME}\"")
+                    && UpdateSource.githubDownloadBase == "https://github.com/BestWaveRock/lyrimuse/releases/download", true,
+                    "fork 发布: appcast enclosure 指当前(fork)仓库 tag 目录,跟 App 读的下载根一致")
+        expectEqual(yml.components(separatedBy: "runs-on: macos-15\n").count - 1 == 3
+                    && yml.components(separatedBy: "DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer").count - 1 == 3
+                    && yml.contains("LYRIMUSE_LIVE_ACTIVITY: off"), true,
+                    "fork 发布: slice / build / publish 三个作业都是 macos-15 + Xcode 26.3,Live Activity 默认关")
+        // 崩溃符号包只留 workflow artifact,GitHub Release 只留 9 个包加 appcast.xml。
+        if let symbolsAt = yml.range(of: "- name: Keep crash-report symbols as a workflow artifact")?.lowerBound,
            let appcastAt = yml.range(of: "- name: Generate signed appcast")?.lowerBound,
            let draftAt = yml.range(of: "- name: Create GitHub Release")?.lowerBound,
            let verifyDraftAt = yml.range(of: "- name: Verify draft assets")?.lowerBound,
            let publishAt = yml.range(of: "- name: Publish")?.lowerBound {
-            expectEqual(deltasAt < r2DeltasAt && r2DeltasAt < appcastAt && r2SymbolsAt < draftAt, true,
-                        "R2 独有: 增量包在写 appcast 之前、符号包在建草稿之前传 R2")
-            let appcastStep = String(yml[appcastAt..<draftAt])
-            expectEqual(appcastStep.contains("[ \"${{ steps.r2deltas.outcome }}\" != \"success\" ]"), true,
-                        "R2 独有: 增量包没传上 R2 就不进 appcast")
+            expectEqual(symbolsAt < appcastAt && appcastAt < draftAt, true,
+                        "fork 发布: 符号包 artifact 在写 appcast、建草稿之前留好")
+            let symbolsStep = String(yml[symbolsAt..<appcastAt])
+            expectEqual(symbolsStep.contains("actions/upload-artifact@")
+                        && symbolsStep.contains("name: ${{ needs.tag.outputs.asset_base }}-symbols-attempt${{ github.run_attempt }}")
+                        && symbolsStep.contains("lyrimuse/dist/${{ needs.tag.outputs.symbols_base }}-arm64.zip")
+                        && symbolsStep.contains("lyrimuse/dist/${{ needs.tag.outputs.symbols_base }}-intel.zip")
+                        && symbolsStep.contains("if-no-files-found: error")
+                        && symbolsStep.contains("retention-days: 90"), true,
+                        "fork 发布: 符号包(arm64 + intel)存 workflow artifact 90 天,缺文件就失败")
             let draftStep = String(yml[draftAt..<verifyDraftAt])
             expectEqual(draftStep.contains(".delta") || draftStep.contains("symbols_base"), false,
-                        "R2 独有: 增量包和符号包不挂 GitHub Release")
+                        "fork 发布: 增量包和符号包不挂 GitHub Release")
             expectEqual(draftStep.components(separatedBy: "lyrimuse/dist/${{ needs.tag.outputs.asset_base }}").count - 1 == 9
-                        && draftStep.contains("appcast.xml"), true, "R2 独有: Release 只挂 9 个包加 appcast.xml")
+                        && draftStep.contains("appcast.xml"), true, "fork 发布: Release 只挂 9 个包加 appcast.xml")
             expectEqual(draftStep.components(separatedBy: "-universal.").count - 1 == 1 && draftStep.contains("-universal.dmg"), true,
                         "三个安装包: 兼容包只挂一个 dmg")
             let verifyDraft = String(yml[verifyDraftAt..<publishAt])
-            expectEqual(verifyDraft.contains("\"lyrimuse/dist/$BASE-universal.dmg\""), true, "三个安装包: 草稿核对也查兼容包的 dmg")
+            expectEqual(verifyDraft.contains("\"lyrimuse/dist/$BASE-universal.dmg\" appcast.xml)"), true, "三个安装包: 草稿核对也查兼容包的 dmg")
             expectEqual(verifyDraft.contains("jq '.assets | length'") && !verifyDraft.contains("symbols"), true,
-                        "R2 独有: 草稿核对卡死附件个数")
+                        "fork 发布: 草稿核对卡死附件个数,符号包不在 Release 里")
         } else {
-            expectEqual(false, true, "R2 独有: release.yml 有传增量包、传符号包两步")
+            expectEqual(false, true, "fork 发布: release.yml 有符号包 artifact、appcast、草稿、核对、公开五步")
         }
         // 三个安装包(15 章决策 190):一批切片组装,两个单架构包从兼容包切;Intel 包先在 Intel 机器上真启动过才许发布。
         expectEqual(["\"|arm64|zip tar.xz dmg|Lyrimuse\"", "\"-intel|x86_64|zip tar.xz dmg|Lyrimuse (Intel)\"",
@@ -6437,7 +6440,7 @@ func runSourceContractSettingsTests() {
                     "三个安装包: 缺架构、多架构都拦,打包前查一遍,每个归档解开再查一遍")
         if let launchAt = yml.range(of: "\n  intel-launch:\n")?.lowerBound,
            let publishJobAt = yml.range(of: "\n  publish:\n")?.lowerBound,
-           let generateDeltasAt = yml.range(of: "- name: Generate delta updates")?.lowerBound {
+           let symbolsArtifactAt = yml.range(of: "- name: Keep crash-report symbols as a workflow artifact")?.lowerBound {
             let launchJob = String(yml[launchAt..<max(launchAt, publishJobAt)])
             expectEqual(launchJob.contains("os: [macos-15-intel, macos-26-intel]") && !launchJob.contains("continue-on-error")
                         && launchJob.contains("check-app-launch.sh \"lyrimuse/dist/${{ needs.build.outputs.asset_base }}-intel.tar.xz\" x86_64\n")
@@ -6451,7 +6454,7 @@ func runSourceContractSettingsTests() {
             expectEqual(read("scripts/commit-checks.sh").contains("runner-gpu_test.sh")
                         && read(".github/workflows/ci.yml").contains("runner-gpu_test.sh"), true,
                         "三个安装包: 显卡判断的自测在提交校验和 CI 里跑")
-            expectEqual(publishJobAt < generateDeltasAt
+            expectEqual(publishJobAt < symbolsArtifactAt
                         && sourceHas(String(yml[publishJobAt...].prefix(900)), "needs: [tag, checks, live-activity, build, intel-launch]\nif: >-\n"
                                      + "!cancelled() && startsWith(github.ref, 'refs/tags/') && needs.tag.result == 'success' &&\n"
                                      + "(needs.tag.outputs.prebuilt != '' ||\n"
@@ -6468,35 +6471,34 @@ func runSourceContractSettingsTests() {
         expectEqual(read(".github/scripts/make_deltas.py").contains(mirrorBaseLine)
                     && read(".github/scripts/make_deltas.py").contains("default=MIRROR_BASE")
                     && read(".github/scripts/check_appcast.py").contains(mirrorBaseLine), true,
-                    "R2 独有: appcast 里的增量地址根、自检判的根 = App 读的 UpdateSource.mirrorBase")
+                    "fork 发布: 脚本常量 MIRROR_BASE 已 fork 化 = App 读的 UpdateSource.mirrorBase(fork 下载根)")
         expectEqual(yml.contains("<sparkle:channel>beta</sparkle:channel>"), true, "发布链路: 预发布 item 带 beta channel")
         expectEqual(yml.contains("scripts/build-version.sh"), true, "发布链路: tag 形态与构建号走同一份脚本")
         expectEqual(yml.contains("check_appcast.py appcast.xml --tag"), true, "发布链路: appcast 自检带 tag / 版本 / 预发布参数")
-        // R2 镜像(15 章决策 167):Release 公开之后才同步、失败不拦发布但要报出来;脚本里的公开地址跟 App 读的同一个前缀
+        // fork 无 R2 镜像:release.yml 不调 mirror_to_r2.py,公开之后只校验 fork 仓库的下载地址;
+        // 脚本文件保留但常量已 fork 化,就算被误跑也只会指向 fork 下载根。
         let mirrorScript = read(".github/scripts/mirror_to_r2.py")
-        let mirrorAt = yml.range(of: "- name: Mirror to R2")?.lowerBound
+        let publishReleaseAt = yml.range(of: "- name: Publish release")?.lowerBound
         let verifiedAt = yml.range(of: "- name: Verify published download URLs")?.lowerBound
-        expectEqual(mirrorAt != nil && verifiedAt != nil && verifiedAt! < mirrorAt!, true, "R2 镜像: 同步步排在公开下载地址校验之后")
-        expectEqual(yml.contains("python3 .github/scripts/mirror_to_r2.py --tag"), true, "R2 镜像: release.yml 调 mirror_to_r2.py")
-        if let m = mirrorAt {
-            let tail = String(yml[m...].prefix(1600))
-            expectEqual(tail.contains("continue-on-error: true"), true, "R2 镜像: 同步失败不拦发布")
-            expectEqual(tail.contains("steps.mirror.outcome == 'failure'") && tail.contains("::error"), true,
-                        "R2 镜像: 同步失败打 error 注解")
-        }
-        expectEqual(mirrorScript.contains("PUBLIC_BASE = \"\(UpdateSource.mirrorBase)\""), true,
-                    "R2 镜像: 脚本写进 appcast 的地址前缀 = App 读的 UpdateSource.mirrorBase")
-        expectEqual(mirrorScript.contains("(f\"{PREFIX}/symbols/{os.path.basename(p)}\", p)")
-                    && mirrorScript.contains("keys = s3.list_keys(f\"{PREFIX}/v\")"), true,
-                    "R2 独有: 符号包放 symbols/,不在 --keep 清理的 v* 目录里")
-        expectEqual(mirrorScript.contains("key = f\"{PREFIX}/{t}/appcast.xml\"")
-                    && mirrorScript.contains("targets = [] if prerelease else [\"latest\"]")
-                    && mirrorScript.contains("targets.append(\"beta\")")
+        expectEqual(publishReleaseAt != nil && verifiedAt != nil && publishReleaseAt! < verifiedAt!, true,
+                    "fork 发布: 公开下载地址校验排在 Release 公开之后")
+        expectEqual(yml.contains("mirror_to_r2.py") || yml.contains("- name: Mirror to R2"), false,
+                    "fork 发布: release.yml 不调 mirror_to_r2.py、不往 R2 同步")
+        expectEqual(yml.contains("BASE=\"https://github.com/${{ github.repository }}/releases/download/${TAG}\""), true,
+                    "fork 发布: 公开校验查的是当前(fork)仓库 tag 目录下的下载地址")
+        expectEqual(mirrorScript.contains("PUBLIC_BASE = \"\(UpdateSource.mirrorBase)\"")
+                    && mirrorScript.contains("GITHUB_DOWNLOAD = \"\(UpdateSource.githubDownloadBase)\""), true,
+                    "fork 发布: mirror 脚本的公开地址与 GitHub 下载根都已 fork 化 = App 读的两个根")
+        expectEqual(UpdateSource.feedURLString(for: .mirror, receiveBeta: true, cachedBetaFeed: nil) == nil
+                    && UpdateSource.feedURLString(for: .mirror, receiveBeta: false, cachedBetaFeed: nil) == nil
                     && UpdateSource.mirrorAppcastURL(beta: false).absoluteString == UpdateSource.mirrorBase + "/latest/appcast.xml"
                     && UpdateSource.mirrorAppcastURL(beta: true).absoluteString == UpdateSource.mirrorBase + "/beta/appcast.xml", true,
-                    "R2 镜像: 脚本写的 latest/ beta/ 两份 appcast 路径跟 App 读的一致")
+                    "fork 发布: App 永不读镜像 latest/ beta/ appcast,mirrorAppcastURL 也只拼 fork 下载根")
         let buildSh = read("lyrimuse/build.sh")
         expectEqual(buildSh.contains("scripts/build-version.sh"), true, "发布链路: build.sh 的 CFBundleVersion 走同一份脚本")
+        expectEqual(buildSh.contains("<key>SUFeedURL</key>\n    <string>https://github.com/BestWaveRock/lyrimuse/releases/latest/download/appcast.xml</string>")
+                    && !buildSh.contains("https://github.com/Yudaotor/lyrimuse/releases/"), true,
+                    "fork 发布: Info.plist 默认 appcast(SUFeedURL)指 fork 仓库 latest,不指上游")
         expectEqual(sourceHas(buildSh, "<key>CFBundleVersion</key>\n    <string>${BUILD_VERSION}</string>"), true,
                     "发布链路: CFBundleVersion 写构建号")
         expectEqual(sourceHas(buildSh, "<key>CFBundleShortVersionString</key>\n    <string>${APP_VERSION}</string>"), true,
@@ -6530,12 +6532,11 @@ func runSourceContractSettingsTests() {
         expectEqual(yml.contains("steps.changelog."), false, "tag 校验: 旧的 Extract tag changelog 步已并入校验步")
         expectEqual(yml.contains("display: ${{ steps.tag.outputs.display }}") && yml.contains("--display-out")
                     && !yml.contains("outputs.body"), true, "tag 校验: 校验 job 读一次正文,只输出显示用说明一份")
-        expectEqual(yml.components(separatedBy: "needs.tag.outputs.display").count - 1 == 3
-                    && yml.components(separatedBy: "NOTES_RAW: ${{ needs.tag.outputs.display }}").count - 1 == 2
+        expectEqual(yml.components(separatedBy: "needs.tag.outputs.display").count - 1 == 2
+                    && yml.components(separatedBy: "NOTES_RAW: ${{ needs.tag.outputs.display }}").count - 1 == 1
                     && yml.contains("body: ${{ needs.tag.outputs.display }}")
-                    && (yml.range(of: "- name: Announce on Discord").map { String(yml[$0.upperBound...]) } ?? "")
-                        .components(separatedBy: "- name:")[0].contains("NOTES_RAW: ${{ needs.tag.outputs.display }}"),
-                    true, "显示用说明: appcast、Release 正文和 Discord 公告都用每版一段、补丁版接上同一大版本更早各版的那份(15 章决策 146)")
+                    && !yml.contains("- name: Announce on Discord"),
+                    true, "显示用说明: appcast 和 Release 正文都用每版一段、补丁版接上同一大版本更早各版的那份;fork 无 Discord 公告步")
         expectEqual(checkTag.contains(#"python3 "$SCRIPT_DIR/compose_release_notes.py" "$TAG""#) && read(".github/workflows/ci.yml").contains("compose_release_notes.py --self-test"),
                     true, "补丁版说明: tag 校验调同一份合并脚本并校验拆得开,CI 跑它的自测")
         // 发版流水线的几道关卡:对被发布的 commit 整套跑 CI、appcast 签名用包内公钥验过、先草稿后公开、

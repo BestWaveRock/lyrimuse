@@ -14,7 +14,7 @@ import LyrimuseCoreBase
 /// `<path>`,源码文件名不带。安装 ID 是本机随机生成的,不跟硬件或账号挂钩。关着时什么都不发,也不记活动。
 /// 见 14 章决策 149。
 public enum Telemetry {
-    public static let endpoint = URL(string: "https://telemetry.yudaotor.me")!
+    public static let endpoint = URL(string: "https://telemetry.invalid")!
     public static let heartbeatURL = endpoint.appendingPathComponent("v1/heartbeat")
     public static let crashURL = endpoint.appendingPathComponent("v1/crash")
     /// 装机当天小结(`TelemetryFirstDay`)。

@@ -11,12 +11,12 @@ fixes; there are no long-term support branches.
 | Anything older | No |
 
 The app updates itself through Sparkle, so staying current usually takes no
-action. `brew upgrade --cask lyrimuse` works too.
+action. Fork builds are published on this repository's Releases page.
 
 ## Reporting a vulnerability
 
 Report privately through
-[GitHub private vulnerability reporting](https://github.com/Yudaotor/lyrimuse/security/advisories/new),
+[GitHub private vulnerability reporting](https://github.com/BestWaveRock/lyrimuse/security/advisories/new),
 under this repository's **Security** tab. Please don't open a public issue for
 anything you think is exploitable.
 

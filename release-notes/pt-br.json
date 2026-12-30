@@ -3,9 +3,23 @@
     "新功能": "Novidades",
     "改进": "Melhorias",
     "修复": "Correções",
-    "贡献者": "Colaboradores"
+    "贡献者": "Colaboradores",
+    "变更": "Alterações"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Reconhecimento de letras de álbuns em arquivo único: quando um álbum ou coletânea inteira toca como uma faixa só, sem cue sheet nem capítulos (por exemplo, uma coletânea em CD do Navidrome), agora a faixa dentro do arquivo é identificada a partir do estado de reprodução — catálogo da Apple primeiro, depois MusicBrainz — e sua letra é exibida, com avanço e anterior/próxima dentro do arquivo. Ative em “Ajustes › Fontes de letras › Letras de álbuns em arquivo único” (desativado por padrão)"
+      ],
+      "变更": [
+        "Esta é a primeira versão do fork BestWaveRock, melhorado a partir do Yudaotor/lyrimuse. O fork mantém o identificador de pacote original, usa seus próprios números de versão a partir da v2.0.0 e sua própria fonte de atualizações, desativa completamente a telemetria e não tem espelho de atualizações upstream",
+        "Baseado no dev upstream em 9c366c24, à frente da v1.16.0 upstream; tudo o que não está listado acima é o Lyrimuse upstream — veja a seção v1.16.0 abaixo e as versões upstream para alterações anteriores",
+        "Os pacotes são compilados em runners macos-15"
+      ],
+      "贡献者": [
+        "Obrigado a @Yudaotor e aos contribuidores upstream; este fork é mantido por @BestWaveRock"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "VLC, ytm-rs, Apple Podcasts, StreetVoice e Bodian Music como players integrados, agora 30 no total",

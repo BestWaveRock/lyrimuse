@@ -4254,8 +4254,8 @@ func runLastfmTests() {
                          LastfmBuiltinProTerm.due(lastFetch: t0.addingTimeInterval(-LastfmAccountPro.ttl), lastFailure: nil, now: t0),
                          LastfmBuiltinProTerm.due(lastFetch: nil, lastFailure: t0.addingTimeInterval(-60), now: t0)],
                         [true, false, true, false], "Pro 到期日: 跟 Pro 查询同频读,没读成 10 分钟内不重读")
-            expectEqual(LastfmBuiltinProTerm.url.absoluteString.hasPrefix("https://dl.yudaotor.me/lyrimuse/"), true,
-                        "Pro 到期日: 文件在镜像的 /lyrimuse/ 下(WAF 只放行这一段)")
+            expectEqual([LastfmBuiltinProTerm.isEnabled, LastfmBuiltinProTerm.url.absoluteString == "https://telemetry.invalid/lastfm/builtin-pro.json"],
+                        [false, true], "Pro 到期日: fork 硬禁用,不读原作者镜像上的到期日文件(地址指向 .invalid)")
             expectEqual(LastfmBuiltinProTerm.debugTerm(until: "2027-01-18", checkedDaysAgo: 8, account: "KhalilChan3", now: now)
                             .map { LastfmBuiltinProTerm.display($0, account: "KhalilChan3", now: now, calendar: cal) }, .hidden,
                         "Pro 到期日: 调试造的核对时间旧过 7 天同样不写")
@@ -4400,12 +4400,14 @@ func runLastfmTests() {
                      sourceHas(termRefresh, "UserDefaults.standard.removeObject(forKey: Self.builtinProTermDefaultsKey)"),
                      sourceHas(sourceBody("func refreshBuiltinProIfStale()", in: watcher), "refreshBuiltinProTermIfStale()"),
                      sourceHas(sourceBody("static func fetchBuiltinProTerm()", in: sourceText("lyrimuse/Settings/LastfmAppKeys.swift")),
-                               "request.httpShouldHandleCookies = false"),
+                               "guard LastfmBuiltinProTerm.isEnabled else { return .absent }"),
+                     sourceHas(sourceBody("private init()", in: watcher),
+                               "UserDefaults.standard.removeObject(forKey: Self.builtinProTermDefaultsKey) publishBuiltinProTerm()"),
                      sourceHas(tab, "guard lastfmKeyBadge == .builtin(.pro) else { return .hidden }"),
                      sourceHas(tab, "LastfmHeaderKeyLine(badge: lastfmKeyBadge, proTerm: lastfmProTerm)"),
                      sourceHas(sourceBody("private var untilDay: String?", in: subtitle), "locale: L10n.locale")],
-                    Array(repeating: true, count: 9),
-                    "页头 Pro 到期日(契约): 只在内置 key 已开通时随 Pro 查询读、不带 cookie,读到落偏好、没有就清掉;个人 key 不写;日期按界面语言")
+                    Array(repeating: true, count: 10),
+                    "页头 Pro 到期日(契约): fork 硬禁用,fetch 开头 guard 返回 .absent 不发请求,启动清上游缓存;个人 key 不写;日期按界面语言")
         // 页头:Last.fm 页跟 ListenBrainz 等页同一种居中页头,连接状态只在胶囊里(12 章决策 156);用户名、主页、key 和账号动作
         // 收在胶囊那一块(12 章决策 159),开关在胶囊那一排、待补交在下面,连着时没有「账号信息」卡(12 章决策 169、170)。
         let pageBody = sourceBody("SettingsPageCustomHeader {", in: tab)

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_appcast as c  # noqa: E402
 
 TAG, DISPLAY, BUILD = "v1.16.0", "1.16.0", "1.16.0.1000"
-GH = f"https://github.com/Yudaotor/lyrimuse/releases/download/{TAG}"
+GH = f"https://github.com/BestWaveRock/lyrimuse/releases/download/{TAG}"
 HW = "      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>\n"
 
 

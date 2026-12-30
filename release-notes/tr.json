@@ -3,9 +3,23 @@
     "新功能": "Yeni",
     "改进": "İyileştirmeler",
     "修复": "Düzeltmeler",
-    "贡献者": "Katkıda Bulunanlar"
+    "贡献者": "Katkıda Bulunanlar",
+    "变更": "Değişiklikler"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Tek dosyalı albüm sözü tanıma: bir albümün veya derlemenin tamamı cue sheet ya da bölüm olmadan tek parça olarak çalındığında (örneğin bir Navidrome CD derlemesi), dosyanın içindeki parça artık çalma durumundan tanımlanıyor — önce Apple kataloğu, sonra MusicBrainz — ve sözleri gösteriliyor; ileri sarma ile önceki/sonraki de dosya içine eşleniyor. “Ayarlar › Söz Kaynakları › Tek dosyalı albüm sözleri” altından açın (varsayılan kapalı)"
+      ],
+      "变更": [
+        "Bu, Yudaotor/lyrimuse'dan geliştirilen BestWaveRock fork'unun ilk sürümüdür. Fork özgün bundle id'yi korur, v2.0.0'dan başlayan kendi sürüm numaralarını ve kendi güncelleme kaynağını kullanır, telemetriyi tamamen kapatır ve upstream güncelleme aynası yoktur",
+        "9c366c24'teki upstream dev'e dayanır, upstream v1.16.0'ın önündedir; yukarıda listelenmeyen her şey upstream Lyrimuse'dur — önceki değişiklikler için aşağıdaki v1.16.0 bölümüne ve upstream sürümlerine bakın",
+        "Paketler macos-15 runner'larında derlenir"
+      ],
+      "贡献者": [
+        "@Yudaotor'a ve upstream katkıcılarına teşekkürler; bu fork @BestWaveRock tarafından sürdürülür"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "Yerleşik çalarlara VLC, ytm-rs, Apple Podcasts, StreetVoice ve Bodian Music eklendi, toplam 30 çalar",

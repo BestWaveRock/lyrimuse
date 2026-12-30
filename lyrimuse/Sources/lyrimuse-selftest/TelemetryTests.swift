@@ -2417,15 +2417,23 @@ func runTelemetryTests() {
         expectEqual(sourceHas(sourceText("lyrimuse/OnboardingView.swift"), "isOn: $settings.telemetryEnabled"), true,
                     "接线: 引导欢迎页开关")
         let settings = sourceText("lyrimuse/Settings/AppSettings.swift")
-        expectEqual(sourceHas(settings, "telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? true"),
-                    true, "接线: 默认开")
+        expectEqual(sourceHas(settings, "telemetryEnabled = false")
+                    && sourceHas(settings, "if telemetryEnabled { telemetryEnabled = false }")
+                    && !sourceHas(settings, "telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? true"),
+                    true, "接线: fork 硬禁用,忽略存量值恒关、拨开当场回弹")
         expectEqual(sourceHas(settings, "TelemetryService.shared.preferenceChanged(enabled: telemetryEnabled)"), true,
                     "接线: 改开关通知发送端")
         let service = sourceText("lyrimuse/Settings/TelemetryService.swift")
         expectEqual(sourceHas(sourceBody("private func apply(enabled: Bool)", in: service), "TelemetryActivity.shared.clear()"),
                     true, "接线: 关掉时清空活动")
-        expectEqual(sourceHas(sourceBody("private func post<T: Encodable>", in: service),
-                              "guard AppSettings.shared.telemetryEnabled else { return nil }"), true, "接线: 关着不发")
+        expectEqual(sourceHas(service, "static let isEnabled = false")
+                    && sourceHas(sourceBody("private func post<T: Encodable>", in: service),
+                                 "guard Self.isEnabled, AppSettings.shared.telemetryEnabled else { return nil }")
+                    && sourceHas(sourceBody("func start()", in: service), "guard Self.isEnabled, !started,")
+                    && sourceHas(sourceBody("static func decideRecordingAtLaunch()", in: service),
+                                 "guard isEnabled else { TelemetryActivity.shared.isRecording = false; return }")
+                    && Telemetry.endpoint.absoluteString == "https://telemetry.invalid",
+                    true, "接线: fork 硬禁用,启动 / 记账 / 发送三处都加闸、端点指向 .invalid,永不发送")
         let crashes = sourceBody("private func sendNewCrashes(", in: service)
         expectEqual(sourceHas(crashes, "var ledger = TelemetryCrashLedger.load(from: defaults, keys: Keys.crashLedger)")
                     && sourceHas(crashes, "await ledger.send(reports, today: today, post: { summary in")

@@ -517,12 +517,12 @@ private func lyricPluginConsentLines() {
 private func lyricPluginGuideLink() {
     // 列表页「编写说明」:中文界面(简体、繁体)开中文那份,其余语言开英文那份;两份文件都在仓库里。
     expectEqual(LyricPluginGuideLink.url(language: "zh-hans").absoluteString,
-                "https://github.com/Yudaotor/lyrimuse/blob/main/docs/plugins/README.zh-CN.md", "编写说明: 简体界面开中文那份")
+                "https://github.com/BestWaveRock/lyrimuse/blob/main/docs/plugins/README.zh-CN.md", "编写说明: 简体界面开 fork 仓库中文那份")
     expectEqual(LyricPluginGuideLink.url(language: "zh-hant").absoluteString,
-                "https://github.com/Yudaotor/lyrimuse/blob/main/docs/plugins/README.zh-CN.md", "编写说明: 繁体界面开中文那份")
+                "https://github.com/BestWaveRock/lyrimuse/blob/main/docs/plugins/README.zh-CN.md", "编写说明: 繁体界面开 fork 仓库中文那份")
     for language in ["en", "ja", "ko", "es", "fr", "de", "it", "pt-br", "vi", "ru", "uk", "th", "tr", "hi", "system"] {
         expectEqual(LyricPluginGuideLink.url(language: language).absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/blob/main/docs/plugins/README.md", "编写说明: \(language) 界面开英文那份")
+                    "https://github.com/BestWaveRock/lyrimuse/blob/main/docs/plugins/README.md", "编写说明: \(language) 界面开 fork 仓库英文那份")
     }
     for path in [LyricPluginGuideLink.englishPath, LyricPluginGuideLink.chinesePath] {
         expectEqual(FileManager.default.fileExists(atPath: lyricPluginRepoRoot.appendingPathComponent(path).path), true,

@@ -581,6 +581,7 @@ private func checkDiscordSmallImage() {
     let badged = DiscordPresence.activity(sampleTrack(), statusLine: .title, now: now, smallImage: .lyrimuse)
     expectEqual(badged.assets?.smallImage, DiscordPresence.lyrimuseBadgeURL, "Discord 小图: 角标是 Lyrimuse 应用 Art Assets 里那张")
     expectEqual(badged.assets?.smallURL, DiscordPresence.websiteURL, "Discord 小图: 点角标打开官网")
+    expectEqual(DiscordPresence.websiteURL, "https://github.com/BestWaveRock/lyrimuse", "Discord 小图: 官网是 fork 仓库,不去原作者落地页")
     expectEqual(DiscordPresence.lyrimuseBadgeURL.hasPrefix("https://cdn.discordapp.com/app-assets/" + DiscordPresence.applicationID + "/"),
                 true, "Discord 小图: 角标地址在 Lyrimuse 应用名下,各播放器的应用都能用")
     let paused = DiscordPresence.activity(sampleTrack(), statusLine: .title, now: nil, smallImage: .paused)

@@ -13,7 +13,7 @@ on:
       # 发布不带实时活动附加件时传 off,跳过下面那个作业。别的触发方式没有这个输入,照常编。
       live-activity:
         type: string
-        default: require
+        default: off
 
 concurrency:
   # 跟 release 相反，这里**要**取消进行中的旧运行：连续推几次时只有最后一次的结论有意义，
@@ -44,9 +44,11 @@ jobs:
 
   test:
     name: 测试
-    # 跟 release.yml 钉同一个镜像。不用 macos-latest —— 它会按 GitHub 自己的节奏跳到新的
-    # Xcode/OS。App 代码用到 Liquid Glass API（macOS 26 SDK 才有符号），低于 26 编不过。
-    runs-on: macos-26
+    # fork: macos-15 + 显式选 Xcode 26.3(macos-15 镜像默认 Xcode 太旧,SDK 编不过
+    # Liquid Glass API;macos-26 arm64 池排队太久)。排队取消由 auto-retry workflow 重跑。
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

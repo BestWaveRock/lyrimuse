@@ -10,8 +10,8 @@
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
 ![Architecture](https://img.shields.io/badge/arch-Apple%20Silicon%20%2B%20Intel-blue)
-[![Latest release](https://img.shields.io/github/v/release/Yudaotor/lyrimuse)](https://github.com/Yudaotor/lyrimuse/releases/latest)
-[![Last commit](https://img.shields.io/github/last-commit/Yudaotor/lyrimuse/dev)](https://github.com/Yudaotor/lyrimuse/commits/dev)
+[![Latest release](https://img.shields.io/github/v/release/BestWaveRock/lyrimuse)](https://github.com/BestWaveRock/lyrimuse/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/BestWaveRock/lyrimuse/main)](https://github.com/BestWaveRock/lyrimuse/commits/main)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Yudaotor)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/N7gVy66Gp3)
@@ -20,15 +20,17 @@
 
 </div>
 
+> **This is the BestWaveRock fork of [Yudaotor/lyrimuse](https://github.com/Yudaotor/lyrimuse)**, improved with single-file album lyrics recognition (identifying the tracks inside a whole-album-as-one-track file, e.g. a Navidrome CD compilation with no `.cue` or chapters). Updates, releases and feedback for this build live in this repository; the original project's copyright and GPL-3.0 license are kept intact. This fork hard-disables telemetry and has no upstream update mirror — where the upstream text below says otherwise, this note wins. The Sponsor/Discord/Telegram/QQ links are the upstream author's and community's. See [docs/fork-maintenance.md](docs/fork-maintenance.md).
+
 https://github.com/user-attachments/assets/88b951ee-4ecf-4985-b1cb-eee6afdd5510
 
-<p align="center">If you like Lyrimuse, a <a href="https://github.com/Yudaotor/lyrimuse">star</a> ⭐ helps more people find it</p>
+<p align="center">If you like Lyrimuse, a <a href="https://github.com/BestWaveRock/lyrimuse">star</a> ⭐ helps more people find it</p>
 
 Lyrimuse is an open-source desktop lyrics app for macOS. It lives in the menu bar and highlights lyrics word by word as the song plays: floating always on top of your windows, in the menu bar, in a Dynamic-Island-style capsule under the notch, on the Touch Bar, or in a full lyrics window. It works with thirty-one players, including Apple Music, Spotify, Amazon Music and the YouTube Music app Kaset, plus web players in your browser, and picks the best match from eighteen lyrics sources, with translation and romanization when you want them. It also keeps a Last.fm listening profile and scrobbles your plays.
 
 **Coming from LyricsX?** It hasn't had a new release since April 2022. Lyrimuse covers what it did, keeps getting updates, and adds support for Chinese-language players, KKBOX, StreetVoice, Amazon Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, Pine Player, foobar2000, Cog, Plexamp, MyGo Music, Serato DJ, IINA, Any Listen, VLC, WeRead and web players. For the details, see the fact-checked [comparison with LyricsX and Lyric Fever](docs/lyrics-apps-comparison.md).
 
-**Install** with Homebrew, on Apple Silicon or Intel. It also clears the first-launch Gatekeeper warning for you. Prefer to download it yourself? Grab the [latest release](https://github.com/Yudaotor/lyrimuse/releases/latest) and see [Getting Started](#getting-started).
+**Install this fork** from the fork Releases page above (Apple Silicon or Intel). The Homebrew tap below installs the **upstream** build, not this fork: Prefer to download it yourself? Grab the [latest fork release](https://github.com/BestWaveRock/lyrimuse/releases/latest) and see [Getting Started](#getting-started).
 
 ```bash
 brew tap yudaotor/lyrimuse
@@ -301,6 +303,8 @@ They already are. Every song with lyrics gets a `.lrc` file with line timing, pl
 ### Is LyricsX still maintained, and how is Lyrimuse different from LyricsX or Lyric Fever?
 LyricsX's last release was v1.6.3, in April 2022. It runs on macOS 10.11 and later and works with Apple Music, Spotify and a few older players. Lyric Fever focuses on Spotify and Apple Music and needs macOS 15. Lyrimuse needs macOS 14 and adds QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, Pine Player, foobar2000, Cog, Plexamp, MyGo Music, Serato DJ, IINA, Any Listen, VLC, WeRead and LX Music, players in your browser, per-line pinyin / Cantonese Jyutping / Hokkien Tâi-lô / Japanese and Korean romanization plus readings for eighteen more languages such as Russian and Thai, and Last.fm / ListenBrainz scrobbling with your own listening stats. The side-by-side table is on [the comparison page](docs/lyrics-apps-comparison.md).
 ## License and Copyright
+
+> **Fork note:** this BestWaveRock fork is improved from Yudaotor/lyrimuse with single-file album lyrics recognition added, is maintained under its own version numbers and update source, hard-disables telemetry, and has no upstream update mirror. Where the upstream text below describes mirror updates, the Last.fm mirror file, or telemetry being sent by default, that does not apply to this fork.
 
 - **Lyrimuse itself is [GPL-3.0](LICENSE).** The open-source components and dictionary data shipped inside the app (media-control, Sparkle, KeyboardShortcuts, and the OpenCC, rime-cantonese and taibun dictionaries) keep their own licenses; the full texts are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which is also bundled into the app and can be opened from **Settings → About → Third-party licenses**.
 - **Lyrics, artwork and track metadata belong to their respective rights holders.** Lyrimuse only looks them up, caches them and displays them: whatever the public lyric APIs return is stored on your own Mac (`~/Library/Application Support/me.yudaotor.lyrimuse/`) for your own viewing. The cache can be deleted at any time from Lyrics Manager or by removing that folder. Lyrics leave your Mac only through features you turn on: listens sent to ListenBrainz include the song's lyrics, the web relay sends the current lyrics to your own now-playing page, your Discord status can show the line being sung, and online fallback translation sends the lines to the translator. The one exception is part of the lyrics search itself: with the NetEase source on, when nothing else matches a song's title, up to two lines of the lyrics found so far are sent to NetEase as search terms. Lyrics from Megalobiz come through its public API, which is for personal, non-commercial use: Lyrimuse asks it only about songs you play or search for yourself, never downloads its catalog in bulk, and links to the song's lyrics page on megalobiz.com from the Lyrics Window's song info, the web lyrics page, Lyrics Manager and lyrics search. Lyrics from Better Lyrics are read from the public cache of that open-source browser extension, without an API key; most of what it has cached originally comes from Apple Music. Lyrics from [Unison](https://unison.betterlyrics.org/) come from its public API without an API key; wherever they appear, Lyrimuse shows “Lyrics from Unison” and who submitted them, and it removes its local copy when Unison takes a lyric down. They are not sent to ListenBrainz, the web relay or Discord.

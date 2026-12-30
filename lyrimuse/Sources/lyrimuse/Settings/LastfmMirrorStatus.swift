@@ -199,11 +199,8 @@ final class LastfmMirrorStatusWatcher: ObservableObject {
             builtinProVerdict = try? JSONDecoder().decode(LastfmAccountPro.Verdict.self, from: data)
         }
         publishBuiltinPro()
-        if let data = UserDefaults.standard.data(forKey: Self.builtinProTermDefaultsKey),
-           let term = try? JSONDecoder().decode(LastfmBuiltinProTerm.Term.self, from: data) {
-            fetchedBuiltinProTerm = term
-            builtinProTermFetchedAt = Date(timeIntervalSince1970: term.fetchedAt)
-        }
+        // fork 硬禁用内置 key Pro 到期日:清掉同 bundle id 升级留下的上游缓存,不再加载。
+        UserDefaults.standard.removeObject(forKey: Self.builtinProTermDefaultsKey)
         publishBuiltinProTerm()
         if let data = UserDefaults.standard.data(forKey: Self.ownProDefaultsKey) {
             ownProVerdict = try? JSONDecoder().decode(LastfmAccountPro.Verdict.self, from: data)

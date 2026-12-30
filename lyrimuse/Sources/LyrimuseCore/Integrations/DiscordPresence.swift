@@ -316,7 +316,7 @@ public enum DiscordPresence {
 
     public static let lyrimuseBadgeURL = "https://cdn.discordapp.com/app-assets/1556324467305742436/1556326373595938977.png"
     public static let pausedBadgeURL = "https://cdn.discordapp.com/app-assets/1556324467305742436/1556591591416668231.png"
-    public static let websiteURL = "https://yudaotor.github.io/lyrimuse/"
+    public static let websiteURL = "https://github.com/BestWaveRock/lyrimuse"
     /// 「暂时隐藏」能选的时长(分钟)。
     public static let hideDurations = [15, 30, 60, 120, 240, 480]
 

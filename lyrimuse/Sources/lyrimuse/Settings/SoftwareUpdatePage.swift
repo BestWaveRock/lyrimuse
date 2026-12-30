@@ -282,7 +282,7 @@ struct SoftwareUpdatePage: View {
                             guard settings.updateSource != value else { return }
                             settings.updateSource = value
                         }),
-                    options: UpdateSource.Preference.allCases,
+                    options: [.auto, .github],
                     label: Self.updateSourceLabel,
                     compact: true)
             }
@@ -293,15 +293,15 @@ struct SoftwareUpdatePage: View {
         switch value {
         case .auto: return L10n.t("自动")
         // 跟 GitHub 一样写服务商名,各语言都不翻;偏好、遥测、日志里仍叫 mirror(15 章决策 177)。
-        case .mirror: return "Cloudflare"
+        case .mirror: return "GitHub"
         case .github: return "GitHub"
         }
     }
 
     static func updateSourceSubtitle(_ value: UpdateSource.Preference) -> String {
         switch value {
-        case .auto: return L10n.t("自动切换更新源")
-        case .mirror: return L10n.t("Cloudflare 上的镜像，适合访问 GitHub 较慢的网络")
+        case .auto: return L10n.t("直接从 GitHub 获取更新")
+        case .mirror: return L10n.t("直接从 GitHub 获取更新")
         case .github: return L10n.t("直接从 GitHub 获取更新")
         }
     }

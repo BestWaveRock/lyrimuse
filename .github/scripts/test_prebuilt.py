@@ -539,7 +539,8 @@ class Workflow(unittest.TestCase):
     def test_same_files_as_the_release(self):
         publish = self.blocks["publish"]
         attached = re.findall(r"(?m)^            lyrimuse/dist/(.+)$", step(publish, "Create GitHub Release (draft)"))
-        symbols = re.findall(r'--symbols "lyrimuse/dist/(.+?)"', step(publish, "Upload crash-report symbols to R2"))
+        symbols = re.findall(r'lyrimuse/dist/(\$\{\{ needs\.tag\.outputs\.symbols_base \}\}-(?:arm64|intel)\.zip)',
+                             step(publish, "Keep crash-report symbols as a workflow artifact"))
         base = "${{ needs.tag.outputs.%s }}"
         named = {n.replace(base % "asset_base", p.asset_base(VERSION)).replace(base % "symbols_base", f"symbols-for-crash-reports-v{VERSION}")
                  for n in attached + symbols}

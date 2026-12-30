@@ -3,9 +3,23 @@
     "新功能": "Neu",
     "改进": "Verbesserungen",
     "修复": "Fehlerbehebungen",
-    "贡献者": "Mitwirkende"
+    "贡献者": "Mitwirkende",
+    "变更": "Änderungen"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Texterkennung für Alben in einer Datei: Wenn ein ganzes Album oder eine Compilation als ein Titel ohne Cue-Sheet oder Kapitel läuft (zum Beispiel eine Navidrome-CD-Compilation), wird der Titel in der Datei jetzt aus dem Wiedergabestatus erkannt — zuerst Apple-Katalog, dann MusicBrainz — und sein Text angezeigt; Spulen und Zurück/Weiter wirken in der Datei. Einschalten unter „Einstellungen › Textquellen › Texte für Alben in einer Datei“ (standardmäßig aus)"
+      ],
+      "变更": [
+        "Dies ist die erste Version des BestWaveRock-Forks, verbessert aus Yudaotor/lyrimuse. Der Fork behält die ursprüngliche Bundle-ID, nutzt eigene Versionsnummern ab v2.0.0 und eine eigene Update-Quelle, deaktiviert Telemetrie vollständig und hat keinen Upstream-Update-Spiegel",
+        "Basierend auf Upstream-dev bei 9c366c24, vor Upstream-v1.16.0; alles oben nicht Genannte ist Upstream-Lyrimuse — frühere Änderungen stehen im Abschnitt v1.16.0 unten und in den Upstream-Versionen",
+        "Pakete werden auf macos-15-Runnern gebaut"
+      ],
+      "贡献者": [
+        "Danke an @Yudaotor und die Upstream-Beitragenden; dieser Fork wird von @BestWaveRock gepflegt"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "VLC, ytm-rs, Apple Podcasts, StreetVoice und Bodian Music als integrierte Player, jetzt 30 insgesamt",

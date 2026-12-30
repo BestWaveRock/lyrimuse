@@ -51,8 +51,8 @@ import check_appcast
 
 BUCKET = "lyrimuse-dl"
 PREFIX = "lyrimuse"
-PUBLIC_BASE = "https://dl.yudaotor.me/lyrimuse"
-GITHUB_DOWNLOAD = "https://github.com/Yudaotor/lyrimuse/releases/download"
+PUBLIC_BASE = "https://github.com/BestWaveRock/lyrimuse/releases/download"
+GITHUB_DOWNLOAD = "https://github.com/BestWaveRock/lyrimuse/releases/download"
 ARCHIVE_CACHE = "public, max-age=31536000, immutable"
 APPCAST_CACHE = "public, max-age=300"
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
@@ -148,6 +148,11 @@ def mirror_appcast(text: str, tag: str) -> str:
     github_dir = f'url="{GITHUB_DOWNLOAD}/{tag}/'
     mirror_dir = f'url="{PUBLIC_BASE}/{tag}/'
     urls = re.findall(r'<enclosure url="([^"]+)"', text)
+    if PUBLIC_BASE == GITHUB_DOWNLOAD:
+        # fork 无镜像:整包 enclosure 本来就在 fork Release tag 目录下,校验后原样返回。
+        if not urls or any(not u.startswith(f"{PUBLIC_BASE}/{tag}/") for u in urls):
+            raise ValueError("fork appcast 的 enclosure 不全在 fork Release 目录下")
+        return text
     if text.count("<enclosure ") != len(urls):
         raise ValueError("有 enclosure 的第一个属性不是 url,认不出")
     full = [u for u in urls if not u.endswith(".delta")]

@@ -13,6 +13,8 @@ private let logger = Logger(subsystem: LyrimuseIdentity.logSubsystem, category: 
 /// 照样发,作者自己的机器由接收端的 `excluded_installs` 排除出统计。见 14 章决策 149。
 @MainActor
 final class TelemetryService {
+    /// fork 硬禁用遥测:永不向原作者服务器(或任何服务器)发送。
+    static let isEnabled = false
     static let shared = TelemetryService()
 
     enum Keys {
@@ -56,12 +58,13 @@ final class TelemetryService {
 
     /// 看门狗起来之前调:按偏好先定下记不记活动,启动那几步卡住时记下的卡顿当场落盘(14 章决策 232)。
     static func decideRecordingAtLaunch() {
+        guard isEnabled else { TelemetryActivity.shared.isRecording = false; return }
         guard Bundle.main.bundleIdentifier == LyrimuseIdentity.bundleIdentifier else { return }
         TelemetryActivity.shared.decideFromPreferences(enabledKey: Keys.enabled, lastHeartbeatDayKey: Keys.lastHeartbeatDay)
     }
 
     func start() {
-        guard !started, Bundle.main.bundleIdentifier == LyrimuseIdentity.bundleIdentifier else { return }
+        guard Self.isEnabled, !started, Bundle.main.bundleIdentifier == LyrimuseIdentity.bundleIdentifier else { return }
         started = true
         if decideInstallOrigin() == .new { TelemetryFirstDay.shared.begin(day: Telemetry.day(Date())) }
         TelemetryActivity.shared.sentBefore = defaults.string(forKey: Keys.lastHeartbeatDay)
@@ -367,7 +370,7 @@ final class TelemetryService {
     /// 发一条,返回 HTTP 状态码;没发(关着、编码失败)或连不上为 nil。等回应的这段时间里用户关掉了遥测,这一条照样发完,
     /// 之后不再发。
     private func post<T: Encodable>(_ payload: T, to url: URL, operation: String, timeout: TimeInterval = 15) async -> Int? {
-        guard AppSettings.shared.telemetryEnabled else { return nil }
+        guard Self.isEnabled, AppSettings.shared.telemetryEnabled else { return nil }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let body = try? encoder.encode(payload) else { return nil }

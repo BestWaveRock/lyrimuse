@@ -1,0 +1,91 @@
+name: Auto-retry queue-cancelled runs
+
+# macOS job 排队约 15 分钟拿不到机器会被 GitHub 取消;这类取消不是代码问题,
+# 自动 rerun failed jobs(失败+取消的 job 及其下游重跑,成功的保留)。
+# 注意:workflow_run 只从默认分支上的这份文件触发。
+on:
+  workflow_run:
+    workflows: [CI, Release, Bergamot cache]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: auto-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Rerun if a job was cancelled in the queue
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WF_NAME: ${{ github.event.workflow_run.name }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check for a queue-cancelled job and rerun
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.parse, urllib.request
+          from datetime import datetime
+
+          REPO, RUN, ATTEMPT = os.environ["REPO"], os.environ["RUN_ID"], int(os.environ["ATTEMPT"])
+          OPTIONAL = {"Compile the x86_64 slice"}  # 可选 job,取消了 build 自己编,不值得整轮重跑
+
+          def api(method, path):
+              req = urllib.request.Request(
+                  f"https://api.github.com/{path}", method=method,
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                           "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r) if r.status != 201 else {}
+
+          def ts(s):
+              return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+          def queue_cancelled(j):
+              if j["conclusion"] != "cancelled" or j["name"] in OPTIONAL:
+                  return False
+              if j.get("runner_name") or j.get("steps"):
+                  return False  # 拿到过机器:手动取消或 concurrency 取消,不重试
+              return (ts(j["completed_at"]) - ts(j["created_at"])).total_seconds() >= 14 * 60
+
+          # CI 的 push 运行已被新提交取代时(concurrency 取消),重跑旧提交没意义
+          if os.environ["WF_NAME"] == "CI" and os.environ["EVENT"] == "push":
+              branch = api("GET", f"repos/{REPO}/branches/{urllib.parse.quote(os.environ['HEAD_BRANCH'], safe='')}")
+              if branch["commit"]["sha"] != os.environ["HEAD_SHA"]:
+                  print("superseded by a newer push; not retrying"); sys.exit(0)
+
+          run = api("GET", f"repos/{REPO}/actions/runs/{RUN}")
+          if run["run_attempt"] != ATTEMPT or run["status"] != "completed":
+              print("run already rerun or still going; not retrying"); sys.exit(0)
+          if run["conclusion"] not in ("failure", "cancelled"):
+              print(f"conclusion is {run['conclusion']}; not retrying"); sys.exit(0)
+
+          jobs = api("GET", f"repos/{REPO}/actions/runs/{RUN}/attempts/{ATTEMPT}/jobs?per_page=100")["jobs"]
+          lost = [j["name"] for j in jobs if queue_cancelled(j)]
+          if not lost:
+              print("no queue-cancelled job; this is a real failure, not retrying"); sys.exit(0)
+
+          print(f"queue-cancelled: {lost}; rerunning failed jobs (attempt {ATTEMPT} -> {ATTEMPT + 1})")
+          try:
+              api("POST", f"repos/{REPO}/actions/runs/{RUN}/rerun-failed-jobs")
+          except urllib.error.HTTPError:
+              # 与手动 rerun 撞车时 attempt 已变,算跳过;其余错误照常红
+              now = api("GET", f"repos/{REPO}/actions/runs/{RUN}")
+              if now["run_attempt"] != ATTEMPT:
+                  print("someone else already reran it"); sys.exit(0)
+              raise
+          PY

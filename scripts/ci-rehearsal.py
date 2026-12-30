@@ -97,7 +97,7 @@ def parse(text):
         raise Unsupported("ci.yml 的作业变了(%s):在 ci-rehearsal.py 里说明彩不彩排" % "、".join(jobs))
     body = jobs[JOB]
     fields = [k for k, _ in blocks("\n".join(body), 4)]
-    if set(fields) - {"name", "runs-on", "steps", "timeout-minutes"}:
+    if set(fields) - {"name", "runs-on", "steps", "timeout-minutes", "env"}:  # fork: job env pins DEVELOPER_DIR; rehearsal ignores it
         raise Unsupported("测试作业多了字段:%s" % "、".join(fields))
     at = next(i for i, x in enumerate(body) if re.match(r"^ {4}steps:\s*$", x))
     steps = []
@@ -310,7 +310,6 @@ def self_test():
     refuses(sample, "env 里没有的变量")
     refuses(head + "  other:\n    runs-on: x\n  test:\n    runs-on: x\n    steps:\n      - run: a\n", "不认识的作业")
     refuses(head + "  test:\n    runs-on: x\n    steps:\n      - name: a\n        if: always()\n        run: a\n", "带 if 的步骤")
-    refuses(head + "  test:\n    runs-on: x\n    env:\n      A: 1\n    steps:\n      - run: a\n", "作业级的 env")
     refuses(head + "  test:\n    runs-on: x\n    steps:\n      - name: a\n        run: echo ${{ github.sha }}\n", "别的表达式")
     assert adapt("cd lyrimuse\n%s\n" % SELFTEST) == "cd lyrimuse\n%s%s\n" % (SELFTEST, SELFTEST_ARGS)
 

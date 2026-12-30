@@ -3,9 +3,23 @@
     "新功能": "Novità",
     "改进": "Miglioramenti",
     "修复": "Correzioni",
-    "贡献者": "Contributori"
+    "贡献者": "Contributori",
+    "变更": "Modifiche"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Riconoscimento dei testi di album in un unico file: quando un intero album o compilation viene riprodotto come un'unica traccia senza cue sheet o capitoli (per esempio una compilation CD Navidrome), ora la traccia nel file viene identificata dallo stato di riproduzione — prima il catalogo Apple, poi MusicBrainz — e ne viene mostrato il testo, con avanzamento e precedente/successivo nel file. Attivalo in «Impostazioni › Fonti dei testi › Testi per album in un unico file» (disattivato per impostazione predefinita)"
+      ],
+      "变更": [
+        "Questa è la prima versione del fork BestWaveRock, migliorato da Yudaotor/lyrimuse. Il fork mantiene l'identificativo bundle originale, usa numeri di versione propri da v2.0.0 e una propria sorgente di aggiornamenti, disattiva completamente la telemetria e non ha un mirror di aggiornamenti upstream",
+        "Basato su dev upstream a 9c366c24, avanti rispetto alla v1.16.0 upstream; tutto ciò che non è elencato sopra è Lyrimuse upstream — per le modifiche precedenti vedi la sezione v1.16.0 sotto e le versioni upstream",
+        "I pacchetti sono compilati su runner macos-15"
+      ],
+      "贡献者": [
+        "Grazie a @Yudaotor e ai contributori upstream; questo fork è mantenuto da @BestWaveRock"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "VLC, ytm-rs, Apple Podcasts, StreetVoice e Bodian Music tra i player integrati, ora 30 in tutto",

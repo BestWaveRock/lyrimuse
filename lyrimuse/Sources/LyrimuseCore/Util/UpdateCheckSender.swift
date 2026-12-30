@@ -144,7 +144,8 @@ public final class UpdateCheckSender {
     public static func readsGitHubBeta(_ request: Request, receiveBeta: Bool, preference: UpdateSource.Preference,
                                        active: UpdateSource.Kind) -> Bool {
         guard receiveBeta else { return false }
-        return request.isPage ? active == .github : preference != .mirror
+        // fork 无镜像:测试版开着就先刷 GitHub(fork)测试版地址。
+        return true
     }
 }
 

@@ -44,9 +44,9 @@ import sys
 import tempfile
 import time
 
-REPO = "Yudaotor/lyrimuse"
+REPO = "BestWaveRock/lyrimuse"
 # 增量包的根,跟 App 的 UpdateSource.mirrorBase、mirror_to_r2.py 的 PUBLIC_BASE 是同一个地址。
-MIRROR_BASE = "https://dl.yudaotor.me/lyrimuse"
+MIRROR_BASE = "https://github.com/BestWaveRock/lyrimuse/releases/download"
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$")
 ARCHES = (("arm64", ""), ("intel", "-intel"))
 # BinaryDelta create 一份 universal 包峰值约 1.7 GB 内存;CI 的 macOS 机器 7 GB,两种架构各一条线,同时最多两份。

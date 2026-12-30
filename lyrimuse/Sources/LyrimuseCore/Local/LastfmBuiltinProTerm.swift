@@ -5,7 +5,9 @@ import Foundation
 /// 「赞助」跟日期有没有无关,内置 key 已开通时一直带(`LastfmKeyBadge.showsSponsorLink`)。见 12 章决策 205、207。
 public enum LastfmBuiltinProTerm {
     /// 发布文件。镜像的 WAF 只放行 `/lyrimuse/` 下的路径,别挪出去。
-    public static let url = URL(string: UpdateSource.mirrorBase + "/lastfm/builtin-pro.json")!
+    /// fork 硬禁用:不读原作者镜像上的到期日文件。
+    public static let isEnabled = false
+    public static let url = URL(string: "https://telemetry.invalid/lastfm/builtin-pro.json")!
     /// 文件里的核对时间旧过这么久就不显示日期:定时任务停了好几天,日期可能已经不对。
     public static let maxCheckAge: TimeInterval = 7 * 86400
 

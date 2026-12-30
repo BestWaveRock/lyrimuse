@@ -56,41 +56,44 @@ public enum FeedbackLinks {
     /// 「功能清单」:落地页的 features/ 页,按界面语言(`L10n.current` 的取值)开对应的那一份,认不出的值当英文。
     /// 页面由 `scripts/gen-feature-list.py` 的数据生成,跟 GitHub 上的 docs/feature-list*.md 是同一份,见 14 章决策 68。
     public static func featureListURL(language: String) -> URL {
-        URL(string: websiteURL(language: language).absoluteString + "features/")!
+        // fork:功能清单开 fork 仓库里的 docs/feature-list*.md。
+        let file: String
+        switch language.lowercased() {
+        case "zh-hans": file = "feature-list.zh-CN.md"
+        case "zh-hant": file = "feature-list.zh-Hant.md"
+        case "ja": file = "feature-list.ja.md"
+        case "ko": file = "feature-list.ko.md"
+        case "es": file = "feature-list.es.md"
+        case "fr": file = "feature-list.fr.md"
+        case "de": file = "feature-list.de.md"
+        case "it": file = "feature-list.it.md"
+        case "pt-br": file = "feature-list.pt-BR.md"
+        case "vi": file = "feature-list.vi.md"
+        case "ru": file = "feature-list.ru.md"
+        case "uk": file = "feature-list.uk.md"
+        case "th": file = "feature-list.th.md"
+        case "tr": file = "feature-list.tr.md"
+        case "hi": file = "feature-list.hi.md"
+        default: file = "feature-list.md"
+        }
+        return URL(string: LegalNoticeLinks.repo + "/blob/main/docs/" + file)!
     }
 
     /// 「软件更新」页发版说明卡右上角的「更新日志」:落地页 changelog/ 按界面语言开那一份,跟官网同一张语言表。
     /// 正式版(只有数字和点)带 `#v<版本>` 锚点跳到那一节;测试版不在落地页上,只开页面顶部。
     public static func changelogURL(language: String, version: String) -> URL {
-        let base = websiteURL(language: language).absoluteString + "changelog/"
+        // fork:更新日志开 fork 仓库对应版本的 Release 页。
         let isRelease = !version.isEmpty && version.allSatisfy { $0.isASCII && ($0.isNumber || $0 == ".") }
             && !version.hasPrefix(".") && !version.hasSuffix(".")
-        return URL(string: base + (isRelease ? "#v" + version : ""))!
+        return isRelease ? UpdateChannel.releasePageURL(displayVersion: version)
+                         : URL(string: LegalNoticeLinks.repo + "/releases")!
     }
 
     /// 「关于」页的「官网」:落地页按界面语言开那一份,认不出的语言开英文。日、韩、西、法、德、意、葡、越、俄、乌、泰、土、印地十三种页面跟带这几种界面语言的版本同一次
     /// 上线(落地页源文件的 `langs.LIVE`),用这几种界面的人拿到的版本里官网一定已经有对应那一页。
     public static func websiteURL(language: String) -> URL {
-        let dir: String
-        switch language.lowercased() {
-        case "zh-hans": dir = "zh/"
-        case "zh-hant": dir = "zh-Hant/"
-        case "ja": dir = "ja/"
-        case "ko": dir = "ko/"
-        case "es": dir = "es/"
-        case "fr": dir = "fr/"
-        case "de": dir = "de/"
-        case "it": dir = "it/"
-        case "pt-br": dir = "pt-BR/"
-        case "vi": dir = "vi/"
-        case "ru": dir = "ru/"
-        case "uk": dir = "uk/"
-        case "th": dir = "th/"
-        case "tr": dir = "tr/"
-        case "hi": dir = "hi/"
-        default: dir = ""
-        }
-        return URL(string: "https://yudaotor.github.io/lyrimuse/" + dir)!
+        // fork:「官网」开 fork 仓库(原作者落地页展示上游版本与功能,不含 fork 增量)。
+        URL(string: LegalNoticeLinks.repo)!
     }
 
     /// 捐赠页(独立仓库 Yudaotor/donate 的 GitHub Pages)按 `?lang=` 选语言,这里是它认得的全部代码,跟 `UILanguage.packs`

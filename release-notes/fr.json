@@ -3,9 +3,23 @@
     "新功能": "Nouveautés",
     "改进": "Améliorations",
     "修复": "Corrections",
-    "贡献者": "Contributeurs"
+    "贡献者": "Contributeurs",
+    "变更": "Changements"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Reconnaissance des paroles d'albums en un seul fichier : quand un album ou une compilation entière est lu comme une seule piste sans feuille cue ni chapitres (par exemple une compilation CD Navidrome), le morceau dans le fichier est désormais identifié depuis l'état de lecture — catalogue Apple d'abord, puis MusicBrainz — et ses paroles s'affichent, avec avance et précédent/suivant dans le fichier. Activez-le dans « Réglages › Sources de paroles › Paroles d'albums en un seul fichier » (désactivé par défaut)"
+      ],
+      "变更": [
+        "Ceci est la première version du fork BestWaveRock, amélioré à partir de Yudaotor/lyrimuse. Le fork conserve l'identifiant de bundle d'origine, utilise ses propres numéros de version à partir de v2.0.0 et sa propre source de mises à jour, désactive complètement la télémétrie et n'a pas de miroir de mises à jour amont",
+        "Basé sur dev amont à 9c366c24, en avance sur la v1.16.0 amont ; tout ce qui n'est pas listé ci-dessus est le Lyrimuse amont — voir la section v1.16.0 ci-dessous et les versions amont pour les changements antérieurs",
+        "Les paquets sont construits sur des runners macos-15"
+      ],
+      "贡献者": [
+        "Merci à @Yudaotor et aux contributeurs amont ; ce fork est maintenu par @BestWaveRock"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "Ajout des lecteurs intégrés VLC, ytm-rs, Apple Podcasts, StreetVoice et Bodian Music, soit 30 au total",

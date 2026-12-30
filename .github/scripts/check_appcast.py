@@ -69,7 +69,7 @@ BUILD_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
 UPDATE_SUFFIX = ".tar.xz"
 DELTA_SUFFIX = ".delta"
 # R2 镜像的根(App 的 UpdateSource.mirrorBase):增量包只在这里,镜像 appcast 的整包也在这里。
-MIRROR_BASE = "https://dl.yudaotor.me/lyrimuse"
+MIRROR_BASE = "https://github.com/BestWaveRock/lyrimuse/releases/download"
 
 
 # 只给手动下载的兼容包(package.sh 只给它出 dmg):任何 enclosure 都不许指它。

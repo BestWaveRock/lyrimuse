@@ -22,7 +22,8 @@ public enum UpdateSource {
     }
 
     /// 镜像的根。子域名只给下载用,路径带上 App 名,以后别的项目也能放。
-    public static let mirrorBase = "https://dl.yudaotor.me/lyrimuse"
+    /// fork 无上游镜像:此常量仅为兼容旧类型/脚本保留,实际等同 fork 的 GitHub 下载根,永不指向原作者镜像。
+    public static let mirrorBase = "https://github.com/BestWaveRock/lyrimuse/releases/download"
 
     /// 镜像上该读的 appcast:测试版开关开着读 `beta/`,关着读 `latest/`。
     public static func mirrorAppcastURL(beta: Bool) -> URL {
@@ -32,10 +33,11 @@ public enum UpdateSource {
     /// 这一轮让 Sparkle 读哪份 appcast;nil = Info.plist 的默认地址(GitHub 上最新正式版)。
     /// `cachedBetaFeed` = 上一次查成 GitHub 的 Release 列表时挑出来的那份(`UpdateChannel.betaFeedURL`),没查成过为 nil。
     public static func feedURLString(for kind: Kind, receiveBeta: Bool, cachedBetaFeed: String?) -> String? {
-        switch kind {
-        case .mirror: return mirrorAppcastURL(beta: receiveBeta).absoluteString
-        case .github: return receiveBeta ? cachedBetaFeed : nil
-        }
+        // fork 无镜像:忽略 kind,永不读镜像 appcast。缓存的测试版地址只认 fork 仓库的
+        // (同 bundle id 从上游版升级过来时,UserDefaults 里可能留着上游 tag 的 appcast)。
+        guard receiveBeta, let cachedBetaFeed,
+              cachedBetaFeed.hasPrefix("https://github.com/BestWaveRock/lyrimuse/releases/download/") else { return nil }
+        return cachedBetaFeed
     }
 
     /// 自动档先试镜像的系统地区。
@@ -43,16 +45,14 @@ public enum UpdateSource {
 
     /// 这一次检查先读哪个源。自动档按系统地区挑,另两档就是自己。
     public static func primary(_ preference: Preference, regionCode: String?) -> Kind {
-        switch preference {
-        case .mirror: return .mirror
-        case .github: return .github
-        case .auto: return regionCode.map { mirrorFirstRegions.contains($0.uppercased()) } == true ? .mirror : .github
-        }
+        // fork 无镜像,恒读 GitHub(fork 仓库)。
+        .github
     }
 
     /// 取 appcast 失败(或下载更新包失败)后要不要换另一个源立刻再查一次:只有自动档,而且这一次检查还没因为同一类失败换过。
     public static func shouldFallBack(_ preference: Preference, alreadyFellBack: Bool) -> Bool {
-        preference == .auto && !alreadyFellBack
+        // fork 只有一个源,不换源。
+        false
     }
 
     /// Sparkle 的这个错误是不是「没拿到能用的 appcast」。`appcastLoaded` = 这一轮 Sparkle 已经回调过
@@ -83,7 +83,7 @@ public enum UpdateSource {
     // MARK: - 下载更新包
 
     /// GitHub 上更新包的根,跟 appcast enclosure 的写法一致:`<根>/v<版本>/<文件名>`;镜像上是 `mirrorBase/v<版本>/<文件名>`。
-    public static let githubDownloadBase = "https://github.com/Yudaotor/lyrimuse/releases/download"
+    public static let githubDownloadBase = "https://github.com/BestWaveRock/lyrimuse/releases/download"
 
     /// 更新包地址在哪个源上;认不出(别的主机、不是 `<根>/v<版本>/<文件名>`、带查询串)为 nil。
     public static func downloadKind(of url: URL) -> Kind? {
@@ -99,7 +99,8 @@ public enum UpdateSource {
     /// 这次从哪个源下包:自动档里上一次下载失败的(`lastFailed`)正是 appcast 指的这个源就换另一个;手动两档不换,只等补查。
     /// 增量包也走这条:它只放镜像,换到 GitHub 的地址 404,Sparkle 当场退回整包、整包照样换源,别给增量另开不换源的分支(15 章决策 170)。
     public static func downloadSource(enclosure: Kind, preference: Preference, lastFailed: Kind?) -> Kind {
-        preference == .auto && lastFailed == enclosure ? enclosure.other : enclosure
+        // fork 恒从 GitHub(fork 仓库)下包,永不改写去镜像。
+        .github
     }
 
     private static func downloadBase(_ kind: Kind) -> String {
@@ -109,8 +110,11 @@ public enum UpdateSource {
     private static func downloadParts(_ url: URL) -> (kind: Kind, tag: String, file: String)? {
         guard url.query == nil, url.fragment == nil else { return nil }
         let text = url.absoluteString
-        for kind in [Kind.mirror, .github] {
-            let prefix = downloadBase(kind) + "/"
+        // fork:mirrorBase 与 githubDownloadBase 同值,GitHub 必须在前;旧上游镜像地址仅作入站
+        // 识别(改写到 fork),永不作请求目标。
+        for (kind, base) in [(Kind.github, githubDownloadBase), (.mirror, mirrorBase),
+                             (.mirror, "https://dl.yudaotor.me/lyrimuse")] {
+            let prefix = base + "/"
             guard text.hasPrefix(prefix) else { continue }
             let rest = text.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
             guard rest.count == 2, rest[0].count > 1, rest[0].hasPrefix("v"), !rest[1].isEmpty else { return nil }
@@ -233,7 +237,8 @@ public enum UpdateSource {
         public mutating func prepare(_ retry: Retry) {
             switch retry {
             case .appcast:
-                active = active.other
+                // fork 只有一个源:防御式落回 GitHub,不切到镜像。
+                active = .github
                 fellBack = true
             case .download:
                 downloadFellBack = true

@@ -3,9 +3,23 @@
     "新功能": "Tính năng mới",
     "改进": "Cải tiến",
     "修复": "Sửa lỗi",
-    "贡献者": "Người đóng góp"
+    "贡献者": "Người đóng góp",
+    "变更": "Thay đổi"
   },
   "versions": {
+    "2.0.0": {
+      "新功能": [
+        "Nhận diện lời cho album một tệp: khi cả album hoặc tuyển tập phát như một bản nhạc duy nhất, không có cue sheet hay chương (ví dụ tuyển tập CD Navidrome), giờ đây bản nhạc trong tệp được nhận diện từ trạng thái phát — danh mục Apple trước, rồi MusicBrainz — và lời của nó được hiển thị, tua và bài trước/sau cũng ánh xạ vào trong tệp. Bật trong “Cài đặt › Nguồn lời › Lời cho album một tệp” (mặc định tắt)"
+      ],
+      "变更": [
+        "Đây là bản phát hành đầu tiên của fork BestWaveRock, cải tiến từ Yudaotor/lyrimuse. Fork giữ nguyên bundle id gốc, dùng số phiên bản riêng từ v2.0.0 và nguồn cập nhật riêng, tắt hoàn toàn telemetry và không có máy chủ gương cập nhật upstream",
+        "Dựa trên dev upstream tại 9c366c24, đi trước v1.16.0 upstream; mọi thứ không liệt kê ở trên là Lyrimuse upstream — xem mục v1.16.0 bên dưới và các bản upstream cho thay đổi trước đó",
+        "Gói được dựng trên runner macos-15"
+      ],
+      "贡献者": [
+        "Cảm ơn @Yudaotor và các cộng tác viên upstream; fork này do @BestWaveRock duy trì"
+      ]
+    },
     "1.16.0": {
       "新功能": [
         "Thêm trình phát tích hợp VLC, ytm-rs, Apple Podcasts, StreetVoice và Bodian Music, nâng tổng số lên 30",

@@ -1075,7 +1075,7 @@ final class SparkleUpdaterManager: ObservableObject {
 
     /// 测试版开着、而且这次检查可能读 GitHub:要先查 Release 列表挑 appcast。只设了镜像时不查。
     private var needsGitHubBetaFeed: Bool {
-        AppSettings.shared.receiveBetaUpdates && AppSettings.shared.updateSource != .mirror
+        AppSettings.shared.receiveBetaUpdates
     }
 
     /// 这一轮要换源重查的话换什么;nil = 不换。
@@ -1185,8 +1185,12 @@ final class SparkleUpdaterManager: ObservableObject {
     private init() {
         let bridge = UpdaterDelegateBridge()
         self.bridge = bridge
-        if let stored = UserDefaults.standard.string(forKey: Self.betaFeedURLKey), let url = URL(string: stored) {
+        if let stored = UserDefaults.standard.string(forKey: Self.betaFeedURLKey), let url = URL(string: stored),
+           stored.hasPrefix("https://github.com/BestWaveRock/lyrimuse/releases/download/") {
             betaFeedURL = url
+        } else {
+            // 同 bundle id 从上游版升级:清掉缓存的上游测试版 appcast 地址。
+            UserDefaults.standard.removeObject(forKey: Self.betaFeedURLKey)
         }
         // channel 的 provider 在建 updater 之前接好、不捕获 self(此时还没初始化完,Swift 不许闭包碰 self);地址的 provider
         // 要读这一次检查的源,在 updater 建好、start 之前接上,Sparkle 无论在哪一刻来问都答得上。测试版地址读 UserDefaults

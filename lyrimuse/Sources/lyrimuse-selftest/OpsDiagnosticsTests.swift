@@ -778,6 +778,8 @@ func runOpsDiagnosticsTests() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
 
         // 解析:只认 stargazers_count 一个字段
+        expectEqual(G.repoAPIURL.absoluteString, "https://api.github.com/repos/BestWaveRock/lyrimuse",
+                    "GitHub star: 只读 fork 仓库的 star 数,不读上游")
         expectEqual(G.parseStarCount(Data(#"{"stargazers_count":5,"forks_count":0}"#.utf8)), 5,
                     "star 解析: 正常响应取 stargazers_count")
         expectEqual(G.parseStarCount(Data(#"{"stargazers_count":0}"#.utf8)), 0,

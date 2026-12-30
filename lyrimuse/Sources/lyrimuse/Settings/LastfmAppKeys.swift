@@ -124,6 +124,8 @@ enum LastfmAppKeys {
     /// 读一次镜像上的内置 key Pro 到期日文件(`LastfmBuiltinProTerm.url`):普通 GET,不带 cookie、账号或安装 ID,不用本地 URL 缓存。
     /// nil = 没读成(网络错误、404 以外的错误状态,含镜像边缘拦截的 403)。
     static func fetchBuiltinProTerm() async -> BuiltinProTermAnswer? {
+        // fork 硬禁用:不发请求,上层按 absent 清旧缓存。
+        guard LastfmBuiltinProTerm.isEnabled else { return .absent }
         let url = LastfmBuiltinProTerm.url
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpShouldHandleCookies = false

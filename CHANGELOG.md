@@ -2,10 +2,10 @@
 
 Release notes for every published version, newest first. The same text is in
 each version's git tag annotation and on its
-[GitHub release page](https://github.com/Yudaotor/lyrimuse/releases).
+[GitHub release page](https://github.com/BestWaveRock/lyrimuse/releases) (BestWaveRock fork; versions up to v1.16.0 are upstream [Yudaotor/lyrimuse](https://github.com/Yudaotor/lyrimuse/releases) releases).
 
 发布日志，最新版在最上面。同一份正文也在对应 git tag 的注释里和
-[GitHub Releases 页](https://github.com/Yudaotor/lyrimuse/releases)上。
+[GitHub Releases 页](https://github.com/BestWaveRock/lyrimuse/releases)上（BestWaveRock fork；v1.16.0 及更早为上游 [Yudaotor/lyrimuse](https://github.com/Yudaotor/lyrimuse/releases) 的发布）。
 
 <!--
   每节正文与对应 tag 注释**逐字一致**——这是 .github/scripts/check_release_tag.sh
@@ -19,6 +19,50 @@ each version's git tag annotation and on its
   别的 `##` 标题不影响。
   完整流程见 docs/releasing.md。
 -->
+
+## v2.0.0
+
+New / 新功能
+- Lyrics for single-file albums: when a whole album or compilation plays
+  as one track with no cue sheet or chapters (for example a Navidrome CD
+  compilation), Lyrimuse now identifies the track inside the file from
+  the playback state — Apple catalog first, then MusicBrainz — and shows
+  that track's lyrics, with seek and previous/next mapped into the file.
+  Turn it on under Settings › Lyrics Sources › Lyrics for single-file
+  albums (off by default)
+  单文件专辑歌词识别：整张专辑或合集压成一个文件播放、没有 cue 和章节
+  信息时（例如 Navidrome 的 CD 合集），现在能从播放状态识别文件内部的
+  曲目——先查 Apple 曲库，再查 MusicBrainz——并显示该曲目的歌词，
+  快进与上一首/下一首也会映射到文件内部。在「设置 › 歌词来源 ›
+  单文件专辑歌词」里打开（默认关）
+
+Changed / 变更
+- This is the first release of the BestWaveRock fork, improved from
+  Yudaotor/lyrimuse. The fork keeps the original bundle identifier, uses
+  its own version numbers starting at v2.0.0 and its own update source,
+  hard-disables telemetry, and has no upstream update mirror
+  这是 BestWaveRock fork 的首个发布，基于 Yudaotor/lyrimuse 改进。
+  fork 保留原 bundle id，使用从 v2.0.0 起的独立版本号与独立更新源，
+  硬禁用遥测，没有上游更新镜像
+- Based on upstream dev at 9c366c24, ahead of upstream v1.16.0;
+  everything not listed above is upstream Lyrimuse — see the v1.16.0
+  section below and the upstream releases for earlier changes
+  基于上游 dev 的 9c366c24，领先于上游 v1.16.0；上面没列的都是上游
+  Lyrimuse 的内容——更早的变更见下方 v1.16.0 一节与上游发布
+- Packages are built on macos-15 runners
+  安装包在 macos-15 runner 上构建
+
+Download / 下载
+
+| | Apple silicon | Intel | Universal |
+|---|---|---|---|
+| DMG | [Lyrimuse-v2.0.0-macos.dmg](https://github.com/BestWaveRock/lyrimuse/releases/download/v2.0.0/Lyrimuse-v2.0.0-macos.dmg) | [Lyrimuse-v2.0.0-macos-intel.dmg](https://github.com/BestWaveRock/lyrimuse/releases/download/v2.0.0/Lyrimuse-v2.0.0-macos-intel.dmg) | [Lyrimuse-v2.0.0-macos-universal.dmg](https://github.com/BestWaveRock/lyrimuse/releases/download/v2.0.0/Lyrimuse-v2.0.0-macos-universal.dmg) |
+| ZIP | [Lyrimuse-v2.0.0-macos.zip](https://github.com/BestWaveRock/lyrimuse/releases/download/v2.0.0/Lyrimuse-v2.0.0-macos.zip) | [Lyrimuse-v2.0.0-macos-intel.zip](https://github.com/BestWaveRock/lyrimuse/releases/download/v2.0.0/Lyrimuse-v2.0.0-macos-intel.zip) | — |
+
+Contributors / 贡献者
+- Thanks to @Yudaotor and the upstream contributors; this fork is
+  maintained by @BestWaveRock
+  感谢 @Yudaotor 与上游贡献者；本 fork 由 @BestWaveRock 维护
 
 ## v1.16.0
 

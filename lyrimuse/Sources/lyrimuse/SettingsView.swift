@@ -9468,6 +9468,11 @@ private struct AboutSettingsTab: View {
             }
             Text("© 2026 Yudaotor · GPL-3.0")
                 .foregroundStyle(.tertiary)
+            Text(L10n.current.hasPrefix("zh")
+                 ? "基于 Yudaotor/lyrimuse 改进 · 增加单文件专辑歌词识别 · fork 由 BestWaveRock 维护"
+                 : "Improved from Yudaotor/lyrimuse · Adds single-file album lyrics recognition · Fork maintained by BestWaveRock")
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
         }
         .font(.system(size: 11.5))
         .padding(.top, 2)

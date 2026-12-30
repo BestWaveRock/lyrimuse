@@ -10,8 +10,8 @@
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
 ![Architecture](https://img.shields.io/badge/arch-Apple%20Silicon%20%2B%20Intel-blue)
-[![Latest release](https://img.shields.io/github/v/release/Yudaotor/lyrimuse)](https://github.com/Yudaotor/lyrimuse/releases/latest)
-[![Last commit](https://img.shields.io/github/last-commit/Yudaotor/lyrimuse/dev)](https://github.com/Yudaotor/lyrimuse/commits/dev)
+[![Latest release](https://img.shields.io/github/v/release/BestWaveRock/lyrimuse)](https://github.com/BestWaveRock/lyrimuse/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/BestWaveRock/lyrimuse/main)](https://github.com/BestWaveRock/lyrimuse/commits/main)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Yudaotor)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/N7gVy66Gp3)
@@ -20,15 +20,17 @@
 
 </div>
 
+> **这是 [Yudaotor/lyrimuse](https://github.com/Yudaotor/lyrimuse) 的 BestWaveRock fork**，在上游基础上增加了单文件专辑歌词识别（识别整张专辑压成一个文件时内部的曲目，例如没有 `.cue` 和章节信息的 Navidrome CD 合集）。本构建的更新、发布与反馈都在本仓库；原项目版权与 GPL-3.0 许可保留不变。本 fork 硬禁用遥测、没有上游更新镜像——下文上游原文与此冲突处以本说明为准。Sponsor/Discord/Telegram/QQ 链接为上游作者与社区的。维护规程见 [docs/fork-maintenance.md](docs/fork-maintenance.md)。
+
 https://github.com/user-attachments/assets/56317c1c-3a60-4091-bea7-8f933832334c
 
-<p align="center">喜欢 Lyrimuse 的话，欢迎点个 <a href="https://github.com/Yudaotor/lyrimuse">star</a> ⭐，让更多人发现它</p>
+<p align="center">喜欢 Lyrimuse 的话，欢迎点个 <a href="https://github.com/BestWaveRock/lyrimuse">star</a> ⭐，让更多人发现它</p>
 
 Lyrimuse 是一款开源的 Mac 桌面歌词软件。它待在菜单栏里，跟随播放逐字高亮歌词，可以常驻置顶、悬浮在所有窗口之上，也可以放进菜单栏、刘海下的灵动岛胶囊、触控栏或完整的歌词窗口。支持 Apple Music、Spotify、QQ 音乐、网易云音乐、YouTube Music 客户端 Kaset 等三十一款播放器和浏览器里的网页播放器，并从十八个歌词源中打分挑选最合适的版本，还能显示翻译和读音。另外还内置 Last.fm 听歌档案和打卡。
 
 **从 LyricsX 过来？** LyricsX 自 2022 年 4 月后就没有再发布新版本。Lyrimuse 覆盖了它的核心功能并持续更新，还补上了国内播放器、KKBOX、街声、Amazon Music、Kaset、Pear Desktop、Aeri、Spotube、reAMP、Pine Player、foobar2000、Cog、Plexamp、MyGo Music、Serato DJ、IINA、Any Listen、VLC、微信读书和网页播放器的支持。详细差异见这份逐项核实过的[与 LyricsX、Lyric Fever 的对比](docs/lyrics-apps-comparison.zh-CN.md)。
 
-**安装：** 推荐用 Homebrew，Apple Silicon 和 Intel 通用，还会顺手处理首次打开时的 Gatekeeper 拦截。想手动安装，可以从[最新 Release](https://github.com/Yudaotor/lyrimuse/releases/latest) 下载，步骤见[快速开始](#快速开始)。
+**安装本 fork：** 从上面的 fork Releases 页下载（Apple Silicon 和 Intel 通用）。下面的 Homebrew tap 装的是**上游**构建，不是本 fork：想手动安装，可以从[最新 fork Release](https://github.com/BestWaveRock/lyrimuse/releases/latest) 下载，步骤见[快速开始](#快速开始)。
 
 ```bash
 brew tap yudaotor/lyrimuse
@@ -300,6 +302,8 @@ macOS 14 Sonoma 及以上（Sequoia、Tahoe 以及更新的版本都行），App
 ### LyricsX 还在维护吗？Lyrimuse 和 LyricsX、Lyric Fever 有什么区别？
 LyricsX 最后一个版本是 2022 年 4 月的 v1.6.3，支持 macOS 10.11 及以上，能配合 Apple Music、Spotify 和几个老牌播放器用。Lyric Fever 主要做 Spotify 和 Apple Music，需要 macOS 15 及以上。Lyrimuse 需要 macOS 14 及以上，另外支持 QQ 音乐、网易云音乐、酷狗、酷我、波点音乐、汽水音乐、KKBOX、街声、Amazon Music、Kaset、Pear Desktop、Aeri、Spotube、reAMP、Pine Player、foobar2000、Cog、Plexamp、MyGo Music、Serato DJ、IINA、Any Listen、VLC、微信读书、洛雪音乐和浏览器里的播放器，能逐行标拼音、粤拼、台罗、日文和韩文的罗马音，以及俄语、泰语等另外十八种语言的读音，还能打卡到 Last.fm / ListenBrainz，并在本地统计你的听歌数据。逐项核实过的对照表见[对比页](docs/lyrics-apps-comparison.zh-CN.md)。
 ## 许可与版权说明
+
+> **Fork 说明：** 本 BestWaveRock fork 基于 Yudaotor/lyrimuse 改进、增加了单文件专辑歌词识别，使用独立版本号与更新源，硬禁用遥测、没有上游更新镜像。下文上游原文所述镜像更新、Last.fm 镜像文件、遥测默认发送等，不适用于本 fork。
 
 - **Lyrimuse 本身以 [GPL-3.0](LICENSE) 授权。** 随 App 一起分发的开源组件与词典数据（media-control、Sparkle、KeyboardShortcuts、OpenCC、rime-cantonese 与 taibun 词典）各自保留原许可证，全文见 [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)；这个文件也打进了 App 包里，**设置 → 关于 → 第三方许可**能直接打开。
 - **歌词、封面与曲目信息的版权归各自的权利人所有。** Lyrimuse 只做检索、缓存与展示：公开歌词接口返回什么，就存在你自己 Mac 上的 `~/Library/Application Support/me.yudaotor.lyrimuse/` 里给你自己看，缓存随时可以在「歌词管理」里删，或者直接删掉那个文件夹。歌词只经你自己打开的功能离开这台 Mac：发往 ListenBrainz 的收听记录带着这首的歌词，网页中继把当前歌词推到你自己的正在播放页，Discord 状态可以显示正在唱的那句，在线兜底翻译把要翻的句子发给翻译服务。只有一种情况例外，它属于找歌词本身：网易云歌词来源开着、别的办法都对不上这首歌的歌名时，会从已找到的歌词里取最多两句，作为搜索词发给网易云。Megalobiz 的歌词经它的公开接口获取，接口只限个人、非商业使用：Lyrimuse 只查你在听或自己搜的歌，从不批量下载它的曲库；歌词窗口的歌曲信息、网页歌词、「歌词管理」和搜索歌词里，来源 Megalobiz 都链到这首歌在 megalobiz.com 上的歌词页。Better Lyrics 的歌词读自这款开源浏览器扩展的公开缓存，不带 API 密钥；它缓存的歌词大多原本来自 Apple Music。[Unison](https://unison.betterlyrics.org/) 的歌词来自它的公开接口，不带 API 密钥；显示它的歌词时都会注明「Lyrics from Unison」和提交者，它撤下某份歌词后，本机存的那份也会删掉。这些歌词不发往 ListenBrainz、网页中继和 Discord。

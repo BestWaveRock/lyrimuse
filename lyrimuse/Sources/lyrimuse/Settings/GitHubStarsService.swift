@@ -31,8 +31,8 @@ final class GitHubStarsService: ObservableObject {
     private var retryNotBefore: Date?
     private var inflight: Task<Void, Never>?
 
-    private static let countKey = "githubStarCount"
-    private static let fetchedAtKey = "githubStarCountFetchedAt"
+    private static let countKey = "githubStarCountFork"
+    private static let fetchedAtKey = "githubStarCountForkFetchedAt"
 
     private init() {
         let defaults = UserDefaults.standard

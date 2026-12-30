@@ -100,7 +100,7 @@ func runUpdateChannelTests() {
         expectEqual(UpdateChannel.newestRelease(releases ?? [])?.tag, "v1.6.0-beta.2",
                     "挑选: 非 draft、能解析里版本最高的 → beta.2(draft 的 beta.3 不算,nightly 解析不了跳过)")
         expectEqual(UpdateChannel.betaFeedURL(releases: releases ?? [])?.absoluteString,
-                    "https://github.com/Yudaotor/lyrimuse/releases/download/v1.6.0-beta.2/appcast.xml",
+                    "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.6.0-beta.2/appcast.xml",
                     "挑选: appcast 在它自己的 tag 目录下,不是 latest")
         let after = [UpdateChannel.Release(tag: "v1.6.0-beta.2", prerelease: true, draft: false),
                      UpdateChannel.Release(tag: "v1.6.0", prerelease: false, draft: false)]
@@ -118,7 +118,8 @@ func runUpdateChannelTests() {
         expectEqual(UpdateChannel.shouldRefresh(now: now, fetchedAt: now.addingTimeInterval(600), retryNotBefore: nil), true, "刷新: 取数时间在未来(时钟回拨)→ 当过期")
         expectEqual(UpdateChannel.shouldRefresh(now: now, fetchedAt: nil, retryNotBefore: now.addingTimeInterval(60)), false, "刷新: 退避期内连首次也不发")
         expectEqual(UpdateChannel.releasesAPIURL.host, "api.github.com", "地址: 只打 api.github.com(01 章对外请求表已登记这个 host)")
-        expectEqual(UpdateChannel.appcastURL(forTag: "v1.6.0").absoluteString.hasPrefix("https://github.com/Yudaotor/lyrimuse/releases/download/v1.6.0/"), true,
+        expectEqual(UpdateChannel.repository, "BestWaveRock/lyrimuse", "地址: Release 列表只查 fork 仓库")
+        expectEqual(UpdateChannel.appcastURL(forTag: "v1.6.0").absoluteString.hasPrefix("https://github.com/BestWaveRock/lyrimuse/releases/download/v1.6.0/"), true,
                     "地址: appcast 目录与 release.yml 里 enclosure 的目录同形")
 
         // 真网核对(默认不跑):LYRIMUSE_LIVE_GITHUB=1 时真的拉一次 Release 列表,断言解析得动、挑出来的是个合法版本。
@@ -456,17 +457,17 @@ func runUpdateChannelTests() {
                     true, "提醒(契约): 点通知打开「软件更新」页")
     }
 
-    // ---- 更新源(镜像 / GitHub)----
+    // ---- 更新源(fork 无镜像,恒 GitHub)----
     do {
         print("\n== 更新源 ==")
         expectEqual([UpdateSource.primary(.auto, regionCode: "CN"), UpdateSource.primary(.auto, regionCode: "cn"), UpdateSource.primary(.auto, regionCode: "HK"),
                      UpdateSource.primary(.auto, regionCode: "US"), UpdateSource.primary(.auto, regionCode: nil), UpdateSource.primary(.mirror, regionCode: "US"),
                      UpdateSource.primary(.github, regionCode: "CN")],
-                    [.mirror, .mirror, .github, .github, .github, .mirror, .github],
-                    "首选: 自动档系统地区是中国先试镜像,别处和读不到地区先试 GitHub;另两档就是自己")
+                    [.github, .github, .github, .github, .github, .github, .github],
+                    "首选: fork 无镜像,任何档位、任何地区都只读 GitHub(fork 仓库)")
         expectEqual([UpdateSource.shouldFallBack(.auto, alreadyFellBack: false), UpdateSource.shouldFallBack(.auto, alreadyFellBack: true),
                      UpdateSource.shouldFallBack(.mirror, alreadyFellBack: false), UpdateSource.shouldFallBack(.github, alreadyFellBack: false)],
-                    [true, false, false, false], "换源: 只有自动档换,每次检查最多换一次")
+                    [false, false, false, false], "换源: fork 只有一个源,任何档位都不换源")
         let domain = "SUSparkleErrorDomain"
         func fetchFailed(_ code: Int, _ d: String = "SUSparkleErrorDomain", loaded: Bool = false) -> Bool {
             UpdateSource.isAppcastFetchFailure(NSError(domain: d, code: code), sparkleDomain: domain, appcastLoaded: loaded)
@@ -534,42 +535,45 @@ func runUpdateChannelTests() {
         let sd = "SUSparkleErrorDomain"
         let e2001 = NSError(domain: sd, code: 2001), e1002 = NSError(domain: sd, code: 1002)
         var st = CS(preference: .auto, regionCode: "CN")
-        expectEqual([st.active == .mirror, st.fellBack, st.appcastLoaded, st.found, st.downloadFailed, st.downloadFellBack],
-                    [true, false, false, false, false, false], "CheckState: 从首选的源开始,记录全空")
+        expectEqual([st.active == .github, st.fellBack, st.appcastLoaded, st.found, st.downloadFailed, st.downloadFellBack],
+                    [true, false, false, false, false, false], "CheckState: 从首选的源开始(fork 恒 GitHub,含自动档中国地区),记录全空")
         expectEqual([st.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: nil),
                      st.retry(after: e1002, sparkleDomain: sd, preference: .auto, lastFailedDownload: nil),
                      st.retry(after: e2001, sparkleDomain: sd, preference: .mirror, lastFailedDownload: nil)],
-                    [.appcast, .appcast, nil], "CheckState: 没读到 appcast 时 2001 / 1002 换 appcast 的源,手动档不换")
+                    [nil, nil, nil], "CheckState: 没读到 appcast 时 2001 / 1002 也不换源(fork 无镜像可换),手动档同样不换")
         st.prepare(.appcast)
         expectEqual([st.active == .github, st.fellBack, st.retry(after: e1002, sparkleDomain: sd, preference: .auto, lastFailedDownload: nil) == nil],
-                    [true, true, true], "CheckState: 换过一次 appcast 的源就不再换")
+                    [true, true, true], "CheckState: 防御式 prepare(.appcast) 落回 GitHub 并记 fellBack,之后仍不换源")
         // 读到 appcast、找到新版、下载失败:换下载源,不换 appcast 的源
         st.appcastLoaded = true
         st.found = true
         st.downloadFailed = true
         var reset = st
-        expectEqual(st.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: .mirror), .download,
-                    "CheckState: 读到 appcast 之后的 2001 是包没下下来,换下载源")
+        expectEqual(st.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: .mirror), nil,
+                    "CheckState: 读到 appcast 之后的 2001 是包没下下来,但 fork 不换下载源")
         expectEqual([st.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: nil) == nil,
                      st.checkResult(error: e2001, sparkleDomain: sd, noUpdateReasonKey: "k") == "error_download"],
                     [true, true], "CheckState: 下载地址认不出(没记下失败的源)不换;结果记下载失败")
         reset.reset(preference: .auto, regionCode: "CN")
-        expectEqual([reset.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: .mirror) == .appcast,
+        expectEqual([reset.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: .mirror) == nil,
                      reset.checkResult(error: e2001, sparkleDomain: sd, noUpdateReasonKey: "k") == "error_appcast"],
-                    [true, true], "CheckState(对照): 会话中途 reset 会把下载失败误判成取 appcast 失败、换错源、记错结果——会话在跑时别 reset")
+                    [true, true], "CheckState(对照): 会话中途 reset 会把下载失败误判成取 appcast 失败、记错结果(fork 不换源所以不换错源)——会话在跑时别 reset")
         st.prepare(.download)
         expectEqual([st.downloadFellBack, st.appcastLoaded, st.found, st.downloadFailed, st.active == .github, st.fellBack],
-                    [true, false, false, false, true, true], "CheckState: 下载换源重查是新的一轮,清掉这一轮的记录,读的源和换过的标记留着")
+                    [true, false, false, false, true, true], "CheckState: 防御式 prepare(.download) 是新的一轮,清掉这一轮的记录,读的源和换过的标记留着")
         st.appcastLoaded = true
         st.downloadFailed = true
         expectEqual(st.retry(after: e2001, sparkleDomain: sd, preference: .auto, lastFailedDownload: .github), nil,
-                    "CheckState: 下载源每次检查最多换一次")
+                    "CheckState: 下载失败后也不换源(fork 只有一个源)")
         // Release 列表没查成(15 章决策 185):一轮检查从开始到记结果走一遍。`feeds` = 各地址上最新那版,取不到的不列;
         // `settles: false` = 不在一轮开始时判(对照)。返回每一轮读的地址(nil = 默认地址)、最后记下的结果、记给遥测的源。
+        // fork 无镜像:上游镜像的 beta appcast 与上游仓库的缓存地址都只作「不许读」的对照,
+        // 真正读的只有 fork 缓存地址(测试版开着)或默认地址。
         let mirrorBeta = "https://dl.yudaotor.me/lyrimuse/beta/appcast.xml"
-        let cachedOld = "https://github.com/Yudaotor/lyrimuse/releases/download/v1.15.1/appcast.xml"
+        let cachedUpstream = "https://github.com/Yudaotor/lyrimuse/releases/download/v1.15.1/appcast.xml"
+        let cachedFork = "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.15.1/appcast.xml"
         let noUpdate = NSError(domain: sd, code: 1001, userInfo: ["k": 1])
-        func check(_ preference: UpdateSource.Preference, region: String?, beta: Bool = true, listFailed: Bool, cached: String? = cachedOld,
+        func check(_ preference: UpdateSource.Preference, region: String?, beta: Bool = true, listFailed: Bool, cached: String? = cachedFork,
                    feeds: [String: String], installed: String, settles: Bool = true) -> Round {
             var state = CS(preference: preference, regionCode: region)
             var read: [String?] = []
@@ -589,44 +593,57 @@ func runUpdateChannelTests() {
                              source: UpdateSource.telemetryValue(kind: state.active, fellBack: state.fellBack))
             }
         }
-        let online = [cachedOld: "1.15.1", "default": "1.15.1", mirrorBeta: "1.16.0-beta.1"]
-        let mirrorDown = [cachedOld: "1.15.1", "default": "1.15.1"]
+        // 镜像与上游地址上放着更新的版本当诱饵:读到它们就会误报 available。
+        let online = [cachedFork: "1.15.1", "default": "1.15.1", mirrorBeta: "1.16.0-beta.1", cachedUpstream: "1.16.0-beta.1"]
+        expectEqual([UpdateSource.feedURLString(for: .mirror, receiveBeta: true, cachedBetaFeed: cachedFork),
+                     UpdateSource.feedURLString(for: .mirror, receiveBeta: true, cachedBetaFeed: cachedUpstream),
+                     UpdateSource.feedURLString(for: .github, receiveBeta: true, cachedBetaFeed: mirrorBeta),
+                     UpdateSource.feedURLString(for: .github, receiveBeta: false, cachedBetaFeed: cachedFork),
+                     UpdateSource.feedURLString(for: .mirror, receiveBeta: false, cachedBetaFeed: nil)],
+                    [cachedFork, nil, nil, nil, nil],
+                    "版本列表: feedURLString 忽略 kind,只认 fork 前缀的缓存测试版地址;上游缓存、镜像地址一律拒绝,测试版关着读默认地址")
         expectEqual([check(.auto, region: "US", listFailed: true, feeds: online, installed: "1.15.1", settles: false),
-                     check(.auto, region: "US", listFailed: true, cached: nil, feeds: online, installed: "1.15.1", settles: false)],
-                    [Round(feeds: [cachedOld], result: "up_to_date", source: "github"), Round(feeds: [nil], result: "up_to_date", source: "github")],
-                    "版本列表(对照): 列表没查成还读缓存地址或默认地址,最新就是已装的正式版,记成已是最新、也不换源")
+                     check(.auto, region: "US", listFailed: true, cached: nil, feeds: online, installed: "1.15.1", settles: false),
+                     check(.auto, region: "US", listFailed: true, cached: cachedUpstream, feeds: online, installed: "1.15.1", settles: false)],
+                    [Round(feeds: [cachedFork], result: "up_to_date", source: "github"),
+                     Round(feeds: [nil], result: "up_to_date", source: "github"),
+                     Round(feeds: [nil], result: "up_to_date", source: "github")],
+                    "版本列表(对照): 不判未确认时读 fork 缓存或默认地址,最新就是已装的正式版,记成已是最新;上游缓存被拒、退回默认地址")
         expectEqual([check(.auto, region: "US", listFailed: true, feeds: online, installed: "1.15.1"),
-                     check(.auto, region: "US", listFailed: true, cached: nil, feeds: online, installed: "1.15.1")],
-                    [Round(feeds: [mirrorBeta], result: "available", source: "mirror_fallback"),
-                     Round(feeds: [mirrorBeta], result: "available", source: "mirror_fallback")],
-                    "版本列表: 自动档列表没查成(含从没查成过)这一轮改读镜像的测试版,查到新版")
-        expectEqual(check(.auto, region: "US", listFailed: true, feeds: mirrorDown, installed: "1.15.1"),
-                    Round(feeds: [mirrorBeta], result: "error_appcast", source: "mirror_fallback"),
-                    "版本列表: 镜像也取不到就记取 appcast 失败(照网络失败补查),不退回缓存地址报已是最新")
+                     check(.auto, region: "US", listFailed: true, cached: nil, feeds: online, installed: "1.15.1"),
+                     check(.auto, region: "US", listFailed: true, cached: cachedUpstream, feeds: online, installed: "1.15.1")],
+                    [Round(feeds: [cachedFork], result: "error_appcast", source: "github"),
+                     Round(feeds: [nil], result: "error_appcast", source: "github"),
+                     Round(feeds: [nil], result: "error_appcast", source: "github")],
+                    "版本列表: 列表没查成(含从没查成过、上游缓存被拒)无镜像可换,这一轮的「没有新版」作不得数,记没检查成")
+        expectEqual(check(.auto, region: "US", listFailed: true, feeds: [:], installed: "1.15.1"),
+                    Round(feeds: [cachedFork], result: "error_appcast", source: "github"),
+                    "版本列表: fork 的 appcast 也取不到就记取 appcast 失败(照网络失败补查),不退回镜像或上游地址报已是最新")
         expectEqual([check(.auto, region: "CN", listFailed: true, feeds: online, installed: "1.15.1"),
-                     check(.auto, region: "CN", listFailed: true, feeds: mirrorDown, installed: "1.15.1")],
-                    [Round(feeds: [mirrorBeta], result: "available", source: "mirror"),
-                     Round(feeds: [mirrorBeta, cachedOld], result: "error_appcast", source: "github_fallback")],
-                    "版本列表: 先试镜像的照旧读镜像;镜像先失败才来读 GitHub 的不再换回去,没有新版作不得数")
+                     check(.auto, region: "CN", listFailed: true, feeds: [cachedFork: "1.16.0-beta.1"], installed: "1.15.1")],
+                    [Round(feeds: [cachedFork], result: "error_appcast", source: "github"),
+                     Round(feeds: [cachedFork], result: "available", source: "github")],
+                    "版本列表: 中国地区也不先试镜像;列表未确认时真查到新版照样算查到")
         expectEqual([check(.github, region: "US", listFailed: true, feeds: online, installed: "1.15.1"),
-                     check(.github, region: "US", listFailed: true, feeds: [cachedOld: "1.16.0-beta.1"], installed: "1.15.1"),
+                     check(.github, region: "US", listFailed: true, feeds: [cachedFork: "1.16.0-beta.1"], installed: "1.15.1"),
                      check(.mirror, region: "US", listFailed: true, feeds: online, installed: "1.15.1")],
-                    [Round(feeds: [cachedOld], result: "error_appcast", source: "github"), Round(feeds: [cachedOld], result: "available", source: "github"),
-                     Round(feeds: [mirrorBeta], result: "available", source: "mirror")],
-                    "版本列表: 手动选 GitHub 的不换源,没有新版记成没检查成;缓存地址上真有新版照样算查到")
-        expectEqual([check(.auto, region: "US", listFailed: true, feeds: online, installed: "1.16.0-beta.2"),
-                     check(.auto, region: "US", listFailed: true, feeds: online, installed: "1.16.0")].map(\.result),
-                    ["up_to_date", "up_to_date"], "版本列表: 已装的比镜像上的测试版新,不当成有新版")
-        let fresh = [cachedOld: "1.16.0-beta.1", mirrorBeta: "1.16.0-beta.1", "default": "1.15.1"]
+                    [Round(feeds: [cachedFork], result: "error_appcast", source: "github"), Round(feeds: [cachedFork], result: "available", source: "github"),
+                     Round(feeds: [cachedFork], result: "error_appcast", source: "github")],
+                    "版本列表: 手动选 GitHub、存量 mirror 档都不换源、都读 fork,没有新版记成没检查成;缓存地址上真有新版照样算查到")
+        expectEqual([check(.auto, region: "US", listFailed: false, feeds: [cachedFork: "1.16.0-beta.1"], installed: "1.16.0-beta.2"),
+                     check(.auto, region: "US", listFailed: false, feeds: [cachedFork: "1.16.0-beta.1"], installed: "1.16.0")].map(\.result),
+                    ["up_to_date", "up_to_date"], "版本列表: 已装的比 fork 上的测试版新,不当成有新版")
+        let fresh = [cachedFork: "1.16.0-beta.1", mirrorBeta: "1.16.0-beta.1", "default": "1.15.1"]
         expectEqual([check(.auto, region: "US", listFailed: false, feeds: fresh, installed: "1.15.1"),
                      check(.auto, region: "US", listFailed: false, feeds: fresh, installed: "1.16.0-beta.1")],
-                    [Round(feeds: [cachedOld], result: "available", source: "github"), Round(feeds: [cachedOld], result: "up_to_date", source: "github")],
-                    "版本列表: 查成了照旧读 GitHub,没有新版照旧记已是最新")
+                    [Round(feeds: [cachedFork], result: "available", source: "github"), Round(feeds: [cachedFork], result: "up_to_date", source: "github")],
+                    "版本列表: 查成了照旧读 fork 的 GitHub 地址,没有新版照旧记已是最新")
         for preference in UpdateSource.Preference.allCases {
             for region in ["US", "CN"] {
-                let on = check(preference, region: region, beta: false, listFailed: true, feeds: online.merging(["https://dl.yudaotor.me/lyrimuse/latest/appcast.xml": "1.15.1"]) { a, _ in a }, installed: "1.15.1")
-                let off = check(preference, region: region, beta: false, listFailed: true, feeds: online.merging(["https://dl.yudaotor.me/lyrimuse/latest/appcast.xml": "1.15.1"]) { a, _ in a }, installed: "1.15.1", settles: false)
-                expectEqual([on == off, on.result == "up_to_date"], [true, true], "版本列表: 没开测试版的不受影响(\(preference.rawValue)、\(region))")
+                let on = check(preference, region: region, beta: false, listFailed: true, feeds: online, installed: "1.15.1")
+                let off = check(preference, region: region, beta: false, listFailed: true, feeds: online, installed: "1.15.1", settles: false)
+                expectEqual([on == off, on.feeds == [nil], on.result == "up_to_date"], [true, true, true],
+                            "版本列表: 没开测试版的读默认地址、不受列表未确认影响(\(preference.rawValue)、\(region))")
             }
         }
         var systemTooOld = CS(preference: .github, regionCode: nil)
@@ -685,43 +702,61 @@ func runUpdateChannelTests() {
         expectEqual([idle.polls, busy3.polls, stuck.polls], [1, 4, UpdateSource.sessionPollAttempts + 1], "等会话: 每次只看一眼,放弃前看满次数")
         expectEqual(abs(stuck.waited - Double(UpdateSource.sessionPollAttempts) * UpdateSource.sessionPollInterval) < 1e-9, true,
                     "等会话: 最多等 10 秒")
-        expectEqual([UpdateSource.mirrorAppcastURL(beta: false).absoluteString, UpdateSource.mirrorAppcastURL(beta: true).absoluteString],
-                    ["https://dl.yudaotor.me/lyrimuse/latest/appcast.xml", "https://dl.yudaotor.me/lyrimuse/beta/appcast.xml"],
-                    "地址: 镜像上正式版、测试版各一份固定地址")
+        expectEqual([UpdateSource.mirrorBase, UpdateSource.githubDownloadBase,
+                     UpdateSource.mirrorAppcastURL(beta: false).absoluteString, UpdateSource.mirrorAppcastURL(beta: true).absoluteString],
+                    ["https://github.com/BestWaveRock/lyrimuse/releases/download",
+                     "https://github.com/BestWaveRock/lyrimuse/releases/download",
+                     "https://github.com/BestWaveRock/lyrimuse/releases/download/latest/appcast.xml",
+                     "https://github.com/BestWaveRock/lyrimuse/releases/download/beta/appcast.xml"],
+                    "地址: fork 无镜像,mirrorBase 惰性化为 fork 的 GitHub 下载根,永不指向原作者镜像")
         expectEqual([UpdateSource.telemetryValue(kind: .mirror, fellBack: false), UpdateSource.telemetryValue(kind: .github, fellBack: true)],
                     ["mirror", "github_fallback"], "遥测: 换过源的带 _fallback")
         expectEqual(UpdateSource.Preference.allCases.map(\.rawValue), ["auto", "mirror", "github"], "偏好: 三档原始值落盘,别改")
+        let settingsSources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("lyrimuse/Settings")
+        func settingsText(_ name: String) -> String {
+            (try? String(contentsOf: settingsSources.appendingPathComponent(name), encoding: .utf8)) ?? ""
+        }
+        expectEqual(sourceHas(settingsText("AppSettings.swift"), "updateSource = storedSource == .mirror ? .github : storedSource")
+                    && sourceHas(settingsText("SoftwareUpdatePage.swift"), "options: [.auto, .github]")
+                    && sourceHas(sourceBody("private var needsGitHubBetaFeed: Bool", in: sparkleSource),
+                                 "AppSettings.shared.receiveBetaUpdates")
+                    && !sourceBytes(sourceBody("private var needsGitHubBetaFeed: Bool", in: sparkleSource), contain: "updateSource")
+                    && sourceHas(sparkleSource, "stored.hasPrefix(\"https://github.com/BestWaveRock/lyrimuse/releases/download/\")"),
+                    true, "更新源(契约): 存量 mirror 偏好归一化 github、picker 只剩 auto/github、测试版开着就刷 fork 地址、缓存的上游测试版地址清掉")
 
         // 下载更新包换源
         let mirrorPkg = URL(string: "https://dl.yudaotor.me/lyrimuse/v1.15.1/Lyrimuse-v1.15.1-macos.tar.xz")!
-        let githubPkg = URL(string: "https://github.com/Yudaotor/lyrimuse/releases/download/v1.15.1/Lyrimuse-v1.15.1-macos.tar.xz")!
-        let betaPkg = URL(string: "https://github.com/Yudaotor/lyrimuse/releases/download/v1.16.0-beta.2/Lyrimuse-v1.16.0-beta.2-macos-intel.tar.xz")!
+        let githubPkg = URL(string: "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.15.1/Lyrimuse-v1.15.1-macos.tar.xz")!
+        let betaPkg = URL(string: "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.16.0-beta.2/Lyrimuse-v1.16.0-beta.2-macos-intel.tar.xz")!
         expectEqual([UpdateSource.downloadKind(of: mirrorPkg), UpdateSource.downloadKind(of: githubPkg), UpdateSource.downloadKind(of: betaPkg)],
-                    [.mirror, .github, .github], "下载换源: 认得出两个源上的包地址(含测试版 tag)")
+                    [.mirror, .github, .github], "下载换源: 旧上游镜像地址仅入站识别为 mirror,fork 的 GitHub 包地址认得出(含测试版 tag)")
         let odd = ["https://dl.yudaotor.me/lyrimuse/latest/appcast.xml", "https://dl.yudaotor.me/lyrimuse/v1.15.1/a/b.tar.xz",
                    "https://dl.yudaotor.me/lyrimuse/v1.15.1/", "https://dl.yudaotor.me/lyrimuse/1.15.1/x.tar.xz",
-                   "https://dl.yudaotor.me/lyrimuse/v1.15.1/x.tar.xz?sig=1", "https://github.com/someone/lyrimuse/releases/download/v1.15.1/x.tar.xz",
+                   "https://dl.yudaotor.me/lyrimuse/v1.15.1/x.tar.xz?sig=1", "https://github.com/Yudaotor/lyrimuse/releases/download/v1.15.1/x.tar.xz",
+                   "https://github.com/someone/lyrimuse/releases/download/v1.15.1/x.tar.xz",
                    "https://example.com/lyrimuse/v1.15.1/x.tar.xz", "http://dl.yudaotor.me/lyrimuse/v1.15.1/x.tar.xz"]
         expectEqual(odd.map { UpdateSource.downloadKind(of: URL(string: $0)!) }, Array(repeating: nil, count: odd.count),
-                    "下载换源: 不是 <根>/v<版本>/<文件名>、带查询串、别的仓库或主机、http 都认不出,认不出就照 appcast 写的下")
+                    "下载换源: 不是 <根>/v<版本>/<文件名>、带查询串、上游或别的仓库、别的主机、http 都认不出,认不出就照 appcast 写的下")
         expectEqual([UpdateSource.downloadURL(mirrorPkg, on: .github), UpdateSource.downloadURL(githubPkg, on: .mirror),
                      UpdateSource.downloadURL(mirrorPkg, on: .mirror), UpdateSource.downloadURL(URL(string: odd[0])!, on: .github)],
-                    [githubPkg, mirrorPkg, mirrorPkg, nil], "下载换源: 只换根,tag 和文件名原样;认不出的不改")
-        // 增量包只在镜像上,同一条规则换源:换到 GitHub 拼出的地址 404,Sparkle 退回整包(15 章决策 169、170)
+                    [githubPkg, githubPkg, githubPkg, nil],
+                    "下载换源: 旧镜像包改写到 fork,tag 和文件名原样;改写目标写 mirror 也落 fork,永不回原作者镜像;认不出的不改")
+        // fork 不发增量包;旧 appcast 若带镜像增量地址,同一条改写规则把它指到 fork(不存在则 Sparkle 退回整包)
         let mirrorDelta = URL(string: "https://dl.yudaotor.me/lyrimuse/v1.16.0/Lyrimuse-v1.16.0-macos-intel-from-v1.15.1.delta")!
-        let githubDelta = URL(string: "https://github.com/Yudaotor/lyrimuse/releases/download/v1.16.0/Lyrimuse-v1.16.0-macos-intel-from-v1.15.1.delta")!
+        let githubDelta = URL(string: "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.16.0/Lyrimuse-v1.16.0-macos-intel-from-v1.15.1.delta")!
         expectEqual([UpdateSource.downloadKind(of: mirrorDelta), UpdateSource.downloadKind(of: githubDelta)], [.mirror, .github],
-                    "下载换源: 认得出两个源上的增量包地址")
+                    "下载换源: 认得出旧镜像与 fork 上的增量包地址")
         expectEqual([UpdateSource.downloadURL(mirrorDelta, on: .github), UpdateSource.downloadURL(githubDelta, on: .mirror)],
-                    [githubDelta, mirrorDelta], "下载换源: 增量包同样只换根")
+                    [githubDelta, githubDelta], "下载换源: 增量包同样只改写到 fork,永不回原作者镜像")
         expectEqual([UpdateSource.downloadSource(enclosure: .mirror, preference: .auto, lastFailed: nil),
                      UpdateSource.downloadSource(enclosure: .mirror, preference: .auto, lastFailed: .mirror),
                      UpdateSource.downloadSource(enclosure: .mirror, preference: .auto, lastFailed: .github),
                      UpdateSource.downloadSource(enclosure: .github, preference: .auto, lastFailed: .github),
                      UpdateSource.downloadSource(enclosure: .mirror, preference: .mirror, lastFailed: .mirror),
                      UpdateSource.downloadSource(enclosure: .github, preference: .github, lastFailed: .github)],
-                    [.mirror, .github, .mirror, .mirror, .mirror, .github],
-                    "下载换源: 自动档上次在这个源上没下下来就换另一个,两个源轮着来;手动两档不换")
+                    [.github, .github, .github, .github, .github, .github],
+                    "下载换源: fork 恒从 GitHub(fork 仓库)下包,上次失败、手动 mirror 档都不改写去镜像")
 
         // 网络失败后补查
         expectEqual([UpdateSource.retryDelay(unit: 0), UpdateSource.retryDelay(unit: 0.5), UpdateSource.retryDelay(unit: 1),
@@ -882,8 +917,8 @@ func runUpdateChannelTests() {
         expectEqual([reads(.background, beta: false, .github, .github), reads(.page(generation: 0), beta: false, .github, .github),
                      reads(.background, .auto, .mirror), reads(.background, .github, .github), reads(.background, .mirror, .github),
                      reads(.page(generation: 0), .auto, .github), reads(.page(generation: 0), .github, .mirror)],
-                    [false, false, true, true, false, true, false],
-                    "回调之外: 没开测试版不刷;后台检查看首选(只设镜像的不读 GitHub),页面检查看这一刻读的源")
+                    [false, false, true, true, true, true, true],
+                    "回调之外: 没开测试版不刷;测试版开着就先刷 fork 的 GitHub 测试版地址,不看档位与当前源")
     }
 
     // ---- 网络失败后的补查(Core UpdateRetryPlan,15 章决策 168、173、175)----

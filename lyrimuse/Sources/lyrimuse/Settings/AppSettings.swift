@@ -940,6 +940,8 @@ final class AppSettings: ObservableObject {
     /// 发什么见 Core `Telemetry` 头注、14 章决策 149。
     @Published var telemetryEnabled: Bool {
         didSet {
+            // fork 硬禁用遥测:开关拨不动,拨开当场回弹。
+            if telemetryEnabled { telemetryEnabled = false }
             defaults.set(telemetryEnabled, forKey: Keys.telemetryEnabled)
             TelemetryService.shared.preferenceChanged(enabled: telemetryEnabled)
         }
@@ -3083,9 +3085,12 @@ final class AppSettings: ObservableObject {
         launchAtLoginEnabled = (defaults.object(forKey: Keys.launchAtLoginEnabled) as? Bool) ?? true
         silentLaunch = (defaults.object(forKey: Keys.silentLaunch) as? Bool) ?? false
         receiveBetaUpdates = (defaults.object(forKey: Keys.receiveBetaUpdates) as? Bool) ?? false
-        updateSource = defaults.string(forKey: Keys.updateSource).flatMap(UpdateSource.Preference.init(rawValue:)) ?? .auto
+        // fork 无镜像:存量的 mirror 偏好归一化为 github,免得 picker 落空。
+        let storedSource = defaults.string(forKey: Keys.updateSource).flatMap(UpdateSource.Preference.init(rawValue:)) ?? .auto
+        updateSource = storedSource == .mirror ? .github : storedSource
         youTubeMusicAutoSkipAds = (defaults.object(forKey: Keys.youTubeMusicAutoSkipAds) as? Bool) ?? false
-        telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? true
+        // fork 硬禁用遥测:忽略存量值,恒关。
+        telemetryEnabled = false
         if let raw = defaults.array(forKey: Keys.launchPlayersOnLyrimuseOpen) as? [String] {
             launchPlayersOnLyrimuseOpen = Set(raw.compactMap(PlaybackPlayer.init(rawValue:)))
         } else {
