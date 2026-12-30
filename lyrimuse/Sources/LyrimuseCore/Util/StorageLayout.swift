@@ -110,7 +110,7 @@ public enum StorageLayout {
         // 引擎写
         "lyrimuse-accent-words.json", "lyrimuse-amll-index.json", "lyrimuse-apple-album-hint-cache.json",
         "lyrimuse-apple-catalog-names.json", "lyrimuse-apple-storefront-artist-cache.json",
-        "lyrimuse-apple-storefront-title-cache.json", "lyrimuse-applemusic-devtoken.json", "lyrimuse-artist-alias-cache.json",
+        "lyrimuse-apple-storefront-title-cache.json", "lyrimuse-applemusic-devtoken.json", "lyrimuse-artist-alias-cache.json", "lyrimuse-artist-alias-recheck.json",
         "lyrimuse-artist-avatar-cache.json", "lyrimuse-artist-identity-cache.json", "lyrimuse-artist-primary-cache.json",
         "lyrimuse-artist-regions.json", "lyrimuse-artwork-confirmed.json",
         "lyrimuse-digest-artist-totals.json", "lyrimuse-feature-flags-logged.json", "lyrimuse-mb-recordings.json",
@@ -124,6 +124,7 @@ public enum StorageLayout {
         "lyrimuse-lastfm-history-checkpoint.json", "lyrimuse-lastfm-recent-pages.json", "lyrimuse-lastfm-stats-cache.json",
         "lyrimuse-lastfm-title-forms.json", "lyrimuse-library-digest.json",
         "lyrimuse-listenbrainz-charts-cache.json", "lyrimuse-listenbrainz-stats-cache.json",
+        "lyrimuse-single-file-album-cache.json",
         // ListenBrainz 收听历史同 Last.fm 那几份:清掉后重新导出或逐页读回来(12 章决策 137)
         "lyrimuse-listenbrainz-history.json", "lyrimuse-listenbrainz-history-checkpoint.json", "lyrimuse-listenbrainz-history-v1.json",
     ]
@@ -155,7 +156,7 @@ public enum StorageLayout {
             .map { parent.appendingPathComponent($0) }
     }
 
-    static func exists(_ url: URL) -> Bool {
+    public static func exists(_ url: URL) -> Bool {
         var st = stat()
         return lstat(url.path, &st) == 0
     }

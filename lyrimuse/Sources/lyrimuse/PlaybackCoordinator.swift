@@ -60,8 +60,6 @@ final class PlaybackCoordinator: ObservableObject {
     @Published private(set) var displayAlbum: String = ""
     /// 播放器没报歌手时引擎认出来的歌手 / 专辑,给上面两个显示位兜底(`InferredTrackIdentity`,见 03 章决策 32)。
     @Published private var inferredIdentity: InferredTrackIdentity?
-    /// 单文件专辑识别出的当前子曲目展示信息;只覆盖界面的歌名、歌手和专辑位。
-    @Published private var recognizedDisplay: RecognizedTrackDisplay?
     @Published private(set) var isPlayingNow: Bool = false
     /// 播放器说在放、声音还没走起来,见 `LocalPlaybackSource.isWaitingToPlay`。
     @Published private(set) var isWaitingToPlay: Bool = false
@@ -110,6 +108,8 @@ final class PlaybackCoordinator: ObservableObject {
     @Published private(set) var currentTrackHasNoLyrics: Bool = false
     // 词只来自字幕 / 文字稿,见 LocalPlaybackSource 同名属性的注释。
     @Published private(set) var currentTrackUsesTranscript: Bool = false
+    @Published private(set) var isAligningTranscript = false
+    @Published private(set) var episodeInsertedAds: SpotifyEpisodes.InsertedAds?
     /// 上面两项合成的「这首没有歌词」(`NoLyricsAutoHide.lacksLyrics`),「纯音乐/无歌词时隐藏」(灵动岛是收起歌词行)读它。
     @Published private(set) var currentTrackLacksLyrics: Bool = false
     // 没有时间戳的纯文本歌词兜底,见 LocalPlaybackSource 同名属性的注释。
@@ -126,6 +126,14 @@ final class PlaybackCoordinator: ObservableObject {
     /// 电台口白:当前这首歌已经放完、台里在说话。语义与 `isCurrentTrackAdBreak`
     /// 平行 —— 都是"这一刻在放的不是歌",三个展示面据此把歌词那一格换成「口白」。
     @Published private(set) var isRadioTalkBreak: Bool = false
+    /// 这一刻有没有歌词时间轴可调:广告、口白、纯音乐、暂无歌词(含仅有纯文本)没有,别的时候有
+    /// (`LyricsLineDisplay.offersTimelineControls`)。灵动岛时间行中间那组、两处菜单的「歌词偏移」订它。
+    var offersLyricsTimeline: AnyPublisher<Bool, Never> {
+        Publishers.CombineLatest4($isCurrentTrackAdBreak, $isRadioTalkBreak, $isCurrentTrackInstrumental, $currentTrackHasNoLyrics)
+            .map { LyricsLineDisplay.offersTimelineControls(isAdBreak: $0, isRadioTalk: $1, isInstrumental: $2, hasNoLyrics: $3) }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
     /// 口白期间顶上去的台名与台标。抓不到台卡时是 nil,界面退回原样(还显示上一首),
     /// 判据与实测见 `RadioStationCard`。
     @Published private(set) var radioStationName: String?
@@ -471,7 +479,7 @@ final class PlaybackCoordinator: ObservableObject {
     /// 为什么网页平台不能只激活 App:歌多半就是在那个浏览器里放的,点击时浏览器本来就常是
     /// 前台 App,再"激活"一次等于什么都没发生;要跳的"播放器页面"是那枚标签页。
     ///
-    /// 标签页脚本要起 osascript 子进程(秒级上限),丢后台任务跑,不在点击的那条主线程上等。
+    /// 找标签页要给浏览器发好几条事件(秒级上限),丢后台任务跑,不在点击的那条主线程上等。
     func openResolvedPlayer() {
         guard let id = LocalPlaybackSource.shared.lastResolvedBundleID else {
             logger.notice("openResolvedPlayer: no resolved player")
@@ -1317,13 +1325,7 @@ final class PlaybackCoordinator: ObservableObject {
                     self.refreshVolume()
                 },
             s.$title.assign(to: \.title, on: self),
-            s.$title.map(TrackNameDisplay.cleaned)
-                .combineLatest($recognizedDisplay)
-                .map { display, recognized in
-                    RecognizedTrackDisplay.displayTitle(display: display, recognized: recognized)
-                }
-                .removeDuplicates()
-                .assign(to: \.displayTitle, on: self),
+            s.$title.map(TrackNameDisplay.cleaned).removeDuplicates().assign(to: \.displayTitle, on: self),
             // 换歌就重读一次"喜欢"状态。用 title+artist 组合去重而不是只看 title:同名不同
             // 歌手的曲目(翻唱/合辑里很常见)只看 title 会被当成同一首,漏掉一次刷新。
             // 防抖 50ms:LocalPlaybackSource 换歌时 title / artist 是先后分开写的,不压一下会先放出一个
@@ -1365,10 +1367,6 @@ final class PlaybackCoordinator: ObservableObject {
                             title: title, artist: artist),
                         inferred: inferred)
                 }
-                .combineLatest($recognizedDisplay)
-                .map { display, recognized in
-                    RecognizedTrackDisplay.displayArtist(display: display, recognized: recognized)
-                }
                 .map(TrackNameDisplay.cleaned)
                 .removeDuplicates()
                 .assign(to: \.displayArtist, on: self),
@@ -1381,10 +1379,6 @@ final class PlaybackCoordinator: ObservableObject {
                     let display = LocalPlaybackSource.displayAlbum(album: album, youtubeMusicAlbum: listed, isMusicVideo: isMusicVideo || listedMV,
                                                                    musicVideoLabel: L10n.t("MV"))
                     return InferredTrackIdentity.displayAlbum(playerAlbum: album, display: display, inferred: inferred)
-                }
-                .combineLatest($recognizedDisplay)
-                .map { display, recognized in
-                    RecognizedTrackDisplay.displayAlbum(display: display, recognized: recognized)
                 }
                 .map(TrackNameDisplay.cleaned)
                 .removeDuplicates()
@@ -1410,6 +1404,8 @@ final class PlaybackCoordinator: ObservableObject {
             s.$isCurrentTrackInstrumental.assign(to: \.isCurrentTrackInstrumental, on: self),
             s.$currentTrackHasNoLyrics.assign(to: \.currentTrackHasNoLyrics, on: self),
             s.$currentTrackUsesTranscript.assign(to: \.currentTrackUsesTranscript, on: self),
+            s.$isAligningTranscript.assign(to: \.isAligningTranscript, on: self),
+            s.$episodeInsertedAds.assign(to: \.episodeInsertedAds, on: self),
             // 防抖 50ms:两项是先后分开写的,从纯音乐换到一首没搜到词的歌会先放出一个「两项都是 false」的中间态,
             // 不压一下开着「纯音乐/无歌词时隐藏」的窗口会闪出来一下、灵动岛的歌词行会弹出来一下(见 04 章决策 58)。
             s.$isCurrentTrackInstrumental.combineLatest(s.$currentTrackHasNoLyrics)
@@ -1703,7 +1699,7 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     /// 「歌词窗口」AM 式动画背景的图层烘焙:两张 240² 位图 + 动画起点 + 取色用的均色(做法见 `AMBackdrop`)。
-    nonisolated private static func bakeWindowBackgroundLayers(cgImage: CGImage, seed: UInt64) -> WindowBackgroundLayers? {
+    nonisolated static func bakeWindowBackgroundLayers(cgImage: CGImage, seed: UInt64) -> WindowBackgroundLayers? {
         guard let baked = AMBackdrop.bake(cgImage) else { return nil }
         let m = baked.meanColor
         var h: CGFloat = 0, sat: CGFloat = 0, v: CGFloat = 0
@@ -1766,16 +1762,12 @@ final class PlaybackCoordinator: ObservableObject {
             .map(EnrichCacheReader.nativeSizedCoverURL)
     }
 
-    /// 读引擎认出的歌手 / 专辑和单文件专辑当前子曲目(见 `inferredIdentity` / `recognizedDisplay`)。
-    /// 换歌、缓存内容变了时重读,跟高清封面同一个时机。
+    /// 播放器没报歌手时,读引擎认出来的歌手 / 专辑(见 `inferredIdentity`)。换歌、缓存内容变了时重读,跟高清封面同一个时机。
     private func refreshInferredIdentity() {
         let s = LocalPlaybackSource.shared
         let next = s.artist.isEmpty && !s.title.isEmpty
             ? EnrichCacheReader.inferredIdentity(artist: s.artist, title: s.title, album: s.album) : nil
         if inferredIdentity != next { inferredIdentity = next }
-        let nextDisplay = !s.title.isEmpty
-            ? EnrichCacheReader.recognizedDisplay(artist: s.artist, title: s.title, album: s.album) : nil
-        if recognizedDisplay != nextDisplay { recognizedDisplay = nextDisplay }
     }
 
     /// 界面上的封面会不会换成高清替代:系统那份太小、不是封面的形状,或播放器从不报封面。换歌通知按它决定

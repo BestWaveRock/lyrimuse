@@ -75,7 +75,8 @@ public struct MediaControlSnapshot: Decodable {
     /// 到点补查一次。哪些 `with…` 副本带它,同 `isWaitingToPlay`。
     public var republishDueBy: Date? = nil
     /// 播放器自己给的广告结论:true = 在放广告,false = 在放正片,nil = 说不上来(或者这个播放器不给)。
-    /// 只有 Kaset 的快照填(`KasetPlayerInfo.snapshot`),喂给 `LocalPlaybackSource` 的「广告中」状态机。哪些 `with…` 副本带它,
+    /// Kaset 的快照(`KasetPlayerInfo.snapshot`)、Pear Desktop 的、Spotify 自己脚本那份(按 URI 类型,
+    /// `MediaControlClient.fetchSpotifySnapshot`)填,喂给 `LocalPlaybackSource` 的「广告中」状态机。哪些 `with…` 副本带它,
     /// 同 `isWaitingToPlay`。
     public var isAd: Bool? = nil
     /// 在放的广告自己的时长与这一拍的进度(秒)。只有 Kaset 的快照在看内嵌网页判成广告时填(`KasetPlayerInfo.snapshot`):
@@ -296,6 +297,28 @@ public struct MediaControlSnapshot: Decodable {
             elapsedTime: elapsedTime, playing: playing, playbackRate: playbackRate,
             isMusicApp: isMusicApp, bundleIdentifier: bundleIdentifier,
             anchorElapsedTime: anchorElapsedTime, isRadio: isRadio, capturedAt: capturedAt)
+            .carryingExtras(from: self)
+    }
+
+    public func withSingleFileAlbumTrack(
+        title: String, artist: String, album: String, durationMs: Int64, startMs: Int64
+    ) -> MediaControlSnapshot {
+        let start = Double(startMs) / 1000
+        return MediaControlSnapshot(
+            title: title, artist: artist, album: album, duration: Double(durationMs) / 1000,
+            elapsedTime: elapsedTime.map { max(0, $0 - start) }, playing: playing, playbackRate: playbackRate,
+            isMusicApp: isMusicApp, bundleIdentifier: bundleIdentifier,
+            anchorElapsedTime: anchorElapsedTime.map { max(0, $0 - start) },
+            isRadio: isRadio, capturedAt: capturedAt)
+            .carryingExtras(from: self)
+    }
+
+    public func withSingleFileAlbumParentElapsed(_ position: Double, capturedAt: Date) -> MediaControlSnapshot {
+        MediaControlSnapshot(
+            title: title, artist: artist, album: album, duration: duration,
+            elapsedTime: position, playing: playing, playbackRate: playbackRate,
+            isMusicApp: isMusicApp, bundleIdentifier: bundleIdentifier,
+            anchorElapsedTime: position, isRadio: isRadio, capturedAt: capturedAt)
             .carryingExtras(from: self)
     }
 

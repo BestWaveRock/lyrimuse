@@ -83,6 +83,8 @@ type playSession struct {
 	// scrobbleHold:这一首被认成测试播放的原因(测试期开关 / 测试曲名单),空串 = 照常记。认上之后不回落,
 	// 挡正在播放、收听提交和退出兜底,见 heldForTest(scrobblehold.go)。
 	scrobbleHold string
+	// player:这首歌中途换了播放器、会话照旧时,此刻放它的那个;没换过为空。读它用 holdPlayer()。
+	player string
 	// lastfmPending / lastfmSettled(Last.fm scrobble 时点):这次收听过了官方阈值
 	// (ListenBrainz / 网页中继那一刻已经提交)之后,Last.fm 那一路按用户选的更严时点
 	// (features().LastfmScrobblePoint)挂起、到点再发。pending 非 nil = 挂着;settled = 已经发过
@@ -341,11 +343,6 @@ type poller struct {
 
 	cur  snapshot
 	sess *playSession
-	// singleFileAlbum:长音频被识别为整张专辑或精选集时，父文件歌词由子曲目按时间轴平移后单独写入
-	// 正在播放快照，不进入 enrichCache。所有字段只在主循环读写。
-	singleFileAlbum                singleFileAlbumPollerState
-	singleFileAlbumRecognizeDoneCh chan singleFileAlbumRecognitionResult
-	singleFileAlbumLyricsDoneCh    chan singleFileAlbumLyricsResult
 	// 供 null-glitch 假死恢复续接用:最近一次因"停播"(含假死误判)终结的 session 及其
 	// 终结时刻,见 finalize()/handle() 里 nullResumeGraceWindow 的用法。
 	recentFinalized   *playSession
@@ -1459,6 +1456,19 @@ func (p *poller) announce(now time.Time, why string) {
 func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 	key := p.cur.key()
 	isMusic := p.isTracked()
+	last, lastAt := p.recentFinalized, p.recentFinalizedAt
+	// 同一首歌换了播放器、测试期开关对两边的结论不一样:前一段收尾(够格的照常提交),后一段在下面另开会话从零计时。
+	// 要在补会话 meta 之前:那几步会把新播放器报的内容写进前一段。
+	split := isMusic && p.sess != nil && p.sess.key == key && !loopRestart && p.holdChangesWithPlayer(p.sess, now)
+	if split {
+		log.Printf("scrobble hold: %s - %s moved from %s to %s, counting them as separate listens",
+			p.cur.Artist, p.cur.Title, p.sess.holdPlayer(), p.cur.Bundle)
+		if !p.sess.lastSeenHasPos {
+			p.sess.lastSeen = time.Time{}
+		}
+		p.dropUndecidedEpisode()
+		p.finalize(now)
+	}
 	// 专辑回填通常比换歌晚一拍到(见 albumHintFor):同一首歌的会话元数据跟着补上,这样到点提交的
 	// Last.fm scrobble / 本地收听日志(它们用的是会话开始时那份 meta)也带上专辑。
 	if p.sess != nil && p.sess.key == key && p.sess.meta.AlbumHint == "" && p.cur.AlbumHint != "" {
@@ -1478,9 +1488,9 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 		p.sess.meta.Duration, p.cur.Duration) {
 		p.sess.meta.Duration = p.cur.Duration
 	}
-	// 街声每首都报时长 0:拿它歌曲缓存里的时长(没有就用已采纳歌词的歌曲时长)补进会话 meta,打卡阈值才有分母。
+	// 街声每首都报时长 0,Spotube 5.x 从专辑页点播时也报 0:补进会话 meta,打卡阈值才有分母。
 	if p.sess != nil {
-		if d := streetVoiceSessionDurationSecs(p.sess.key == key, p.sess.meta.Duration, p.cur); d > 0 {
+		if d := missingSessionDurationSecs(p.sess.key == key, p.sess.meta.Duration, p.cur); d > 0 {
 			p.sess.meta.Duration = d
 		}
 	}
@@ -1519,11 +1529,11 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 		p.finalize(now)
 		// 这个播放器换成了别的歌:它停着的测试曲放掉(见 parkedTestTracks)。
 		p.parked.moveOn(p.cur.Bundle, p.cur.Artist, p.cur.Title)
-		if p.recentFinalized != nil && p.recentFinalized.key == key && now.Sub(p.recentFinalizedAt) < nullResumeGraceWindow {
+		if last != nil && last.key == key && now.Sub(lastAt) < nullResumeGraceWindow && !p.holdChangesWithPlayer(last, now) {
 			// 短暂读空(比如 App 重启、更新那几秒)误判停播后同一首歌很快复现:续接旧
 			// session(播放进度/是否已提交过 listen 都带过去),不清零重开——否则这次
 			// 收听会被切成两段,各自达到阈值时向 LB 提交两条重复的 listen。
-			p.sess = p.recentFinalized
+			p.sess = last
 			p.sess.sodaPreviewPending = p.cur.SodaPreviewPending
 			p.sess.pnPending = false // 即将重新走一遍"是否需要挂起等歌词"的判定
 			p.sess.ended = false     // 会话还没完;挂着的 Last.fm 收听(lastfmPending)继续跟着它等到点
@@ -1538,7 +1548,11 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 			p.noteListeningTick(now)
 			p.sess.isAd = p.detectAdAtSessionStart()
 		}
-		p.recentFinalized = nil
+		// 测试播放抢了焦点又还回来时,真收听那一段还要接上(上面的 last);别的情况换过歌就不续。
+		if !split {
+			p.recentFinalized = nil
+		}
+		p.holdFollowsPlayer(now)
 		if p.cur.Spoken {
 			p.sess.isSpoken = true
 		} else if playerMarksSpoken(p.cur) {
@@ -1557,15 +1571,13 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 		log.Printf("now playing: %s - %s (album=%q duration=%.0fs bundle=%s)", p.cur.Artist, p.cur.Title, p.cur.Album, p.cur.Duration, p.cur.Bundle)
 		// 记下正在播的这首:它的提交当场写单条快照、整份落盘最多节流 2 秒,别的歌的落盘攒着(见 enrichsave.go)。
 		// 只能在这里记 —— trackEnrichment 也会被「上一首」调到(切歌后给上一首提交收听、空闲时中继推上一首)。
-		if !p.singleFileAlbumActive() {
-			noteEnrichPlayingKey(playingEnrichKey(p.cur.Artist, p.cur.Title, p.cur.Album))
-		}
+		noteEnrichPlayingKey(playingEnrichKey(p.cur.Artist, p.cur.Title, p.cur.Album))
 		p.holdUndecidedEpisode(waiting)
 		// 顺手把接下来会播的那几首也丢到后台解析,提前解析好等真播到时大概率不用现等。
 		// 优先读播放器自己的队列,读不到才退回"同一张专辑里的其它曲目"——两层的理由见
 		// upcoming.go 头注。
 		// 广告不预取:它的「专辑」不是专辑、队列里也找不到它,读一遍队列只会白等重试再退回同专辑预取。
-		if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken && !waiting && !p.singleFileAlbumActive() &&
+		if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken && !waiting &&
 			!isAdBreak(p.cur.Bundle, p.cur.Artist, p.cur.Title, p.cur.Album) {
 			prefetchUpcoming(p.cur.Artist, p.cur.Title, p.cur.Album, p.cur.Bundle, p.cur.upcomingDurationSecs())
 		}
@@ -1592,6 +1604,7 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 	if loopRestart {
 		held := p.sess.enrichHold
 		p.finalize(now)
+		p.parked.moveOn(p.cur.Bundle, p.cur.Artist, p.cur.Title)
 		p.recentFinalized = nil
 		p.sess = &playSession{key: key, meta: p.cur, startedAt: now, lastPlaying: p.cur.Playing,
 			sodaPreviewPending: p.cur.SodaPreviewPending, enrichHold: held}
@@ -1600,6 +1613,7 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 		p.sess.isSpoken = p.cur.Spoken || playerMarksSpoken(p.cur)
 		p.sess.lastfmExcluded = lastfmExcluded(p.cur.Bundle)
 		p.sess.lbExcluded = lbExcluded(p.cur.Bundle)
+		p.holdFollowsPlayer(now)
 		log.Printf("loop restart: %s - %s", p.cur.Artist, p.cur.Title)
 		if len(enrichPlaying(p.cur, true)) > 0 {
 			p.announce(now, "loop restart")
@@ -1609,6 +1623,7 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 		return
 	}
 
+	p.holdFollowsPlayer(now)
 	// 广告标记棘轮:同曲期间任一拍 App 判成广告就永久置位(字段会闪变,App 的结论跟着闪,见 playSession.isAd)。
 	if !p.sess.isAd && isAdBreak(p.cur.Bundle, p.cur.Artist, p.cur.Title, p.cur.Album) {
 		p.sess.isAd = true
@@ -1629,14 +1644,13 @@ func (p *poller) handle(now time.Time, reanchored, loopRestart bool) {
 	// 开播时在等 QQ、酷我、Spotify 网页版的结论而挪后的待播预取:结论到了(或等到了上限)再做,是有声节目就不做。
 	if p.sess.prefetchDeferred && !awaitsSpokenVerdict(p.cur, p.sess.startedAt, now) {
 		p.sess.prefetchDeferred = false
-		if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken && !p.singleFileAlbumActive() &&
+		if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken &&
 			!isAdBreak(p.cur.Bundle, p.cur.Artist, p.cur.Title, p.cur.Album) {
 			prefetchUpcoming(p.cur.Artist, p.cur.Title, p.cur.Album, p.cur.Bundle, p.cur.upcomingDurationSecs())
 		}
 	}
 	// 播放器的队列在这首歌中途被改写了(网易云「下一首播放」):重读一次,把新排进来的补进预解析。
-	if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken && !p.sess.prefetchDeferred &&
-		!p.singleFileAlbumActive() {
+	if features().AlbumPrefetch && !p.sess.isAd && !p.sess.isSpoken && !p.sess.prefetchDeferred {
 		refreshUpcomingOnQueueChange(p.cur.Artist, p.cur.Title, p.cur.Album, p.cur.Bundle, p.cur.upcomingDurationSecs())
 	}
 
@@ -2139,17 +2153,19 @@ func needsRadioDurationBackfill(sameTrack, radio bool, sessionDuration, currentD
 	return sameTrack && radio && sessionDuration <= 0 && currentDuration > 0
 }
 
-// streetVoiceSessionDurationSecs:街声会话该补的曲长,0 = 这一拍不补。街声不报时长,会话 meta 没有分母时
-// listenThreshold 退回 240s 上限,4 分钟以内的歌整首放完也记不上。先取它歌曲缓存里这一首的时长(streetVoicePlayingSong,
+// missingSessionDurationSecs:街声、Spotube 会话该补的曲长,0 = 这一拍不补。街声不报时长、Spotube 5.x 从专辑页点播时不报,会话 meta 没有分母时
+// listenThreshold 退回 240s 上限,4 分钟以内的歌整首放完也记不上。街声先取它歌曲缓存里这一首的时长(streetVoicePlayingSong,
 // 要「完全磁盘访问」),读不到、对不上时取已采纳歌词判决里的歌曲时长(appliedSongDurationSecs,同 albumHintDurationSecs
 // 给 MV 换歌曲版时长);都没有是 0,下一拍再问。
-// 只认街声、只填空缺、播放器自己报了时长就不补,别放宽到别家:别家报的时长才是这一版录音的真长度。见 12 章决策 206、02 章决策 370。
-func streetVoiceSessionDurationSecs(sameTrack bool, sessionDuration float64, cur snapshot) float64 {
-	if !sameTrack || sessionDuration > 0 || cur.Duration > 0 || cur.Bundle != streetVoiceCNBundleID {
+// 只认这两家、只填空缺、播放器自己报了时长就不补,别放宽到别家:别家报的时长才是这一版录音的真长度。见 12 章决策 206、02 章决策 370、418。
+func missingSessionDurationSecs(sameTrack bool, sessionDuration float64, cur snapshot) float64 {
+	if !sameTrack || sessionDuration > 0 || cur.Duration > 0 || (cur.Bundle != streetVoiceCNBundleID && cur.Bundle != spotubeBundleID) {
 		return 0
 	}
-	if s, ok := streetVoicePlayingSong(cur.Artist, cur.Title); ok && s.lengthSecs() > 0 {
-		return s.lengthSecs()
+	if cur.Bundle == streetVoiceCNBundleID {
+		if s, ok := streetVoicePlayingSong(cur.Artist, cur.Title); ok && s.lengthSecs() > 0 {
+			return s.lengthSecs()
+		}
 	}
 	key, e, ok := resolvedEnrichEntryKey(cur.Artist, cur.Title, cur.Album)
 	if !ok {
@@ -2168,7 +2184,6 @@ func (p *poller) poll() {
 	p.syncLiveConfig()
 	now, reanchored, loopRestart := p.readAppPlayback()
 	p.takeUnparkRequest()
-	p.advanceSingleFileAlbum(now)
 	p.handle(now, reanchored, loopRestart)
 	p.bridge(now)
 	p.pushRelayState(now, reanchored)
@@ -2320,27 +2335,25 @@ func run(ctx context.Context, cfg *config, lb *lbClient) error {
 		// Last.fm 镜像写入(可选,三个凭证字段都配置且 lastfm_mirror_scrobble 开关打开才
 		// 启用)。这里是唯一的构造点,p.lfm==nil 天然让 mirrorScrobbleTracked/mirrorAsync
 		// 两处调用(now-playing 镜像 + scrobble 镜像)都跳过,不需要在两处各自判断开关。
-		lfm:                            lastfmScrobblerIfEnabled(cfg),
-		lfmKey:                         lastfmScrobblerKeyOf(cfg),
-		lfmMirrored:                    lfmMirrored,
-		forwardedSet:                   forwardedSet,
-		lfmMirroredSet:                 lfmMirroredSet,
-		forwarded:                      forwarded,
-		fwdSeeded:                      fwdSeeded,
-		weeklyState:                    weeklyDigestState{path: weeklyDigestPath},
-		dailyState:                     dailyDigestState{path: dailyDigestPath},
-		monthlyRun:                     calendarDigestRun{state: calendarDigestState{path: monthlyDigestPath}},
-		yearlyRun:                      calendarDigestRun{state: calendarDigestState{path: yearlyDigestPath}},
-		topArtistsState:                topArtistsState{path: topArtistsStatePath},
-		submitDoneCh:                   make(chan submitOutcome, 8),
-		announceDoneCh:                 make(chan announceOutcome, 8),
-		bridgeDoneCh:                   make(chan bridgeFetchResult, 1),
-		bridgeForwardDoneCh:            make(chan []bridgeForwardResult, 1),
-		relayDoneCh:                    make(chan relayPushResult, 1),
-		relayWakeCh:                    make(chan struct{}, 1),
-		lastListenSeedCh:               make(chan lastListenSeed, 1),
-		singleFileAlbumRecognizeDoneCh: make(chan singleFileAlbumRecognitionResult, 4),
-		singleFileAlbumLyricsDoneCh:    make(chan singleFileAlbumLyricsResult, 16),
+		lfm:                 lastfmScrobblerIfEnabled(cfg),
+		lfmKey:              lastfmScrobblerKeyOf(cfg),
+		lfmMirrored:         lfmMirrored,
+		forwardedSet:        forwardedSet,
+		lfmMirroredSet:      lfmMirroredSet,
+		forwarded:           forwarded,
+		fwdSeeded:           fwdSeeded,
+		weeklyState:         weeklyDigestState{path: weeklyDigestPath},
+		dailyState:          dailyDigestState{path: dailyDigestPath},
+		monthlyRun:          calendarDigestRun{state: calendarDigestState{path: monthlyDigestPath}},
+		yearlyRun:           calendarDigestRun{state: calendarDigestState{path: yearlyDigestPath}},
+		topArtistsState:     topArtistsState{path: topArtistsStatePath},
+		submitDoneCh:        make(chan submitOutcome, 8),
+		announceDoneCh:      make(chan announceOutcome, 8),
+		bridgeDoneCh:        make(chan bridgeFetchResult, 1),
+		bridgeForwardDoneCh: make(chan []bridgeForwardResult, 1),
+		relayDoneCh:         make(chan relayPushResult, 1),
+		relayWakeCh:         make(chan struct{}, 1),
+		lastListenSeedCh:    make(chan lastListenSeed, 1),
 	}
 	enrichNotify = make(chan struct{}, 1) // 后台 enrich 完成后触发一次重推
 	lfmRetryTarget.Store(p.lfm)
@@ -2476,10 +2489,6 @@ func run(ctx context.Context, cfg *config, lb *lbClient) error {
 			p.applyBridgeForwardResults(r)
 		case r := <-p.bridgeDoneCh:
 			p.applyBridgeResult(r)
-		case r := <-p.singleFileAlbumRecognizeDoneCh:
-			p.applySingleFileAlbumRecognition(r, time.Now())
-		case r := <-p.singleFileAlbumLyricsDoneCh:
-			p.applySingleFileAlbumLyrics(r, time.Now())
 		}
 	}
 }
