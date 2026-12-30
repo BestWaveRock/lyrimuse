@@ -68,6 +68,18 @@ jobs:
               if branch["commit"]["sha"] != os.environ["HEAD_SHA"]:
                   print("superseded by a newer push; not retrying"); sys.exit(0)
 
+          # Release 的 tag 已被移动(修复后重打)时,旧 run 已被取代,重跑只会占 concurrency 组
+          if os.environ["WF_NAME"] == "Release" and os.environ["EVENT"] == "push":
+              try:
+                  ref = api("GET", f"repos/{REPO}/git/ref/tags/{urllib.parse.quote(os.environ['HEAD_BRANCH'], safe='')}")
+                  obj = ref["object"]
+                  if obj["type"] == "tag":
+                      obj = api("GET", f"repos/{REPO}/git/tags/{obj['sha']}")["object"]
+                  if obj["sha"] != os.environ["HEAD_SHA"]:
+                      print("tag moved since this run; not retrying"); sys.exit(0)
+              except urllib.error.HTTPError:
+                  print("tag no longer exists; not retrying"); sys.exit(0)
+
           run = api("GET", f"repos/{REPO}/actions/runs/{RUN}")
           if run["run_attempt"] != ATTEMPT or run["status"] != "completed":
               print("run already rerun or still going; not retrying"); sys.exit(0)
