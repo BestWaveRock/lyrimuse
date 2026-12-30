@@ -1408,17 +1408,29 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 self = .debug(.simulateIdle)
             } else {
                 guard let title = value("title"), !title.isEmpty else { return nil }
+                // fork: broken into locals so Swift 6.2 (Xcode 26.3) can type-check this.
+                let duration: Double? = seconds("duration").flatMap { $0 > 0 ? $0 : nil }
+                let position: Double = seconds("position") ?? 0
+                let playing: Bool = value("playing").flatMap(Self.parseBool) ?? true
+                let ad: Bool = value("ad").flatMap(Self.parseBool) ?? false
+                let artworkPath: String? = value("artwork").flatMap { $0.hasPrefix("/") ? $0 : nil }
+                let localFile: String? = value("file").flatMap { $0.hasPrefix("/") ? $0 : nil }
+                let localFilePlayer: String? = value("file_player").flatMap { $0.isEmpty ? nil : $0 }
+                let volume: Int? = value("volume").flatMap(Int.init).flatMap { (0...100).contains($0) ? $0 : nil }
+                let playingDuration: Double? = seconds("playing-duration").flatMap { $0 > 0 ? $0 : nil }
+                let rate: Double? = seconds("rate").flatMap { (0.25...4).contains($0) ? $0 : nil }
+                let lyricsPath: String? = value("lyrics").flatMap { $0.hasPrefix("/") ? $0 : nil }
                 self = .debug(.simulate(
                     title: title, artist: value("artist") ?? "", album: value("album") ?? "",
-                    duration: seconds("duration").flatMap { $0 > 0 ? $0 : nil }, position: seconds("position") ?? 0,
-                    playing: value("playing").flatMap(Self.parseBool) ?? true, ad: value("ad").flatMap(Self.parseBool) ?? false,
-                    artworkPath: value("artwork").flatMap { $0.hasPrefix("/") ? $0 : nil },
-                    localFile: value("file").flatMap { $0.hasPrefix("/") ? $0 : nil },
-                    localFilePlayer: value("file_player").flatMap { $0.isEmpty ? nil : $0 },
-                    volume: value("volume").flatMap(Int.init).flatMap { (0...100).contains($0) ? $0 : nil },
-                    playingDuration: seconds("playing-duration").flatMap { $0 > 0 ? $0 : nil },
-                    rate: seconds("rate").flatMap { (0.25...4).contains($0) ? $0 : nil },
-                    lyricsPath: value("lyrics").flatMap { $0.hasPrefix("/") ? $0 : nil }))
+                    duration: duration, position: position,
+                    playing: playing, ad: ad,
+                    artworkPath: artworkPath,
+                    localFile: localFile,
+                    localFilePlayer: localFilePlayer,
+                    volume: volume,
+                    playingDuration: playingDuration,
+                    rate: rate,
+                    lyricsPath: lyricsPath))
             }
         case ("debug", "/open-player"):
             self = .debug(.openPlayer)
