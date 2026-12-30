@@ -267,7 +267,8 @@ for v in "${VARIANTS[@]}"; do
   for signed in "$app" "$app/Contents/Resources/lyrimuse-engine"; do
     req="$(codesign -d -r- "$signed" 2>&1 | awk '/designated =>/{sub(/.*designated => /,""); print; exit}')"
     case "$req" in
-      *"certificate root"*) ;;
+      # fork: self-signed release cert yields "certificate leaf" (leaf == root); both are stable.
+      *"certificate root"*|*"certificate leaf"*) ;;
       *)
         if [ "${LYRIMUSE_REQUIRE_STABLE_SIGNATURE:-}" = 1 ]; then
           echo "!! $label ${signed#"$STAGE"/} 的签名要求不是固定证书(拿到「${req}」),拒绝打包" >&2
