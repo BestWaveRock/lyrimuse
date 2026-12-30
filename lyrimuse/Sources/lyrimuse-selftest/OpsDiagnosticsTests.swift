@@ -1671,7 +1671,7 @@ func runOpsDiagnosticsTests() {
                          sourceHas(wf, "(needs.tag.outputs.prebuilt != '' ||\n(needs.checks.result == 'success' && needs.build.result == 'success' && "
                                    + "needs.intel-launch.result == 'success' &&\n"
                                    + "(needs.live-activity.result == 'success' || needs.tag.outputs.live_activity == 'off')))"),
-                         sourceHas(ci, "if: inputs.live-activity != 'off'\nruns-on: xcode-27")], Array(repeating: true, count: 7),
+                         sourceHas(ci, "if: inputs.live-activity == 'require'\nruns-on: xcode-27")], Array(repeating: true, count: 7),
                         "发布: 不带实时活动附加件时编译作业跳过、后面照常走;要求带时没编成、被取消都不发布")
         } else {
             expectEqual(true, false, "发布签名: 读不到 package.sh 或 .github/workflows/release.yml(路径挪了?)")
