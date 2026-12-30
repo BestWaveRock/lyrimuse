@@ -55,8 +55,11 @@ public enum AMBackdrop {
                                    contrast k: Double = contrast) -> (rows: [[Double]], bias: Double) {
         let lw = [0.2126, 0.7152, 0.0722]
         let keep = 1 - whiteMix
-        let rows = (0..<3).map { r in
-            (0..<3).map { c in k * keep * darken * ((r == c ? saturation : 0) + (1 - saturation) * lw[c]) }
+        // fork: explicit types so Swift 6.2 (Xcode 26.3 on macos-15) can type-check this.
+        let rows: [[Double]] = (0..<3).map { r in
+            (0..<3).map { c -> Double in
+                k * keep * darken * ((r == c ? saturation : 0.0) + (1 - saturation) * lw[c])
+            }
         }
         return (rows, k * whiteMix + (1 - k) * contrastPivot)
     }

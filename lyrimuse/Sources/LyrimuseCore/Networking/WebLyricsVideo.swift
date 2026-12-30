@@ -41,7 +41,7 @@ public enum WebLyricsVideo {
         var out: [UInt8] = [1, s[1], s[2], s[3], 0xFF, 0xE1]
         out += [UInt8(s.count >> 8), UInt8(s.count & 0xFF)] + s
         out += [1, UInt8(p.count >> 8), UInt8(p.count & 0xFF)] + p
-        if [100, 110, 122, 144].contains(s[1]) {
+        if ([100, 110, 122, 144] as [UInt8]).contains(s[1]) { // fork: explicit element type for Swift 6.2
             out += [0xFC | 1, 0xF8, 0xF8, 0]
         }
         return Data(out)
