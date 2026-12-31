@@ -52,12 +52,13 @@ func isKnownPlaceholderCoverURL(coverURL string) bool {
 func migrateKnownPlaceholderCovers() {
 	enrichMu.Lock()
 	var cleared []string
-	for k, e := range enrichCache {
+	for k, e := range enrichCache.brief() {
 		if e.CoverSource != "device" || !isKnownPlaceholderCoverURL(e.CoverURL) {
 			continue
 		}
+		e = enrichCache.at(k)
 		e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = "", "", "", ""
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		cleared = append(cleared, k)
 	}
 	if len(cleared) > 0 {

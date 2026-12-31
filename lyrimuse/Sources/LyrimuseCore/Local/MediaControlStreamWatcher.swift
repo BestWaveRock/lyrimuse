@@ -267,6 +267,9 @@ public final class MediaControlStreamWatcher {
             YtmRsSessionAnchor.noteStreamLine(merged: digest.merged, wasPlaying: wasPlaying, playing: lastPlaying, arrivedAt: arrivedAt)
             ReampSessionAnchor.noteStreamLine(merged: digest.merged, wasPlaying: wasPlaying, playing: lastPlaying, arrivedAt: arrivedAt)
             ReampStreamSession.noteStreamLine(merged: digest.merged, playing: lastPlaying)
+            SodaSessionAnchor.noteStreamLine(merged: digest.merged, arrivedAt: arrivedAt)
+            CoverStartAnchor.noteStreamLine(merged: digest.merged)
+            PlexampSkipStart.noteStreamLine(merged: digest.merged)
             if digest.pausedAtArrival {
                 stateSignal = true
                 MediaControlClient.notePauseObserved(at: arrivedAt)
@@ -333,6 +336,12 @@ public final class MediaControlStreamWatcher {
     /// 见 `logsAnchorSightingAsNotice`。
     public static let noticeAnchorSightingsPerEvent = 4
 
+    /// 合并状态里多存在放和速率的播放器(见 `digest`)。
+    private nonisolated static let keepsPlayingState: Set<String> = CoverStartAnchor.players.union([
+        VLCPlayhead.bundleID, BodianPlayhead.bundleID, PlaybackPlayer.soda.bundleIdentifier, PlaybackPlayer.plexamp.bundleIdentifier,
+        NetEaseIPadNowPlaying.bundleID,
+    ])
+
     /// 消化 stream 的一行:更新合并状态,并判断这一行是不是一次"锚点目击"。纯函数,selftest
     /// 直接覆盖。
     ///
@@ -361,7 +370,8 @@ public final class MediaControlStreamWatcher {
             }
         }
         // 酷狗认恢复、认单曲循环回到开头要看速率(见 KugouIPadNowPlaying),合并状态只为它的两个版本多存速率和在放。
-        // VLC、波点音乐的位置表要分在放、暂停和速率(见 VLCPlayhead、BodianPlayhead),同样多存这两项(下面另一段)。
+        // VLC、波点音乐的位置表、汽水音乐、foobar2000、MyGo 的开播锚点、Plexamp 的下一首、iPad 版网易云的跳转要分在放、暂停和速率(见 VLCPlayhead、BodianPlayhead、SodaSessionAnchor、CoverStartAnchor、PlexampSkipStart、NetEaseIPadNowPlaying),
+        // 同样多存这两项(下面另一段)。
         if KugouIPadNowPlaying.normalizes(bundleID: next["bundleIdentifier"] as? String) {
             for key in ["playbackRate", "playing"] where payload.keys.contains(key) {
                 if payload[key] is NSNull {
@@ -371,7 +381,7 @@ public final class MediaControlStreamWatcher {
                 }
             }
         }
-        if [VLCPlayhead.bundleID, BodianPlayhead.bundleID].contains(next["bundleIdentifier"] as? String ?? "") {
+        if keepsPlayingState.contains(next["bundleIdentifier"] as? String ?? "") {
             for key in ["playbackRate", "playing"] where payload.keys.contains(key) {
                 if payload[key] is NSNull {
                     next.removeValue(forKey: key)
@@ -395,6 +405,16 @@ public final class MediaControlStreamWatcher {
         // 合并状态里留原样(下一行只带 title 的 diff 才拼得回 iPad 版网易云的歌词模式),判换歌、算锚点身份用整理过的,
         // 跟轮询那一路逐字一致(见 NetEaseIPadNowPlaying、QQIPadNowPlaying、KugouIPadNowPlaying)。开播差量要在整理之前记下,这一行的锚点身份才带上提前量。
         // 上一行要先于这一行再整理一次:整理共用一份状态,反过来的话上一行(撕裂帧)会按这一行刚记下的真名认成新歌,换歌报不出来。
+        if next["bundleIdentifier"] as? String == NetEaseIPadNowPlaying.bundleID {
+            NetEaseIPadNowPlaying.noteReported(timestamp: next["timestamp"] as? String)
+            NetEaseIPadNowPlaying.noteSeek(payload: payload, before: merged, merged: next)
+        }
+        if next["bundleIdentifier"] as? String == KugouIPadNowPlaying.bundleID {
+            KugouIPadNowPlaying.noteReported(timestamp: MediaControlClient.parseTimestamp(next["timestamp"] as? String))
+        }
+        if next["bundleIdentifier"] as? String == KugouLiteNowPlaying.bundleID {
+            KugouLiteNowPlaying.noteReported(timestamp: MediaControlClient.parseTimestamp(next["timestamp"] as? String))
+        }
         if NetEaseIPadNowPlaying.isBareStart(payload: payload, merged: next), let timestamp = next["timestamp"] as? String {
             NetEaseIPadNowPlaying.noteBareStart(timestamp: timestamp, full: payload["elapsedTime"] != nil)
         }

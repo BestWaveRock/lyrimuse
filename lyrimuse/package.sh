@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 打发布资产。自己调 build.sh 编一次(两种架构各一遍),组装出三个安装包,输出到 lyrimuse/dist/:
 #
-#   Lyrimuse-v<版本>-macos.zip            只含 arm64 —— **主包**,给 Apple 芯片
-#   Lyrimuse-v<版本>-macos.zip.sha256
-#   Lyrimuse-v<版本>-macos.tar.xz         同上,Sparkle 自动更新用
-#   Lyrimuse-v<版本>-macos.dmg            同上,给手动下载的人
-#   Lyrimuse-v<版本>-macos-intel.*        只含 x86_64,给 Intel;同样四个文件
-#   Lyrimuse-v<版本>-macos-universal.dmg  两种架构都有,只给手动下载(一份装到不同芯片的多台 Mac 上)
+#   Lyrimuse-v<版本>-macos-apple-silicon.zip         只含 arm64 —— **主包**,给 Apple 芯片
+#   Lyrimuse-v<版本>-macos-apple-silicon.zip.sha256
+#   Lyrimuse-v<版本>-macos-apple-silicon.tar.xz      同上,Sparkle 自动更新用
+#   Lyrimuse-v<版本>-macos-apple-silicon.dmg         同上,给手动下载的人
+#   Lyrimuse-v<版本>-macos-intel.*                   只含 x86_64,给 Intel;同样四个文件
+#   Lyrimuse-v<版本>-macos-universal.dmg             两种架构都有,只给手动下载(一份装到不同芯片的多台 Mac 上)
 #   symbols-for-crash-reports-v<版本>-arm64.zip   三个 Swift 可执行文件的 dSYM,还原用户崩溃报告用,一种架构一份
 #   symbols-for-crash-reports-v<版本>-intel.zip   只传 R2 的 lyrimuse/symbols/,不挂 GitHub Release(release.yml)
 #
@@ -51,10 +51,12 @@ trap 'rm -rf "$STAGE"; if [ "$FINISHED" != 1 ]; then exit 1; fi' EXIT
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 DMG_BACKGROUND="$STAGE/dmg-background.tiff"
 
-# 每个包:名字后缀 | 架构集 | 出哪些格式 | dmg 卷名
+# 每个包:文件名后缀 | 架构集 | 出哪些格式 | dmg 卷名
+# GitHub 的附件列表按文件名字母序排,后缀要让它排成 Apple 芯片、Intel、两者兼容。改名连同 release.yml、prebuilt.py、
+# cask、官网一起改(docs/releasing.md「附件文件名」,见 15 章决策 217)。
 # 主包放前面 —— 它是绝大多数人要下的那个,日志里先出现更顺眼;兼容包放最后。
 VARIANTS=(
-  "|arm64|zip tar.xz dmg|Lyrimuse"
+  "-apple-silicon|arm64|zip tar.xz dmg|Lyrimuse"
   "-intel|x86_64|zip tar.xz dmg|Lyrimuse (Intel)"
   "-universal|arm64 x86_64|dmg|Lyrimuse (Universal)"
 )
@@ -80,6 +82,7 @@ REQUIRED_EXECUTABLES=(
   "Resources/lyrics-translate"
   "Resources/lyrics-romanize"
   "Resources/lyrics-translate-bergamot"
+  "Resources/player-reader"
   "Resources/media-control/bin/media-control"
 )
 REQUIRED_CONTENTS=(
@@ -111,13 +114,15 @@ REQUIRED_CONTENTS=(
 # 缺了就拒绝打包。Intel 包不放,多出来也算错。
 LIVE_ACTIVITY_CONTENTS=(
   "PlugIns/LyricsActivity.appex/Contents/MacOS/LyricsActivity"
+  "PlugIns/LyricsActivity.appex/Contents/Resources/LyrimuseWave.ttf"
+  "PlugIns/LyricsActivity.appex/Contents/Resources/LyrimuseWaveSoft.ttf"
   "Frameworks/LyrimuseLiveActivity.bundle/Contents/MacOS/LyrimuseLiveActivity"
 )
 # live_activity_problems <app> <期望架构>:一行一个打印不对的地方。
 live_activity_problems() {
   local app="$1" want="$2" rel present=0
   for rel in "${LIVE_ACTIVITY_CONTENTS[@]}"; do
-    if [ -x "$app/Contents/$rel" ]; then present=$((present + 1)); fi
+    if [ -s "$app/Contents/$rel" ]; then present=$((present + 1)); fi
   done
   case " $want " in
     *" arm64 "*)
@@ -170,7 +175,7 @@ arch_problems() {
 }
 
 # app_of <后缀>:这个包的 .app 在暂存目录里的位置。
-app_of() { echo "$STAGE/${1:-primary}/Lyrimuse.app"; }
+app_of() { echo "$STAGE/$1/Lyrimuse.app"; }
 
 # 只编一次。三个都打时编两种架构都有的那份,它就是兼容包;另外两份从它切。
 echo "==> building"
@@ -179,7 +184,7 @@ if [ "${#VARIANTS[@]}" -gt 1 ]; then
   build_args=(--universal --dest "$built")
   DSYM_BUILT="$ROOT/.build/dsym/dest/arm64-x86_64"
 else
-  built="$(app_of "")"
+  built="$(app_of -apple-silicon)"
   build_args=(--dest "$built")
   DSYM_BUILT="$ROOT/.build/dsym/dest/arm64"
 fi
@@ -193,7 +198,7 @@ echo "==> checking variants"
 VERSION=""
 for v in "${VARIANTS[@]}"; do
   IFS='|' read -r suffix want _formats _volname <<< "$v"
-  label="${suffix:-(主包)}"
+  label="$suffix"
   echo "--> $label [$want]"
   app="$(app_of "$suffix")"
   if [ ! -d "$app" ]; then ./scripts/thin-app.sh "$built" "$want" "$app"; fi
@@ -367,7 +372,7 @@ pack_dsyms() {
       app="$(app_of "$suffix")"
       bin_uuid="$(dwarfdump --uuid --arch "$arch" "$app/Contents/$rel" | awk '{print $2, $3}')"
       if [ -z "$bin_uuid" ] || [ "$bin_uuid" != "$dsym_uuid" ]; then
-        echo "!! ${suffix:-(主包)} 里 $name 的 $arch 跟 dSYM 的 UUID 对不上(包里「${bin_uuid}」,dSYM「${dsym_uuid}」,目录 $DSYM_BUILT)" >&2
+        echo "!! $suffix 里 $name 的 $arch 跟 dSYM 的 UUID 对不上(包里「${bin_uuid}」,dSYM「${dsym_uuid}」,目录 $DSYM_BUILT)" >&2
         return 1
       fi
     done
@@ -420,7 +425,7 @@ make_dmg() {
 echo "==> packaging"
 for v in "${VARIANTS[@]}"; do
   IFS='|' read -r suffix want formats volname <<< "$v"
-  label="${suffix:-(主包)}"
+  label="$suffix"
   app="$(app_of "$suffix")"
   base="Lyrimuse-v$VERSION-macos$suffix"
 

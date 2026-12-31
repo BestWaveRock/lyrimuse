@@ -9,13 +9,14 @@ import (
 	"math"
 	neturl "net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/internal/spawn"
 )
 
 // 酷狗客户端自己下载在本地的逐字歌词 —— 酷狗源的快速路径。
@@ -135,7 +136,7 @@ type kugouLocalFile struct {
 }
 
 // kugouLocalNamedFile 认客户端按「歌手 - 歌名_文件hash.krc」落盘的那种文件名。
-var kugouLocalNamedFile = regexp.MustCompile(`^(.+?) - (.+)_[0-9A-Fa-f]{32}\.krc$`)
+var kugouLocalNamedFile = lazyRE(`^(.+?) - (.+)_[0-9A-Fa-f]{32}\.krc$`)
 
 // kugouLocalNamedIdentity 从文件名拆出歌手与歌名。这个文件名是客户端按它自己的曲目信息起的,写法跟它报给
 // 系统的歌手、歌名一致;KRC 里的 [ar:] [ti:] 常跟它不同(多出或少了副标题、歌手分隔符不同、占位文字、错字),
@@ -490,7 +491,7 @@ func krcTag(krc, name string) string {
 // `[sign:]` / `[qq:]` / `[total:]`)不是 LRC 的东西,留着只会变成下游眼里的垃圾行。
 var krcLRCKeptTags = map[string]bool{"ti": true, "ar": true, "al": true, "by": true, "offset": true}
 
-var krcMetaTagRegex = regexp.MustCompile(`^\[([a-zA-Z]+):(.*)\]$`)
+var krcMetaTagRegex = lazyRE(`^\[([a-zA-Z]+):(.*)\]$`)
 
 // krcToLRC 把解密后的 KRC 正文压成逐行 LRC —— 丢掉行内的 `<相对ms,时长ms,flag>` 标记、
 // 行始时间戳换成 `[mm:ss.xx]`。
@@ -692,7 +693,7 @@ func kugouUpcomingFromDB(path, query string, mac bool, artist, title string, n i
 	// mode=ro + net/url 组 URI 的理由同 queryQQLocalSongs:路径里带空格要转义,
 	// 只读快照撞上客户端写锁就直接失败、fail-soft 退回。
 	uri := (&neturl.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}).String()
-	out, err := exec.CommandContext(ctx, "/usr/bin/sqlite3", "-json", uri, query).Output()
+	out, err := spawn.CommandContext(ctx, "/usr/bin/sqlite3", "-json", uri, query).Output()
 	if err != nil {
 		if mac {
 			noteLocalCacheReadFailure("kugou", path)

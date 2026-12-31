@@ -247,6 +247,9 @@ public enum SettingsSearchCatalog {
             RowGate(overlay, "描边粗细", "overlay.stroke", "文字描边"),
             RowGate(overlay, "玻璃浓淡", "overlay.glass", "毛玻璃背景"),
             RowGate(overlay, "悬停时不透明度", "overlay.fadeOnHover", "悬停时淡化"),
+            RowGate(overlay, "播放控制触发区域", "overlay.hoverControls", "悬停时显示播放控制"),
+            RowGate(["歌词显示", "实时活动"], "行数", "liveActivity.list", "样式"),
+            RowGate(["歌词显示", "实时活动"], "宽度", "liveActivity.pillText", "右侧"),
             RowGate(touchBar, "封面位置", "touchBar.artwork", "显示封面"),
             RowGate(touchBar, "播放控制位置", "touchBar.controls", "显示播放控制"),
             RowGate(touchBar, "无译文时", "touchBar.secondaryTranslation", "副行"),
@@ -362,6 +365,15 @@ public enum SettingsSearchCatalog {
                             sectionValue: touchBarSectionValue,
                             titleKey: title, subtitleKey: sub, keywords: kw,
                             pathKeys: ["歌词显示", "触控栏"] + (group.map { [$0] } ?? []))
+    }
+
+    /// 「歌词显示 › 实时活动」那一段,同样不是一个 `LyricsSurface`。
+    private static func liveActivity(_ title: String, sub: String? = nil, kw: [String] = [], group: String? = nil) -> SettingsSearchEntry {
+        SettingsSearchEntry(destination: .tab("appearance"),
+                            sectionKey: LyricsSurface.appearanceSectionStorageKey,
+                            sectionValue: liveActivitySectionValue,
+                            titleKey: title, subtitleKey: sub, keywords: kw,
+                            pathKeys: ["歌词显示", "实时活动"] + (group.map { [$0] } ?? []))
     }
 
     /// 「快捷键」页:「深度链接」卡、各个动作(格子、顺序、标题、关键词都取 `LyrimuseAction`)、「歌词时间轴」卡底下的「步长」。
@@ -558,6 +570,7 @@ public enum SettingsSearchCatalog {
         surface(.overlay, "悬停时淡化", kw: ["鼠标", "指针", "淡出", "让开"], group: "行为"),
         surface(.overlay, "悬停时不透明度", kw: ["鼠标", "指针", "淡化", "淡出", "透明", "透明度", "让开", "opacity"], group: "行为"),
         surface(.overlay, "悬停时显示播放控制", kw: ["鼠标", "指针", "悬停", "控制", "控制条", "按钮", "菜单", "工具栏"], group: "行为"),
+        surface(.overlay, "播放控制触发区域", kw: ["鼠标", "指针", "悬停", "控制条", "按钮", "工具栏", "仅按钮", "范围"], group: "行为"),
         surface(.overlay, "截屏时隐藏", kw: ["截图", "录屏", "会议", "共享屏幕", "防截屏"], group: "行为"),
         surface(.overlay, "暂停时隐藏", kw: ["自动隐藏", "暂停", "没在播放"], group: "行为"),
         surface(.overlay, "纯音乐/无歌词时隐藏", kw: ["自动隐藏", "纯音乐", "无歌词", "没有歌词", "伴奏", "instrumental"], group: "行为"),
@@ -655,12 +668,22 @@ public enum SettingsSearchCatalog {
 
 
         // ---- 歌词显示 › 实时活动 ----
-        SettingsSearchEntry(destination: .tab("appearance"),
-                            sectionKey: LyricsSurface.appearanceSectionStorageKey,
-                            sectionValue: liveActivitySectionValue,
-                            titleKey: "实时活动", subtitleKey: "歌词显示在系统灵动岛中，未配备灵动岛的 Mac 显示在菜单栏中",
-                            keywords: ["灵动岛", "菜单栏", "Live Activity", "Live Activities", "Dynamic Island", "系统", "开关"],
-                            pathKeys: ["歌词显示", "实时活动"]),
+        liveActivity("实时活动", sub: "歌词显示在系统灵动岛中，未配备灵动岛的 Mac 显示在菜单栏中",
+                     kw: ["灵动岛", "菜单栏", "Live Activity", "Live Activities", "Dynamic Island", "系统", "开关"]),
+        liveActivity("样式", kw: ["卡片", "默认", "歌词列表", "大字歌词", "多行歌词", "外观"]),
+        liveActivity("卡片内容", kw: ["卡片", "恢复默认", "重置", "自定义"]),
+        liveActivity("行数", kw: ["歌词列表", "多行歌词", "几行"], group: "卡片内容"),
+        liveActivity("副行", kw: ["下一句", "译文", "读音", "罗马音", "两行", "双行"], group: "卡片内容"),
+        liveActivity("封面", kw: ["专辑图"], group: "卡片内容"),
+        liveActivity("歌名和歌手", kw: ["歌名", "歌手"], group: "卡片内容"),
+        liveActivity("歌词", kw: ["歌词"], group: "卡片内容"),
+        liveActivity("封面配色", kw: ["颜色", "背景", "跟随封面", "渐变"], group: "卡片内容"),
+        liveActivity("进度条", kw: ["播放进度"], group: "卡片内容"),
+        liveActivity("时间", kw: ["播放时间", "时长"], group: "卡片内容"),
+        liveActivity("菜单栏胶囊", kw: ["胶囊", "预设", "原生", "封面和歌词", "音浪和歌词", "歌词和副行", "加宽", "恢复默认", "重置"]),
+        liveActivity("左侧", kw: ["胶囊", "封面", "音浪", "歌词", "歌名和歌手", "剩余时间", "已放时间"], group: "菜单栏胶囊"),
+        liveActivity("右侧", kw: ["胶囊", "封面", "音浪", "歌词", "歌名和歌手", "剩余时间", "已放时间"], group: "菜单栏胶囊"),
+        liveActivity("宽度", kw: ["胶囊", "变窄", "变宽", "长度"], group: "菜单栏胶囊"),
 
         // ---- 歌词显示 › 触控栏 ----
         touchBar(touchBarToggleTitleKey, kw: ["Touch Bar", "触控栏", "功能栏", "Control Strip", "开关"]),
@@ -672,6 +695,9 @@ public enum SettingsSearchCatalog {
         touchBar("卡拉OK效果", kw: ["逐字", "染色", "karaoke"], group: "颜色"),
         touchBar("文字颜色", sub: "白色、跟随封面、自定义颜色或彩虹", kw: ["歌词颜色", "颜色", "主色", "封面颜色", "跟随封面", "自定义", "白色", "彩虹", "渐变"], group: "颜色"),
         touchBar("暗部亮度", sub: "未唱部分与副行的亮度", kw: ["亮度", "透明度", "未唱", "副行", "太暗", "brightness"], group: "颜色"),
+        touchBar("系统功能栏", sub: "触控栏右侧的亮度、音量等系统按键，可在「系统设置 › 键盘 › 触控栏设置…」中增减或调整顺序",
+                 kw: ["功能栏", "Control Strip", "触控栏设置", "自定义功能栏", "系统设置", "亮度", "音量", "Siri"],
+                 group: "布局"),
         touchBar("显示封面", kw: ["封面缩略图", "专辑图", "位置", "左边", "右边"], group: "布局"),
         touchBar("封面位置", kw: ["位置", "左边", "右边", "封面"], group: "布局"),
         touchBar("显示播放控制", sub: "上一首、播放/暂停、下一首和设置按钮",
@@ -679,18 +705,16 @@ public enum SettingsSearchCatalog {
         touchBar("播放控制位置", kw: ["位置", "左边", "右边", "三键", "播放控制"], group: "布局"),
         touchBar("显示「更多」按钮", sub: "点按后切换到播放进度、歌词校准、喜欢、随机/循环和音量；当前播放器不支持的项不显示",
                  kw: ["更多", "⋯", "进度", "跳转", "校准", "偏移", "喜欢", "随机", "循环", "音量"], group: "布局"),
-        touchBar("展开时隐藏功能栏", sub: "歌词占满整条触控栏；需要调节亮度、音量等时，请先点按左端的 ✕ 收起歌词",
+        touchBar("展开时隐藏功能栏", sub: "歌词占满整条触控栏；需要调节亮度、音量等时，请先收起歌词",
                  kw: ["功能栏", "Control Strip", "全宽", "占满", "亮度", "音量"], group: "布局"),
         touchBar("隐藏收起键", sub: "歌词左端不显示收起键，可在「更多」页左端或用快捷键收起",
                  kw: ["收起键", "✕", "关闭按钮", "叉", "左端", "收起", "快捷键"], group: "布局"),
-        touchBar("系统功能栏", sub: "触控栏右侧的亮度、音量等系统按键，可在「系统设置 › 键盘 › 触控栏设置…」中增减或调整顺序",
-                 kw: ["功能栏", "Control Strip", "触控栏设置", "自定义功能栏", "系统设置", "亮度", "音量", "Siri"],
-                 group: "布局"),
         touchBar("开始播放时自动展开", kw: ["自动", "展开", "播放", "弹出", "行为"], group: "行为"),
         touchBar("暂停时自动收起", kw: ["自动", "收起", "暂停", "隐藏", "行为"], group: "行为"),
         touchBar("暂停多久后收起", kw: ["等待", "延时", "延迟", "时长", "秒", "分钟", "太快", "暂停", "收起"], group: "行为"),
         touchBar("纯音乐/无歌词时收起", kw: ["自动", "收起", "纯音乐", "无歌词", "没有歌词", "隐藏", "行为"], group: "行为"),
         touchBar("输入时收起", kw: ["自动", "收起", "打字", "输入", "输入法", "候选", "输入建议", "选字", "行为"], group: "行为"),
+        touchBar("在指定 App 中收起", kw: ["自动", "收起", "应用", "程序", "名单", "排除", "视频", "IINA", "前台", "隐藏", "行为"], group: "行为"),
         touchBar("恢复默认", sub: "不含「触控栏歌词」开关", kw: ["重置"]),
 
         // ---- 歌词显示 › 歌词窗口 ----

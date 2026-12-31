@@ -6,15 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/crc32"
 	"log/slog"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/internal/spawn"
 )
 
 // 导出用的最终读音:.roma.lrc 写屏上实际显示的那份,而不是 LyricsRoma 原样。屏上那几道修正(源读音覆盖不到八成整份不用、
@@ -43,15 +43,24 @@ const (
 // exportRomaSource:算导出读音用到的那组输入的指纹,恒不为 0。同曲其它写法的歌名歌手(抬头)不算进来:只影响认歌词开头那几行
 // 抬头,变了也是下一遍按规则版本或正文变化重算时带上。
 func exportRomaSource(key, lyrics, roma, yrc, bg, kana, songLanguage string) uint32 {
-	c := crc32.ChecksumIEEE([]byte("export-roma"))
-	for _, s := range []string{key, lyrics, roma, yrc, bg, kana, songLanguage} {
-		c = crc32.Update(c, crc32.IEEETable, []byte(s))
-		c = crc32.Update(c, crc32.IEEETable, []byte{0})
+	return exportRomaSourceOf(key, crcPieceOf(lyrics), crcPieceOf(roma), crcPieceOf(yrc), crcPieceOf(bg), kana, songLanguage)
+}
+
+// exportRomaSourceOf 同 exportRomaSource,正文只要校验值和长度,不用读出来。
+func exportRomaSourceOf(key string, lyrics, roma, yrc, bg crcPiece, kana, songLanguage string) uint32 {
+	var c crcSeq
+	c.str("export-roma")
+	c.str(key)
+	c.byte(0)
+	for _, p := range [...]crcPiece{lyrics, roma, yrc, bg} {
+		c.add(p)
+		c.byte(0)
 	}
-	if c == 0 {
-		c = 1
-	}
-	return c
+	c.str(kana)
+	c.byte(0)
+	c.str(songLanguage)
+	c.byte(0)
+	return max(uint32(c), 1)
 }
 
 // exportedRomaOf:这一条导出成 .roma.lrc 的内容。存着的导出读音只在指纹对得上、不是手改条目时用,否则照原样。
@@ -65,10 +74,22 @@ func exportedRomaOf(key, lyrics, roma, yrc, bg, kana, songLanguage string, manua
 	return *export
 }
 
-// exportedRoma:同 exportedRomaOf,按条目取(正文从小文件读)。
+// storedExportRoma:这一条导出时要用存着的那份导出读音就交回它,照原样导出时是 nil。判据同 exportedRomaOf,不读正文。
+func storedExportRoma(key string, e *enrichEntry) *string {
+	if e.LyricsRomaExport == nil || e.LyricsRomaExportSrc == 0 || e.ManualLyrics ||
+		e.LyricsRomaExportSrc != exportRomaSourceOf(key, e.Lyrics.piece(), e.LyricsRoma.piece(), e.LyricsYRC.piece(), e.LyricsBG.piece(),
+			e.LyricsKana, e.SongLanguage) {
+		return nil
+	}
+	return e.LyricsRomaExport
+}
+
+// exportedRoma:同 exportedRomaOf,按条目取。
 func exportedRoma(key string, e enrichEntry) string {
-	return exportedRomaOf(key, e.Lyrics.String(), e.LyricsRoma.String(), e.LyricsYRC.String(), e.LyricsBG.String(),
-		e.LyricsKana, e.SongLanguage, e.ManualLyrics, e.LyricsRomaExport, e.LyricsRomaExportSrc)
+	if s := storedExportRoma(key, &e); s != nil {
+		return *s
+	}
+	return e.LyricsRoma.String()
 }
 
 // exportRomaFileForms:歌词文件夹里这一条的读音文件「是这边写出去的那份」可能长什么样:原样,以及存着的导出读音(不管指纹还对不对
@@ -84,8 +105,8 @@ func exportRomaFileForms(e enrichEntry) []string {
 // pinExportRoma:读音刚从歌词文件夹里的手改读进来,照原样导出、不按屏上规则重算(重算会把用户写的改写掉)。输入一变就作废。
 func pinExportRoma(key string, e *enrichEntry) {
 	e.LyricsRomaExport = nil
-	e.LyricsRomaExportSrc = exportRomaSource(key, e.Lyrics.String(), e.LyricsRoma.String(), e.LyricsYRC.String(),
-		e.LyricsBG.String(), e.LyricsKana, e.SongLanguage)
+	e.LyricsRomaExportSrc = exportRomaSourceOf(key, e.Lyrics.piece(), e.LyricsRoma.piece(), e.LyricsYRC.piece(), e.LyricsBG.piece(),
+		e.LyricsKana, e.SongLanguage)
 	e.LyricsRomaExportRules = exportRomaPinned
 }
 
@@ -135,7 +156,7 @@ var exportRomaHelper = func(items []exportRomaItem) ([]exportRomaResult, int, er
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), romanizeHelperTimeout+time.Duration(len(items))*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin)
+	cmd := spawn.CommandContext(ctx, bin)
 	cmd.Stdin = bytes.NewReader(payload)
 	out, err := cmd.Output()
 	if err != nil {
@@ -200,7 +221,7 @@ func hasExportRomaCandidate(keys map[string]bool) bool {
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
 	for k := range keys {
-		if e, ok := enrichCache[k]; ok && isExportRomaCandidate(e) {
+		if e, ok := enrichCache.get(k); ok && isExportRomaCandidate(e) {
 			return true
 		}
 	}
@@ -322,12 +343,12 @@ func refreshExportRomaPass(ctx context.Context, only map[string]bool) (changedCo
 	}
 	if only != nil {
 		for k := range only {
-			if e, ok := enrichCache[k]; ok {
+			if e, ok := enrichCache.get(k); ok {
 				consider(k, e)
 			}
 		}
 	} else {
-		for k, e := range enrichCache {
+		for k, e := range enrichCache.all() {
 			consider(k, e)
 		}
 	}
@@ -340,8 +361,8 @@ func refreshExportRomaPass(ctx context.Context, only map[string]bool) (changedCo
 		}
 	}
 	if len(wanted) > 0 {
-		for k := range enrichCache {
-			if s := enrichCache[k].Song; wanted[s] {
+		for k := range enrichCache.keys() {
+			if s := enrichCache.at(k).Song; wanted[s] {
 				songKeys[s] = append(songKeys[s], k)
 			}
 		}
@@ -420,7 +441,7 @@ func refreshExportRomaPass(ctx context.Context, only map[string]bool) (changedCo
 	var changed, stored []string
 	enrichMu.Lock()
 	for _, a := range answers {
-		e, ok := enrichCache[a.key]
+		e, ok := enrichCache.get(a.key)
 		if !ok || e.ManualLyrics || !e.Lyrics.Equal(a.seen.lyrics) || !e.LyricsRoma.Equal(a.seen.roma) ||
 			!e.LyricsYRC.Equal(a.seen.yrc) || !e.LyricsBG.Equal(a.seen.bg) ||
 			e.LyricsKana != a.seen.kana || e.SongLanguage != a.seen.songLanguage {
@@ -429,7 +450,7 @@ func refreshExportRomaPass(ctx context.Context, only map[string]bool) (changedCo
 		before := exportedRomaOf(a.key, a.lyrics, a.roma, a.yrc, a.bg, e.LyricsKana, e.SongLanguage, false,
 			e.LyricsRomaExport, e.LyricsRomaExportSrc)
 		e.LyricsRomaExport, e.LyricsRomaExportSrc, e.LyricsRomaExportRules = a.export, a.src, rules
-		enrichCache[a.key] = e
+		enrichCache.set(a.key, e)
 		stored = append(stored, a.key)
 		noteEnrichPendingLocked(a.key)
 		seen := a.seen

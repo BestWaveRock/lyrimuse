@@ -144,8 +144,8 @@ enum NotificationFailureText {
 func notificationTimeText(_ date: Date) -> String {
     let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
     return date.formatted(sameYear
-        ? .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()
-        : .dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute())
+        ? .dateTime.month(.twoDigits).day(.twoDigits).hour().minute().locale(L10n.locale)
+        : .dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute().locale(L10n.locale))
 }
 
 /// 推送平台的图标:品牌图(圆角由这里裁),通用 Webhook 是灰底花括号。图预先画成一组位图(`AppIconResolver.prerendered`),
@@ -272,6 +272,7 @@ struct NotificationChannelsCard: View {
             Image(systemName: "bell.badge")
                 .font(.system(size: 22))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(L10n.t("还没有推送渠道"))
                 .font(.system(size: 13, weight: .medium))
             Text(L10n.t("添加一个渠道，听歌报告就会推到你的手机、群聊或自建服务"))
@@ -313,7 +314,7 @@ struct NotificationChannelsCard: View {
                     NotificationPreviewCard(platform: platform ?? .bark, senderName: channel.displayName,
                                             signed: !channel.secret.isEmpty, style: digest.style, template: digest.template)
                 }
-            Toggle("", isOn: Binding(
+            SettingsSwitch(channel.displayName, isOn: Binding(
                 get: { channel.enabled },
                 set: { on in
                     guard let i = config.notificationChannels.firstIndex(where: { $0.id == channel.id }) else { return }
@@ -329,9 +330,10 @@ struct NotificationChannelsCard: View {
         .settingsHoverRow()
         .contentShape(Rectangle())
         .onTapGesture { editing = channel }
-        .contextMenu {
-            Button(L10n.t("编辑…")) { editing = channel }
-            Button(L10n.t("删除…"), role: .destructive) { pendingDelete = channel }
+        .keyboardPressable { editing = channel }
+        .actionContextMenu {
+            Button(L10n.t("编辑…"), systemImage: "square.and.pencil") { editing = channel }
+            Button(L10n.t("删除…"), systemImage: "trash", role: .destructive) { pendingDelete = channel }
         }
         .help(status.help ?? "")
     }
@@ -519,6 +521,7 @@ struct NotificationRoutePicker: View {
 struct DigestTopNStepper: View {
     @Binding var value: Int
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.settingsControlName) private var rowName
 
     var body: some View {
         HStack(spacing: 0) {
@@ -532,6 +535,14 @@ struct DigestTopNStepper: View {
         .buttonStyle(SettingsGlassHoverButtonStyle(pressScale: 0.9))
         .settingsCardBackground(cornerRadius: 14)
         .fixedSize()
+        // 读屏当成一个可增减的数值,不念「减号」「加号」两颗没名字的按钮。
+        .accessibilityElement()
+        .accessibilityLabel(rowName ?? "")
+        .accessibilityValue("\(value)")
+        .accessibilityAdjustableAction { direction in
+            let next = direction == .increment ? value + 1 : value - 1
+            if isEnabled, DigestTopN.range.contains(next) { value = next }
+        }
     }
 
     private func step(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -578,6 +589,7 @@ struct NotificationChannelEditor: View {
     /// 正开着的模板编辑器和填进去的那份模板。模板跟着这个值一起传进 sheet:另存一个状态再用 `sheet(isPresented:)` 的话,
     /// 那个状态只在 sheet 闭包里读,SwiftUI 拿旧值建编辑器。
     @State private var templateEdit: TemplateEdit?
+    @FocusState private var urlFocused: Bool
 
     private struct TemplateEdit: Identifiable {
         let id = UUID()
@@ -612,7 +624,10 @@ struct NotificationChannelEditor: View {
             footer
         }
         .padding(20)
-        .frame(width: 480)
+        .frame(width: 540)
+        // 新建时第一步是粘地址(名称可以不填),光标直接落在地址框里。sheet 出来时窗口自己会聚焦第一个框(名称),`defaultFocus` 盖不过它,
+        // 所以等它聚焦完再改。
+        .onAppear { if isNew { DispatchQueue.main.async { urlFocused = true } } }
         .onDisappear { testTask?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: DebugDeepLinks.notifyTestResultNotification)) { note in
             testOutcome = (note.object as? String).flatMap(NotificationTestRunner.recordedOutcome(id:))
@@ -629,6 +644,7 @@ struct NotificationChannelEditor: View {
         }
         .confirmationDialog(String(format: L10n.t("删除「%@」？"), original.displayName), isPresented: $confirmingDelete) {
             Button(L10n.t("删除"), role: .destructive) { onDelete(original) }
+            Button(L10n.t("取消"), role: .cancel) {}
         } message: {
             Text(L10n.t("删除后不再推送到这个渠道，推送记录会保留"))
         }
@@ -701,6 +717,7 @@ struct NotificationChannelEditor: View {
                 Text(L10n.t("名称")).gridColumnAlignment(.trailing)
                 TextField(L10n.t("名称"), text: $draft.name, prompt: Text(platform.displayName))
                     .labelsHidden()
+                    .namedForAccessibility(L10n.t("名称"))
                     .settingsGlassTextField(inSheet: true)
             }
             GridRow {
@@ -716,7 +733,9 @@ struct NotificationChannelEditor: View {
                             }
                         }
                         .labelsHidden()
-                        .settingsGlassTextField(inSheet: true)
+                        .namedForAccessibility(platform.fieldLabel)
+                        .focused($urlFocused)
+                        .settingsGlassTextField(inSheet: true, focused: urlFocused)
                         if !isNew {
                             Button {
                                 revealURL.toggle()
@@ -725,7 +744,7 @@ struct NotificationChannelEditor: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.glassIcon())
-                            .help(revealURL ? L10n.t("隐藏") : L10n.t("显示"))
+                            .iconButtonName(revealURL ? L10n.t("隐藏") : L10n.t("显示"))
                         }
                     }
                     if let mismatch {
@@ -749,6 +768,7 @@ struct NotificationChannelEditor: View {
                     Text(L10n.t("Chat ID"))
                     TextField(L10n.t("Chat ID"), text: $draft.chatID, prompt: Text(L10n.t("个人是一串数字，群组以 -100 开头")))
                         .labelsHidden()
+                        .namedForAccessibility(L10n.t("Chat ID"))
                         .settingsGlassTextField(inSheet: true)
                 }
             }
@@ -758,6 +778,7 @@ struct NotificationChannelEditor: View {
                     VStack(alignment: .leading, spacing: 4) {
                         SecureField(secret.label, text: $draft.secret)
                             .labelsHidden()
+                            .namedForAccessibility(secret.label)
                             .settingsGlassTextField(inSheet: true)
                         Text(secret.note)
                             .font(.system(size: 11))
@@ -769,7 +790,8 @@ struct NotificationChannelEditor: View {
             GridRow {
                 Text(L10n.t("报告内容"))
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                    // 分段控件和按钮都不能压窄,一行放不下时按钮换到下一行。
+                    SettingsFlowRow(spacing: 8, centersRowItems: true, reportsFirstBaseline: true) {
                         SettingsPillSegmentedControl(selection: Binding(get: { digestStyle }, set: selectDigestStyle),
                                                      options: DigestStyle.allCases, label: \.label, minWidth: 0)
                         Button(L10n.t("编辑模板…")) { openTemplateEditor(shownTemplate) }
@@ -875,7 +897,7 @@ struct NotificationChannelEditor: View {
                         Text(advice).foregroundStyle(.secondary).padding(.leading, 20)
                     }
                     if let detail = failure.detail {
-                        Text(detail).foregroundStyle(.tertiary).padding(.leading, 20).textSelection(.enabled)
+                        Text(detail).foregroundStyle(.secondary).padding(.leading, 20).textSelection(.enabled)
                     }
                 }
                 .font(.system(size: 12))
@@ -888,24 +910,48 @@ struct NotificationChannelEditor: View {
         }
     }
 
-    /// 底部一排:左边三颗是 sheet 里的玻璃按钮,右边「取消」同款,「保存」是系统默认按钮(回车触发、强调色)。
+    /// 底部一排:左边三颗是 sheet 里的玻璃按钮,右边「取消」同款,「保存」是强调色的默认按钮(回车触发)。
+    /// 五颗排不下一行的界面语言分成两行,「取消」「保存」照旧在右下角。
     private var footer: some View {
-        HStack {
-            Group {
-                Button(L10n.t("发送测试")) { runTest() }
-                    .disabled(!draft.isComplete || testing)
-                Button(L10n.t("预览")) { previewing.toggle() }
-                    .help(L10n.t("用这一期的真实数据看看推送在这个平台上的样子"))
-                    .popover(isPresented: $previewing, arrowEdge: .top) {
-                        NotificationPreviewCard(platform: platform, senderName: cleaned.name.isEmpty ? platform.displayName : cleaned.name,
-                                                signed: !cleaned.secret.isEmpty, style: digestStyle, template: draft.digestTemplate)
-                    }
-                if !isNew {
-                    Button(L10n.t("删除…"), role: .destructive) { confirmingDelete = true }
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                sideActions
+                Spacer()
+                mainActions
+            }
+            VStack(spacing: 10) {
+                HStack {
+                    sideActions
+                    Spacer(minLength: 0)
+                }
+                HStack {
+                    Spacer(minLength: 0)
+                    mainActions
                 }
             }
-            .settingsGlassButtons(inSheet: true)
-            Spacer()
+        }
+    }
+
+    private var sideActions: some View {
+        Group {
+            Button(L10n.t("发送测试")) { runTest() }
+                .disabled(!draft.isComplete || testing)
+            Button(L10n.t("预览")) { previewing.toggle() }
+                .help(L10n.t("用这一期的真实数据看看推送在这个平台上的样子"))
+                .popover(isPresented: $previewing, arrowEdge: .top) {
+                    NotificationPreviewCard(platform: platform, senderName: cleaned.name.isEmpty ? platform.displayName : cleaned.name,
+                                            signed: !cleaned.secret.isEmpty, style: digestStyle, template: draft.digestTemplate)
+                }
+            if !isNew {
+                Button(L10n.t("删除…"), role: .destructive) { confirmingDelete = true }
+            }
+        }
+        .settingsGlassButtons(inSheet: true)
+        .fixedSize()
+    }
+
+    private var mainActions: some View {
+        Group {
             Button(L10n.t("取消")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .settingsGlassButtons(inSheet: true)
@@ -914,6 +960,7 @@ struct NotificationChannelEditor: View {
                 .disabled(!canSave)
                 .settingsProminentGlassButton(tint: .accentColor, inSheet: true)
         }
+        .fixedSize()
     }
 
     private var cleaned: NotificationChannel {
@@ -1063,12 +1110,8 @@ struct NotificationLogCard: View {
         }
         .settingsHoverRow(cornerRadius: 6, inset: -3)
         .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.easeOut(duration: 0.15)) {
-                if isOpen { expanded.remove(entry.id) } else { expanded.insert(entry.id) }
-            }
-            if !isOpen { revealing = entry.id }
-        }
+        .onTapGesture { toggleDetails(entry, isOpen: isOpen) }
+        .keyboardPressable { toggleDetails(entry, isOpen: isOpen) }
         if isOpen {
             details(entry, platform: platform, channelName: channelName)
                 .padding(.leading, 102)
@@ -1076,6 +1119,13 @@ struct NotificationLogCard: View {
         }
         .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
         .padding(.vertical, 7)
+    }
+
+    private func toggleDetails(_ entry: NotificationDeliveryLog.Entry, isOpen: Bool) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            if isOpen { expanded.remove(entry.id) } else { expanded.insert(entry.id) }
+        }
+        if !isOpen { revealing = entry.id }
     }
 
     /// 展开后的完整信息:推出去的正文,渠道、结果、耗时,没推成的再加该怎么改和平台的原话。

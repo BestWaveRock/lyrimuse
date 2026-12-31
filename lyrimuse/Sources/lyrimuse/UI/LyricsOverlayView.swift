@@ -103,6 +103,8 @@ private final class OverlayPlayback: ObservableObject, PlayerCommandDimming {
     @Published private(set) var textOpacity = OverlayTextOpacity.defaultValue
     // ---- 来自 AppSettings(只挑悬浮窗读的这一小片) ----
     @Published private(set) var lockPosition = false
+    /// 「播放控制触发区域」。露不露由控制器判,这里只用来定控制排跟不跟歌词块走。
+    @Published private(set) var hoverControlsTrigger = OverlayHoverControlsTrigger.default
     /// 「悬停时淡化」(见 AppSettings.overlayFadeOnHover)。
     @Published private(set) var fadeOnHover = false
     /// 淡到多少(`AppSettings.overlayHoverOpacity`,已夹回范围)。
@@ -308,6 +310,7 @@ private final class OverlayPlayback: ObservableObject, PlayerCommandDimming {
             s.$overlayTextOpacity.map { OverlayTextOpacity.clamped($0) }.removeDuplicates()
                 .sink { [weak self] in self?.textOpacity = $0 },
             s.$lockPosition.removeDuplicates().sink { [weak self] in self?.lockPosition = $0 },
+            s.$overlayHoverControlsTrigger.removeDuplicates().sink { [weak self] in self?.hoverControlsTrigger = $0 },
             s.$overlayFadeOnHover.removeDuplicates().sink { [weak self] in self?.fadeOnHover = $0 },
             s.$overlayHoverOpacity.map { OverlayHoverFade.clamped($0) }.removeDuplicates()
                 .sink { [weak self] in self?.hoverOpacity = $0 },
@@ -452,6 +455,8 @@ protocol OverlayChromeSource: ObservableObject {
     /// 子进程,所以做成回调而不是让视图直接打 `PlaybackCoordinator`:设置页预览必须能把
     /// 这条副作用空实现掉(同 `NotchChromeSource.setExpanded` 的处理)。
     func controlsDidBecomeVisible()
+    /// 读屏按下控制排里的一颗键。真窗口走跟点击同一个分发;预览外壳没有动作可做。
+    func pressControl(_ id: OverlayControlID)
     /// 「排版」里三项间距拖动中的临时值(nil = 没在拖,用设置里的)。只有编辑台预览那份转发它;真窗口走默认的
     /// nil,松手提交之后才跟上 —— 拖动中不写设置、不碰真窗口,见 `OverlayRowSpacingDraft`。
     var rowSpacingDraft: OverlayRowSpacing.Values? { get }
@@ -495,8 +500,9 @@ struct OverlayPreviewLine {
 /// 而这一排里有「关闭悬浮窗」和「锁定位置」两颗点错了要费事收拾的。
 ///
 /// 判据用的是"指针**压在按钮排上**"(`OverlayChromeSource.isHoveringControlPill`),不是
-/// "控制排显示着"(`isHoveringForControls`)—— 后者的命中区是"歌词 ∪ 控制排"的包围盒,
-/// 指针只是停在歌词上、根本没在瞄按钮的时候也会一起冻住,控制排就不再跟着歌词换边。
+/// "控制排显示着"(`isHoveringForControls`)—— 默认档下后者的命中区是"歌词 ∪ 控制排"的包围盒,
+/// 指针只是停在歌词上、根本没在瞄按钮的时候也会一起冻住,控制排就不再跟着歌词换边。「仅按钮」档加自动对齐时
+/// 控制排固定在正中,冻不冻都一样。
 /// 指针一离开按钮排,下一行就立刻回到"跟着歌词走"。
 private enum OverlayControlsSidePin: Equatable {
     /// 没冻:跟着当前行走。
@@ -561,6 +567,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     // ——只有落在这个矩形里的鼠标事件才会被窗口正常接收,其它任何地方(包括歌词文字
     // 本身)永远穿透。按钮没显示时(锁定/未悬停)报 .zero。
     var onControlsFrameChange: (CGRect) -> Void = { _ in }
+    /// 锁定时只画解锁键,这里报没锁定的话那一整条胶囊会占的位置。没锁定时报 .zero。
+    var onLockedControlsRowChange: (CGRect) -> Void = { _ in }
     /// 胶囊里每个按钮各自的矩形(overlayContent 命名坐标空间)。窗口常年点击穿透,
     /// SwiftUI 收不到鼠标事件,点击由控制器按这些矩形自己分发 —— 见
     /// LyricsOverlayWindowController.performControlAction。
@@ -674,6 +682,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         )
         .onPreferenceChange(ContentHeightPreferenceKey.self) { onContentHeightChange($0) }
         .onPreferenceChange(ControlsFramePreferenceKey.self) { onControlsFrameChange($0) }
+        .onPreferenceChange(LockedControlsRowPreferenceKey.self) { onLockedControlsRowChange($0) }
         .onPreferenceChange(ControlRectsPreferenceKey.self) { onControlRectsChange($0) }
         .onPreferenceChange(LyricsTextRectPreferenceKey.self) { onLyricsTextRectChange($0) }
         .onPreferenceChange(OverlayCardRectPreferenceKey.self) { onCardRectChange($0) }
@@ -773,11 +782,26 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             } else if playback.lockPosition {
                 previewGlassGroup(unlockPill)
                     .opacity(unlockPillVisible ? 1 : 0)
+                    .accessibilityHidden(!overlayController.showHoverControls)
                     .allowsHitTesting(unlockPillVisible)
                     .animation(.easeOut(duration: 0.16), value: unlockPillVisible)
+                    // 占满没锁定时那一整排的宽、按同一个方向靠边:量出来的就是那条胶囊的位置,解锁键自己的落点不变。
+                    // 宽度按尺寸算、不记上次量到的:启动时就锁着的话从没量过。
+                    .frame(width: OverlayControlsRow.width(hasFavorite: playback.isFavorited != nil),
+                           alignment: controlsFrameAlignment)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: LockedControlsRowPreferenceKey.self,
+                                value: proxy.frame(in: .named(overlayCoordSpaceName))
+                            )
+                        }
+                    )
             } else {
+                // 透明度 0 的内容读屏看不到,而读屏没有悬停:写明不藏,没悬停时也按得到。关了「悬停时显示播放控制」的照样藏。
                 previewGlassGroup(playbackControls)
                     .opacity(controlsVisible ? 1 : 0)
+                    .accessibilityHidden(!overlayController.showHoverControls)
                     // 不显示时不接受点击 —— 槽位虽然常驻,但那时它必须对鼠标完全透明,否则会
                     // 在歌词上方挖出一块"看不见却挡手"的区域。
                     .allowsHitTesting(controlsVisible)
@@ -806,6 +830,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         .padding(controlsSlotBelow ? .top : .bottom, 4)
         // 整格高度钉在 OverlayPlacement.controlsSlotHeight:「自由」模式翻面时窗口按这个数反向挪,卡片才不动。
         .frame(height: OverlayPlacement.controlsSlotHeight)
+        // 设置页预览里这排键按不动,不给读屏。
+        .accessibilityHidden(previewLine != nil)
         // 横向跟着歌词块走 —— 这一格若只吃外层 `VStack(spacing: 0)` 默认的 `.center` 对齐,
         // 而歌词卡片自己是 `.frame(maxWidth:.infinity, alignment: duetFrameAlignment)`,
         // 对唱歌把歌词甩到右半边时,按钮排还会钉在整扇窗正中,差出大半个窗宽。普通歌看
@@ -820,7 +846,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         // 控制器按矩形分发的点击会落在"飞到一半"的按钮上。
         //
         // 只在背景透明时跟:有背景(纯色 / 毛玻璃)时卡片本身就是一块看得见的底,按钮排
-        // 在整扇窗正中,见 `controlsFollowLyrics`。
+        // 在整扇窗正中,见 `controlsFollowLyrics`(「仅按钮」档加自动对齐也在正中)。
         .padding(.leading, controlsInsets.leading)
         .padding(.trailing, controlsInsets.trailing)
         .frame(maxWidth: .infinity, alignment: controlsFrameAlignment)
@@ -898,9 +924,12 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     }
 
     /// 控制排横向跟不跟歌词块走。背景透明时跟(看得见的只有字,按钮排要落在字的上方);
-    /// 背景可见时不跟,固定在窗口正中、两侧不留白。`controlsFrameAlignment` 与
+    /// 背景可见、或「仅按钮」档加自动对齐时不跟,固定在窗口正中、两侧不留白。`controlsFrameAlignment` 与
     /// `controlsInsets` 两处都读它,别只改一处。
-    private var controlsFollowLyrics: Bool { !playback.backgroundIsVisible }
+    private var controlsFollowLyrics: Bool {
+        playback.hoverControlsTrigger.controlsFollowLyrics(
+            backgroundVisible: playback.backgroundIsVisible, alignment: alignmentOverride)
+    }
 
     /// 这张卡里最宽的那一行**不换行的话要多宽**。
     ///
@@ -1281,28 +1310,28 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
 
     /// 不滚的那一行。`lineLimit(1)` 不配 `fixedSize`:要让容器把宽度压下来,才会出「…」。
     ///
-    /// 放不下、要截断时先撑满整行再描边:描边剪影那份副本按描边画布的宽度重排,而截断后的
+    /// 放不下、要截断时先撑满整行再描边:描边剪影那份副本按正文量出来的宽度重排,而截断后的
     /// Text 实际宽度比拿到的提议窄一点,副本在这个宽度上截断的位置不同,轮廓对不上字、在字旁边
     /// 留下一块块描边色。撑满之后正文和副本拿到同一个宽度。放得下时照旧按自然宽度,对齐交给外层。
     private func stillUpcomingText(_ text: String, font: Font, color: Color, translation: Bool = false) -> some View {
-        let base = Text(text)
+        let base = Text(LyricTextDirection.directed(text))
             .font(font)
-            .foregroundStyle(color)
             .lineLimit(1)
             .truncationMode(.tail)
             .lyricTypesetting(text, translation: translation)
         return ViewThatFits(in: .horizontal) {
-            lyricStroke(base, translation: translation)
-            lyricStroke(base.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading), translation: translation)
+            lyricStroke(base, ink: color, translation: translation)
+            lyricStroke(base.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading), ink: color, translation: translation)
         }
     }
 
     /// SwiftUI 画歌词的那几条路(整行主行、读音、译文、下一句)套描边;选了彩虹时字当蒙版、颜色换成流动彩虹
     /// (`LyricStrokeRainbow`)。状态文案、提示不走这里,彩虹时照旧白字。
-    private func lyricStroke<V: View>(_ text: V, translation: Bool = false) -> some View {
-        text.modifier(LyricStrokeRainbow(rainbow: playback.usesRainbow(translation: translation), flowing: rainbowFlowing,
-                                         strokeEnabled: playback.textStrokeEnabled, strokeWidth: playback.textStrokeWidth,
-                                         strokeColor: playback.textStrokeColor))
+    /// 字色在这里给(`ink`),传进来的内容别写 `foregroundStyle`(见 `lyricsTextStroke`)。
+    private func lyricStroke<V: View>(_ text: V, ink: Color, translation: Bool = false) -> some View {
+        LyricStrokeRainbow(rainbow: playback.usesRainbow(translation: translation), flowing: rainbowFlowing,
+                           strokeEnabled: playback.textStrokeEnabled, strokeWidth: playback.textStrokeWidth,
+                           strokeColor: playback.textStrokeColor, ink: ink, content: text)
     }
 
     /// 彩虹流不流:时钟在走、悬浮窗看得见时流。不跟逐字填色那条「唱完一句就停表」走,两句之间照样流。
@@ -1570,11 +1599,10 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             .frame(maxWidth: .infinity)
             .frame(height: alternateSecondaryRowHeight(translation: translation))
         } else {
-            lyricStroke(Text(text)
+            lyricStroke(Text(LyricTextDirection.directed(text))
                 .font(translation ? playback.translationFont : playback.romanizationFont)
-                .foregroundStyle(color)
                 .lyricTypesetting(text, translation: translation)
-                .overlayLineFit(playback.lineOverflow), translation: translation)
+                .overlayLineFit(playback.lineOverflow), ink: color, translation: translation)
                 .frame(maxWidth: .infinity, alignment: frameAlignment(for: nextLineDuetSide))
                 .multilineTextAlignment(textAlignment(for: nextLineDuetSide))
         }
@@ -1586,7 +1614,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     /// 不然两格的块宽缩回唱着那句自己的宽、被摆到正中(主格「•••」那一处不撑,它报的是主行的点按区域)。
     @ViewBuilder private func alternatePlaceholder(font: Font, nsFont: NSFont, text: Bool) -> some View {
         if text {
-            lyricStroke(Text(verbatim: "X").font(font)).hidden()
+            Text(verbatim: "X").font(font).padding(playback.textStrokeInset).hidden()
         } else {
             Color.clear.frame(height: playback.scrollRowHeight(nsFont))
         }
@@ -1715,8 +1743,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         if let hint = overlayController.transientHint {
             Text(hint)
                 .font(.caption)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.8))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.8))
                 .padding(.top, 4)
                 .padding(.leading, hintDuetPadding.leading)
                 .padding(.trailing, hintDuetPadding.trailing)
@@ -1726,8 +1754,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
                     ? L10n.t("长按即可拖动位置")
                     : L10n.t("按住歌词即可拖动位置"))
                 .font(.caption)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.8))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.8))
                 .padding(.top, 4)
                 .padding(.leading, hintDuetPadding.leading)
                 .padding(.trailing, hintDuetPadding.trailing)
@@ -1859,8 +1887,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             reportingTextRect(
                 lyricStroke(Text(roma)
                     .font(playback.romanizationFont)
-                    .foregroundStyle(playback.displayForegroundColor.opacity(0.6))
-                    .overlayLineFit(playback.lineOverflow)) // 换行模式如实撑高,不被裁掉
+                    .overlayLineFit(playback.lineOverflow), ink: playback.displayForegroundColor.opacity(0.6)) // 换行模式如实撑高,不被裁掉
                     .overlayScroll(playback.lineOverflow == .scroll, id: roma, alignment: marqueeRestingAlignment,
                                    height: playback.scrollRowHeight(playback.overlayNSFonts.romanization)))
         }
@@ -1881,11 +1908,10 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
                                                 translation: true))
         } else if let tr = translationRowText {
             reportingTextRect(
-                lyricStroke(Text(tr)
+                lyricStroke(Text(LyricTextDirection.directed(tr))
                     .font(playback.translationFont)
-                    .foregroundStyle(playback.displayTranslationColor)
                     .lyricTypesetting(tr, translation: true)
-                    .overlayLineFit(playback.lineOverflow), translation: true)
+                    .overlayLineFit(playback.lineOverflow), ink: playback.displayTranslationColor, translation: true)
                     .overlayScroll(playback.lineOverflow == .scroll, id: tr, alignment: marqueeRestingAlignment,
                                    height: playback.scrollRowHeight(playback.overlayNSFonts.translation)))
         }
@@ -1940,7 +1966,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         nextLineText.map { OverlayNaturalWidth.width($0, font: playback.overlayNSFonts.main) }
     }
 
-    /// 描边开着时每行四周的预留(`OptionalTextStroke` 的 padding);关着为 0。
+    /// 描边开着时每行四周的预留(`LyricTextStroke` 的 padding);关着为 0。
     private var strokeInset: CGFloat { playback.textStrokeInset }
 
     static func droppingTrailingWhitespace(_ text: String) -> String {
@@ -2027,37 +2053,33 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
         } else if still, let groups = upcomingWordGroups {
             // 逐词列放不下时从开头显示、右边裁掉(列没法打「…」);放得下时交给外层按声部对齐。
             // `minWidth: 0` 不能省:否则 frame 取列的整宽、被外层居中,变成两头都裁。
-            ViewThatFits(in: .horizontal) {
-                upcomingGroupColumns(groups, key: next, color: color)
-                upcomingGroupColumns(groups, key: next, color: color)
+            lyricStroke(ViewThatFits(in: .horizontal) {
+                upcomingGroupColumns(groups, key: next)
+                upcomingGroupColumns(groups, key: next)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .clipped()
-            }
-            .modifier(LyricStrokeRainbow(rainbow: playback.rainbow, flowing: rainbowFlowing,
-                                         strokeEnabled: playback.textStrokeEnabled, strokeWidth: playback.textStrokeWidth,
-                                         strokeColor: playback.textStrokeColor))
+            }, ink: color)
         } else if still {
             stillUpcomingText(next, font: nextLinePreviewFont, color: color)
         } else if let groups = upcomingWordGroups {
-            lyricStroke(upcomingGroupColumns(groups, key: next, color: color))
+            lyricStroke(upcomingGroupColumns(groups, key: next), ink: color)
         } else if let words = upcomingWords {
-            lyricStroke(upcomingWordRows(words, color: color))
+            lyricStroke(upcomingWordRows(words), ink: color)
         } else {
-            // 收窄套在描边外面:描边在画布里把内容再排一遍,收窄套在里面的话那一遍又乘一次比例,描边跟字折得不一样、错位。
+            // 收窄套在描边外面:描边出图时把内容再排一遍,收窄套在里面的话那一遍又乘一次比例,描边跟字折得不一样、错位。
             ScaledWidthProposal(ratio: nextLineBreakWidthRatio, inset: strokeInset,
                                 unscaledWidth: nextLineMainNaturalWidth.map { $0 + strokeInset * 2 }) {
-                lyricStroke(Text(next)
+                lyricStroke(Text(LyricTextDirection.directed(next))
                     .font(nextLinePreviewFont)
-                    .foregroundStyle(color)
                     .lyricTypesetting(next)
-                    .overlayLineFit(playback.lineOverflow))
+                    .overlayLineFit(playback.lineOverflow), ink: color)
             }
         }
     }
 
     /// 换行模式下带逐字的下一句:一个字一项,断点按开唱后主行(`WrappedKaraokeRows`)的字宽和断行规则定,
     /// 预览断成几行、断在哪个词,开唱后就是那样。
-    private func upcomingWordRows(_ words: [SyncedLyricWord], color: Color) -> some View {
+    private func upcomingWordRows(_ words: [SyncedLyricWord]) -> some View {
         let text = words.map(\.text).joined()
         return WrapLayout(rowAlignment: nextLineRowAlignment,
                           contentKey: upcomingWordRowsKey(words),
@@ -2074,7 +2096,6 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             ForEach(Array(words.enumerated()), id: \.offset) { _, w in
                 Text(Self.droppingTrailingWhitespace(w.text))
                     .font(nextLinePreviewFont)
-                    .foregroundStyle(color)
                     .lyricTypesetting(text)
                     .fixedSize()
                     .frame(width: MenuBarMarqueeRenderer.width(of: w.text, font: nextLinePreviewNSFont), alignment: .leading)
@@ -2087,7 +2108,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     /// 没有读音的组也占住读音那一行的高度(透明空格),跟图层行按一个空格占位是同一条规则
     /// (`OverlayRowLayout.layOut`):开唱那一刻各列高度、位置都不变。
     @ViewBuilder
-    private func upcomingGroupColumns(_ groups: [SyncedLyricWordGroup], key: String, color: Color) -> some View {
+    private func upcomingGroupColumns(_ groups: [SyncedLyricWordGroup], key: String) -> some View {
         let above = playback.readingPosition == .above
         let cell = upcomingReadingCell
         let columns = ForEach(groups) { g in
@@ -2096,16 +2117,16 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // (`upcomingReadingCell`)。
             VStack(alignment: .leading, spacing: cell.gap) {
                 if above {
-                    upcomingGroupReading(g, color: color)
+                    upcomingGroupReading(g)
                         .padding(.bottom, cell.bottomInset)
                         .frame(height: cell.height, alignment: .bottom)
                 }
                 // 组末尾的空格不进 `Text`(同 `upcomingWordRows`),由列宽占住。
                 UpcomingGroupText(text: Self.droppingTrailingWhitespace(g.words.map(\.text).joined()),
-                                  typesetting: g.words.map(\.text).joined(), font: nextLinePreviewFont, color: color,
+                                  typesetting: g.words.map(\.text).joined(), font: nextLinePreviewFont,
                                   cellHeight: cell.mainHeight)
                 if !above {
-                    upcomingGroupReading(g, color: color)
+                    upcomingGroupReading(g)
                         .padding(.bottom, cell.bottomInset)
                         .frame(height: cell.height, alignment: .bottom)
                 }
@@ -2141,11 +2162,10 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
 
     /// 逐词列里的读音那一格。列宽规则跟图层行同一套(`OverlayRowLayout.columnWidth`:读音两侧留白,组末尾的空白让在
     /// 读音后面),开唱那一刻列宽不变。
-    private func upcomingGroupReading(_ g: SyncedLyricWordGroup, color: Color) -> some View {
+    private func upcomingGroupReading(_ g: SyncedLyricWordGroup) -> some View {
         let tail = OverlayRowLayout.trailingWhitespace(of: g.words)
         return Text(g.romanization ?? " ")
             .font(nextLineReadingFont)
-            .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, OverlayRowLayout.romaSidePadding(
@@ -2232,7 +2252,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     /// (展开/设置/关闭)也都是纯图标无文字。
     private var unlockPill: some View {
         iconButton(.unlockPill, "lock.fill", primary: true)
-            .padding(.horizontal, 2)
+            .padding(.horizontal, OverlayControlsRow.horizontalPadding)
             // 玻璃跟着可见性一起关 —— 理由见 overlayCapsuleBackground 的注释(不关的话,
             // 设置页编辑台里这块胶囊会穿过外面的 .opacity(0) 显出来)。
             .overlayCapsuleBackground(visible: unlockPillVisible, palette: playback.toolbarPalette)
@@ -2244,8 +2264,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     private var toolbarInk: Color { playback.toolbarPalette?.iconColor ?? .white }
 
     private var playbackControls: some View {
-        // 这排挨着歌词,越小越不挡视线,间距取 5。
-        HStack(spacing: 5) {
+        // 这排挨着歌词,越小越不挡视线,间距取得小。增减按钮要同步改 `OverlayControlsRow`,锁定时靠它算这一排有多宽。
+        HStack(spacing: OverlayControlsRow.spacing) {
             Group {
                 iconButton(.previous, "backward.fill").opacity(playback.commandOpacity(.previous))
                 iconButton(.playPause, playback.isPlayingNow ? "pause.fill" : "play.fill", primary: true)
@@ -2270,7 +2290,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // (见 controlsVisible),换成同一个槽位里的"解锁"提示(见 unlockPill)。
             Rectangle()
                 .fill(toolbarInk.opacity(0.18))
-                .frame(width: 1, height: 12)
+                .frame(width: OverlayControlsRow.dividerWidth, height: 12)
             // 按"点完这排还在不在"排:锁定是这一排里唯一会让整排立刻消失的按钮(点完
             // lockPosition 变 true,controlsVisible 的条件不再成立,整条胶囊换成 unlockPill),
             // 放在紧挨关闭键的位置,两个"用完这排就没了"的操作凑在一起;展开(开新窗)、
@@ -2283,7 +2303,7 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             iconButton(.closeOverlay, "xmark")
         }
         // 胶囊贴着按钮:上下不留边,高度就是播放键的 22pt;左右留 2pt,两端半圆不压到首尾按钮的高亮圆。见 04 章决策 56。
-        .padding(.horizontal, 2)
+        .padding(.horizontal, OverlayControlsRow.horizontalPadding)
         // 玻璃必须跟着 controlsVisible 一起关,光靠外面那句 .opacity(controlsVisible ? 1 : 0)
         // 藏不住它 —— 见 overlayCapsuleBackground 的注释。
         .overlayCapsuleBackground(visible: controlsVisible, palette: playback.toolbarPalette)
@@ -2299,10 +2319,23 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
     }
 
     private func controlTooltipText(_ id: OverlayControlID) -> String {
+        controlWithheldReason(id) ?? controlName(id)
+    }
+
+    /// 播放控制被拦下时那三颗键的原因,别的键没有。
+    private func controlWithheldReason(_ id: OverlayControlID) -> String? {
         switch id {
-        case .previous: return playback.controlsWithheldReason ?? L10n.t("上一首")
-        case .playPause: return playback.controlsWithheldReason ?? L10n.t("播放/暂停")
-        case .next: return playback.controlsWithheldReason ?? L10n.t("下一首")
+        case .previous, .playPause, .next: return playback.controlsWithheldReason
+        default: return nil
+        }
+    }
+
+    /// 一颗键的名字,提示气泡和读屏共用。
+    private func controlName(_ id: OverlayControlID) -> String {
+        switch id {
+        case .previous: return L10n.t("上一首")
+        case .playPause: return L10n.t("播放/暂停")
+        case .next: return L10n.t("下一首")
         case .favorite: return playback.isFavorited == true ? L10n.t("取消喜欢") : L10n.t("喜欢")
         case .expandToLyricsWindow: return L10n.t("打开歌词窗口")
         case .adjustWidth: return overlayController.isAdjustingWidth ? L10n.t("完成调整宽度") : L10n.t("调整宽度")
@@ -2380,7 +2413,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // 图标自己放大一点点。1.16 是"看得出来但不跳"的量:这排图标只有 10.5/12pt,
             // 再大就会撞到 5pt 的按钮间距上,显得两颗黏在一起。
             .scaleEffect(hovered ? 1.16 : 1)
-            .frame(width: primary ? 22 : 19, height: primary ? 22 : 19)
+            .frame(width: primary ? OverlayControlsRow.primaryButtonSize : OverlayControlsRow.buttonSize,
+                   height: primary ? OverlayControlsRow.primaryButtonSize : OverlayControlsRow.buttonSize)
             // 高亮圆:从 0.55 倍"长"出来,而不是原地淡入 —— 原地淡入在这个尺寸上几乎看不出
             // 是个动效,"从指针底下浮起来"才有被按钮迎上来的手感。透明度 0.18 是照着胶囊
             // 自己那层玻璃定的:再高就盖过图标,再低在浅色壁纸上看不见。
@@ -2401,6 +2435,12 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
                         value: [id: proxy.frame(in: .named(overlayCoordSpaceName))])
                 }
             )
+            // 画的是图标、点击由控制器按矩形分发,读屏看不出是按钮:名字、按钮特征和按下都要自己给(04 章决策 147)。
+            .accessibilityElement()
+            .accessibilityLabel(controlName(id))
+            .accessibilityHint(controlWithheldReason(id) ?? "")
+            .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { overlayController.pressControl(id) }
     }
 
     // "没在播放"要不要隐藏,完全交给 hideWhenNotPlaying 那个开关(见
@@ -2451,11 +2491,10 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
                           height: playback.scrollRowHeight(playback.overlayNSFonts.main), window: window,
                           sink: wrapContentSink, sinkOwner: overlayLineLayoutKey)
         } else if let text = line?.mainText {
-            lyricStroke(Text(text)
+            lyricStroke(Text(LyricTextDirection.directed(text))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor)
                 .lyricTypesetting(text)
-                .overlayLineFit(playback.lineOverflow))
+                .overlayLineFit(playback.lineOverflow), ink: playback.displayForegroundColor)
                 // 整行歌词(没有逐字时间轴)没有跟唱路径可走,退回时间配速的「首停到匀速到尾停」。
                 .overlayScroll(playback.lineOverflow == .scroll, id: text, alignment: marqueeRestingAlignment,
                                height: playback.scrollRowHeight(playback.overlayNSFonts.main))
@@ -2477,8 +2516,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // 设置页编辑台永远带示例行(`previewLine`),走不到这里。
             (Text(Image(systemName: "music.note")) + Text(verbatim: " Lyrimuse"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.7))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.7))
         } else if playback.isCurrentTrackAdBreak {
             // 补上——Spotify 广告插播,同样要排在"还在搜索中"分支前面:广告
             // 的标题/歌手永远不会被写进歌词缓存(见 lyrimuse-engine/enrich.go
@@ -2487,23 +2526,23 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // PlaybackCoordinator.isCurrentTrackAdBreak 定义处的注释。
             Text(L10n.t("广告中"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if playback.isRadioTalkBreak {
             // 电台口白:这首歌放完了、台里在说话。排在"还在搜索中"之前的理由跟上面
             // 那条广告分支一样 —— 口白期间元数据还停在上一首,不拦就一直显示「搜索歌词中…」。
             Text(L10n.t("口白"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if let name = playback.noLyricsTitle {
             // 「无歌词时显示歌名」:顶替下面「纯音乐」「暂无歌词」两支,排在广告、口白后面(那两段的歌名不是这首歌),
             // 不动「搜索歌词中…」及之前的顺序(04 章决策 104)。音符同品牌标记走 SF Symbol;0.7 同品牌标记,
             // 长句处理同整行歌词那一支。
             (Text(Image(systemName: "music.note")) + Text(verbatim: " " + name))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.7))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.7))
                 .overlayLineFit(playback.lineOverflow)
                 .overlayScroll(playback.lineOverflow == .scroll, id: name, alignment: marqueeRestingAlignment,
                                height: playback.scrollRowHeight(playback.overlayNSFonts.main))
@@ -2514,22 +2553,22 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // 到不了这里,见 PlaybackCoordinator.isCurrentTrackInstrumental 定义处的注释。
             Text(L10n.t("纯音乐"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if playback.currentTrackHasNoLyrics {
             // 搜完了、确实一句都没有。必须排在下面那个"搜索歌词中…"分支前面,否则这首歌
             // 只要还在播,那句"搜索中"就会一直挂着(见 PlaybackCoordinator.currentTrackHasNoLyrics)。
             Text(NoLyricsStatusText.text(hasPlainLyrics: playback.hasPlainLyrics, usesTranscript: playback.currentTrackUsesTranscript, aligning: playback.isAligningTranscript))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if playback.engineNotRunning && playback.isPlayingNow && !playback.hasLyricsContent {
             // 引擎常驻进程一直不在,没人去搜。顺序与判据同 LyricsLineDisplay:排在「暂无歌词」后、「网络连接失败」和
             // 「搜索歌词中…」前(见 15 章决策 115)。
             Text(L10n.t("歌词引擎未运行"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if playback.engineNetworkDown && !playback.hasLyricsContent {
             // 补上——必须排在下面"搜索歌词中…"**前面**,否则永远到不了这里。
             //
@@ -2541,8 +2580,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // 明确结论;而"现在没网"只说明此刻查不了。两个同时成立时前者更有信息量。
             Text(L10n.t("网络连接失败"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if playback.isPlayingNow && !playback.hasLyricsContent {
             // 换到一首还没解析过的新歌,引擎后台搜索通常要几秒——这段空窗期跟"这首
             // 歌确实没有歌词/正在间奏"共用同一个 currentLine==nil,但含义完全不同,不能
@@ -2550,15 +2589,15 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // 注释。
             Text(L10n.t("搜索歌词中…"))
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.5))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.5))
         } else if let window = playback.rawGapWindow {
             // 前奏/间奏,跟歌词窗口同一份「•••」呼吸圆点(LyricsGapDotsView)——**不设门槛**
             // (rawGapWindow,见其头注):悬浮窗没有"沿用上一行"这条退路,哪怕这段静默不到
             // 5s/6s、够不着歌词窗口 gapMarkers() 的标准,这里也要画,不然就是短前奏/短间奏
             // (比长间奏常见得多)时兜底状态机漏判、退回旧的静态「♪」。
             //
-            // 描边走 `outline`(圈跟着点的明暗走),别套 lyricsTextStroke:那层按 alpha 阈值抠静态剪影,暗的那颗会描得
+            // 描边走 `outline`(圈跟着点的明暗走),别套 lyricsTextStroke:那层按透明度抠静态剪影,暗的那颗会描得
             // 跟亮的一样重。
             LyricsGapDotsView(
                 startMs: window.startMs, endMs: window.endMs,
@@ -2584,8 +2623,8 @@ struct LyricsOverlayView<Chrome: OverlayChromeSource>: View {
             // ——例如换歌那一拍 rawGapWindow 还没跟上新曲目的极短窗口。
             Text("♪")
                 .font(playback.mainFont)
-                .foregroundStyle(playback.displayForegroundColor.opacity(0.3))
-                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor)
+                .lyricsTextStroke(playback.textStrokeEnabled, width: playback.textStrokeWidth, color: playback.textStrokeColor,
+                                  ink: playback.displayForegroundColor.opacity(0.3))
         }
     }
 
@@ -2749,161 +2788,7 @@ private struct OverlayWidthHandles: View {
     }
 }
 
-// 悬浮窗背景透明、文字直接叠在桌面内容上,颜色/内容对不上时容易糊在一起——加一圈描边
-// 提高辨识度,是字幕类悬浮显示的常见做法。
-//
-// 描边参考 katagaki/DJDX(View Modifiers/TextStroke.swift)的做法:content 先
-// .blur(radius:) 让字形轮廓往外"胀"开一圈,Canvas 里用 .addFilter(.colorMatrix)
-// 把这层模糊的 alpha 通道拉成实心、外沿只留一像素过渡(见 `LyricsTextStrokeMetrics.alphaRamp`),拿这个剪影当 mask 盖一层纯色矩形垫在原始文字
-// (不模糊、保留自己的渐变/颜色)下面当描边。这个技术只需要文字的"形状"(alpha 通道),
-// 不关心文字本身画的是纯色还是渐变,所以能像阴影一样整体套在 mainLine 外面一次搞定,
-// 不需要对每个字分别处理;开销是固定的"整体渲染一遍 + 一次模糊 + 一次透明度拉伸",不随描边
-// 粗细变化。备选的"N 个方向各偏移一份内容再叠加"写法更简单,但每多一个方向就多渲染一份
-// 完整内容,用在这里(mainLine 是 60fps 逐字填色的热路径)会造成 N 倍重复开销,故未采用。
-// maskSource(性能审计落地):剪影 mask 的自定义静态源,nil = 直接用 content
-// 本身。静态文本(罗马音/译文/占位符/整行高亮)的 content 本来就不逐帧变,自身当 symbol
-// 没有任何浪费;但逐字填色路径的 content 里活跃词的渐变每 tick 都在变 —— content 值一变
-// Canvas symbol 就失效,整行位图被二次合成并重跑高斯模糊 + 透明度拉伸,而 mask 只
-// 消费 alpha 剪影,剪影在一行存续期内根本不变。那条路径改传一份同排版的纯色副本,
-// 描边层就只随换行/字体/宽度变化重建。
-/// 歌词描边的外沿参数。换行模式(`OptionalTextStroke`,SwiftUI)和滚动模式
-/// (`OverlayScrollingLyricRow`,位图)两条渲染路都读这一份 —— 两边算法相同(剪影模糊后
-/// 按透明度拉成实心轮廓),粗细都取 `OverlayTextStrokeWidth` 的同一档,否则两种模式的描边粗细不一样。
-enum LyricsTextStrokeMetrics {
-    /// 描边外沿 = 模糊剪影透明度 1% 的等值线,在直边上离字边 2.326σ。
-    private static let edgeSigmas = 2.326
-
-    /// 模糊剪影的透明度在 `lo...hi` 之间线性拉到 0...1,低于 lo 全透、高于 hi 实心。`width` 是这一档的 σ(点)。
-    /// 区间按直边算:以外沿等值线为中心、横跨一个设备像素,所以描边粗细不随比例变,
-    /// 外沿有一像素的过渡。别改回单一硬阈值:外沿二值化,1x 屏上是一格一格的锯齿。
-    static func alphaRamp(width: CGFloat, scale: CGFloat) -> (lo: Double, hi: Double) {
-        let half = Double(0.5 / (width * max(scale, 1)))
-        func tail(_ x: Double) -> Double { 0.5 * erfc(x / 2.0.squareRoot()) }
-        return (tail(edgeSigmas + half), tail(edgeSigmas - half))
-    }
-}
-
-private struct OptionalTextStroke<MaskSource: View>: ViewModifier {
-    let enabled: Bool
-    let color: Color
-    let maskSource: MaskSource?
-    /// 剪影模糊半径 σ(点),取 `OverlayTextStrokeWidth.points`,跟图层那条同一档。
-    private let width: CGFloat
-    private let symbolID = "np-lyrics-stroke"
-    @Environment(\.displayScale) private var displayScale
-
-    init(enabled: Bool, width: OverlayTextStrokeWidth, color: Color, maskSource: MaskSource?) {
-        self.enabled = enabled
-        self.width = width.points
-        self.color = color
-        self.maskSource = maskSource
-    }
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                // 模糊会让内容的可见范围往外"胀"出原本的 frame,这里预留出对应的空间,
-                // 不然 Canvas 会把胀出来的部分裁掉,描边看起来缺一圈。描边通常只有一两个
-                // 点粗,这圈额外留白很小,不会明显改变歌词行之间的间距。
-                .padding(width * 2)
-                .background(
-                    Rectangle()
-                        .foregroundStyle(color)
-                        .mask {
-                            // 浮点画布:外沿那段透明度只有百分之几,8 位存储只剩几级,过渡又成台阶。
-                            Canvas(colorMode: .linear) { context, size in
-                                context.addFilter(.colorMatrix(Self.alphaRampMatrix(width: width, scale: displayScale)))
-                                context.drawLayer { ctx in
-                                    if let resolved = context.resolveSymbol(id: symbolID) {
-                                        ctx.draw(resolved, at: CGPoint(x: size.width / 2, y: size.height / 2))
-                                    }
-                                }
-                            } symbols: {
-                                // 这里的 .padding 必须跟上面 content 那道**一模一样**。
-                                //
-                                // Canvas 把剪影按居中绘制,只有"剪影与 content 在 canvas 里
-                                // 占据同一块矩形"时才逐点对齐。content 是 `.padding(width*2)`
-                                // 之后才被 background 包住的,所以 canvas 的尺寸 = 正文 + 这圈
-                                // padding;而 symbols 拿到的提议宽度是 canvas 的**整宽**。
-                                //
-                                // 对普通 Text 无所谓 —— 它按自然宽度收缩,剪影比 canvas 窄一圈
-                                // padding,居中绘制正好补回来。但逐字行是 WrapLayout,它**撑满
-                                // 被提议的宽度**:content 撑满的是 padding 内的宽度、剪影撑满的
-                                // 是 canvas 整宽,两者相差正好一圈 padding。
-                                //
-                                // 居中对齐时(非对唱歌)两边各差一半、正好抵消,看不出来;一旦
-                                // 按 leading/trailing 靠边(对唱歌的左右声部),文字就分别贴在
-                                // 各自矩形的边上 —— 偏移 width*2,比描边本身还宽,
-                                // 于是整圈描边甩到一侧。
-                                symbolSource(content: content)
-                                    .padding(width * 2)
-                                    .tag(symbolID)
-                                    .blur(radius: width)
-                            }
-                        }
-                )
-        } else {
-            content
-        }
-    }
-
-    /// 只看 alpha 的 mask:透明度按 `LyricsTextStrokeMetrics.alphaRamp` 线性拉伸。
-    private static func alphaRampMatrix(width: CGFloat, scale: CGFloat) -> ColorMatrix {
-        let ramp = LyricsTextStrokeMetrics.alphaRamp(width: width, scale: scale)
-        let k = 1 / (ramp.hi - ramp.lo)
-        var m = ColorMatrix()
-        m.a4 = Float(k)
-        m.a5 = Float(-ramp.lo * k)
-        return m
-    }
-
-    // 剪影源:有静态副本用副本,没有就用 content 本身。副本跟 content 同排版同字体,
-    // 自然尺寸一致,Canvas 居中绘制后跟被描边的内容逐点对齐。
-    @ViewBuilder
-    private func symbolSource(content: Content) -> some View {
-        if let maskSource {
-            maskSource
-        } else {
-            content
-        }
-    }
-}
-
-/// 歌词文字的描边,外加彩虹:开着彩虹时内容只当蒙版(`rainbowFill`),描边的剪影另拿一份内容本身画
-/// (剪影画不出彩虹底下那块 AppKit 视图)。没开彩虹时就是 `lyricsTextStroke`。
-struct LyricStrokeRainbow: ViewModifier {
-    let rainbow: Bool
-    let flowing: Bool
-    let strokeEnabled: Bool
-    let strokeWidth: OverlayTextStrokeWidth
-    let strokeColor: Color
-
-    func body(content: Content) -> some View {
-        if rainbow {
-            content
-                .rainbowFill(true, flowing: flowing)
-                .lyricsTextStroke(strokeEnabled, width: strokeWidth, color: strokeColor) { content }
-        } else {
-            content.lyricsTextStroke(strokeEnabled, width: strokeWidth, color: strokeColor)
-        }
-    }
-}
-
-// internal(而不是 private):设置页顶部的实时预览要用同一个描边实现渲染同一段歌词 ——
-// 预览和真窗口各写一份描边最终一定会漂,而描边是这一页最难凭想象判断效果的一项。
 extension View {
-    func lyricsTextStroke(_ enabled: Bool, width: OverlayTextStrokeWidth, color: Color) -> some View {
-        modifier(OptionalTextStroke<EmptyView>(enabled: enabled, width: width, color: color, maskSource: nil))
-    }
-
-    /// 带静态剪影源的版本,给逐字填色这类 content 逐帧变化的热路径用 —— 见
-    /// OptionalTextStroke 顶部 maskSource 的注释。
-    func lyricsTextStroke<M: View>(
-        _ enabled: Bool, width: OverlayTextStrokeWidth, color: Color, @ViewBuilder maskSource: () -> M
-    ) -> some View {
-        modifier(OptionalTextStroke(enabled: enabled, width: width, color: color, maskSource: maskSource()))
-    }
-
     /// 悬浮窗控制胶囊的材质(液态玻璃 + 纯色兜底):
     /// 有液态玻璃的系统(macOS 26+)用 `.glassEffect`,没有就退回纯色深底胶囊——跟
     /// SettingsDesignSystem.swift 的 `settingsCardBackground` 同一个取舍(`#available`
@@ -3023,13 +2908,11 @@ private struct UpcomingGroupText: View {
     let text: String
     let typesetting: String
     let font: Font
-    let color: Color
     let cellHeight: CGFloat?
 
     var body: some View {
         Text(text)
             .font(font)
-            .foregroundStyle(color)
             .lyricTypesetting(typesetting)
             .frame(height: cellHeight, alignment: .top)
     }
@@ -3155,6 +3038,15 @@ private struct ControlRectsPreferenceKey: PreferenceKey {
     static func reduce(value: inout [OverlayControlID: CGRect],
                        nextValue: () -> [OverlayControlID: CGRect]) {
         for (id, rect) in nextValue() where rect != .zero { value[id] = rect }
+    }
+}
+
+/// 锁定时那一整排控制胶囊会占的位置。reduce 跳过零矩形,理由同 ControlRectsPreferenceKey。
+private struct LockedControlsRowPreferenceKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
     }
 }
 

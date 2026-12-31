@@ -203,7 +203,7 @@ enum DebugDeepLinks {
             logger.notice("debug favorite toggle")
         case let .seek(seconds, expect):
             guard controlAllowed("seek", expect: expect) else { return }
-            PlaybackCoordinator.shared.seek(toMs: Int((seconds * 1000).rounded()))
+            PlaybackCoordinator.shared.seek(toMs: Int(saturating: seconds * 1000))
             logger.notice("debug seek \(seconds, privacy: .public)")
         case let .idleResume(expect):
             let player = IdlePlaybackActions.player
@@ -385,16 +385,17 @@ enum DebugDeepLinks {
                 if options.notice { overlay.showDebugPlacementNotice() }
             }
             logger.notice("debug overlay controls show=\(String(describing: options.show), privacy: .public) hover=\(options.hover?.rawValue ?? "nil", privacy: .public) adjust=\(String(describing: options.adjust), privacy: .public) backdrop=\(options.backdrop?.rawValue ?? "nil", privacy: .public) favorite=\(options.favorite?.rawValue ?? "nil", privacy: .public) follow=\(String(describing: options.follow), privacy: .public) theme=\(options.theme ?? "nil", privacy: .public)")
-        case let .overlayHover(spot, fade, opacity):
+        case let .overlayHover(spot, fade, opacity, keep, trigger):
             let settings = AppSettings.shared
             if let opacity { settings.overlayHoverOpacity = OverlayHoverFade.clamped(opacity) }
+            if let trigger { settings.overlayHoverControlsTrigger = trigger }
             // 跟设置页那颗开关同一条路(`OverlayBehaviorItem.fadeOnHover`)。
             if let fade { OverlayBehaviorItem.fadeOnHover.binding.wrappedValue = fade }
             // 没建出窗口时不碰 `.shared`:一读就会建出来。建过、此刻藏着的照放:验「摆出来时指针已经在卡片里」。
             if let spot, settings.classicOverlayEnabled || LyricsOverlayWindowController.isCreated {
-                LyricsOverlayWindowController.shared.setDebugPointer(spot == .off ? nil : spot)
+                LyricsOverlayWindowController.shared.setDebugPointer(spot == .off ? nil : spot, keep: keep)
             }
-            logger.notice("debug overlay hover at=\(spot?.rawValue ?? "nil", privacy: .public) fade=\(String(describing: fade), privacy: .public) opacity=\(opacity.map { String($0) } ?? "nil", privacy: .public)")
+            logger.notice("debug overlay hover at=\(spot?.rawValue ?? "nil", privacy: .public) fade=\(String(describing: fade), privacy: .public) opacity=\(opacity.map { String($0) } ?? "nil", privacy: .public) keep=\(keep, privacy: .public) trigger=\(trigger?.rawValue ?? "nil", privacy: .public)")
         case let .overlayPlace(mode, nextScreen):
             if AppSettings.shared.classicOverlayEnabled {
                 LyricsOverlayWindowController.shared.debugPlace(mode: mode, nextScreen: nextScreen)
@@ -628,6 +629,8 @@ enum DebugDeepLinks {
         case let .notchIsland(simulation):
             if simulation != NotchLyricsWindowController.simulatedIsland {
                 NotchLyricsWindowController.simulatedIsland = simulation
+                MenuBarCenterLyrics.simulatedIsland = simulation
+                MenuBarStatusItem.shared.setNeedsRefresh()
                 NotificationCenter.default.post(name: NotchLyricsWindowController.debugGeometryChanged, object: nil)
             }
             logger.notice("debug notch island \(simulation.map { "\($0.width)x\($0.height) menubar=\($0.menuBarHeight) drop=\($0.drop)" } ?? "off", privacy: .public)")
@@ -1023,6 +1026,12 @@ enum DebugDeepLinks {
         case let .touchBarTyping(override):
             TouchBarLyricsController.shared.setTypingOverride(override)
             logger.notice("debug touch bar typing override=\(override.map { String($0) } ?? "auto", privacy: .public)")
+        case let .touchBarFrontApp(override):
+            TouchBarLyricsController.shared.setFrontAppOverride(override)
+            logger.notice("debug touch bar front app override=\(override ?? "auto", privacy: .public)")
+        case let .touchBarCollapseApps(bundles):
+            AppSettings.shared.touchBarCollapseInApps = Set(bundles)
+            logger.notice("debug touch bar collapse apps count=\(bundles.count)")
         case let .touchBarPauseCollapse(on, delaySecs):
             if let delaySecs { AppSettings.shared.touchBarPauseCollapseDelaySecs = delaySecs }
             if let on { AppSettings.shared.touchBarCollapseWhenPaused = on }
@@ -1593,9 +1602,12 @@ enum DebugDeepLinks {
             ]
         }
         let blockedCommands: [String] = p.blockedCommands.map(\.name).sorted()
-        let position = p.anchor?.extrapolatedPositionMs() ?? p.pausedPositionMs
+        // 位置在这一刻算的:文件落盘要晚几十到几百毫秒,拿它跟外面的时间对时用这一项,别用文件的修改时间。
+        let positionAt = Date()
+        let positionAtMs: Any = Int64((positionAt.timeIntervalSince1970 * 1000).rounded())
+        let position = p.anchor?.extrapolatedPositionMs(now: positionAt) ?? p.pausedPositionMs
         // 界面上的位置和总时长(进度条、剩余时间用的那一对),跟 `positionMs` 的差别是在放那一版比锚点时长长时不在锚点时长处停住。
-        let shownPosition = p.anchor.map { $0.shownPositionMs(playingDurationMs: p.currentDurationMs) } ?? p.pausedPositionMs
+        let shownPosition = p.anchor.map { $0.shownPositionMs(now: positionAt, playingDurationMs: p.currentDurationMs) } ?? p.pausedPositionMs
         let shownDuration = ProgressAnchor.shownDurationMs(anchor: p.anchor, playingDurationMs: p.currentDurationMs)
         return [
             // isActive 在菜单栏面板当 key 时也是真(面板不激活 App);前台是不是本 App 看 isFrontmost。
@@ -1655,6 +1667,8 @@ enum DebugDeepLinks {
             "wallpaperLuma": DesktopWallpaperLuma.shared.debugState,
             "discord": DiscordPresenceController.shared.debugState,
             "windowTime": WindowTimeObserver.debugState,
+            // 设置页的卡片列从启动起排了几次。预览装在自己的托管视图里(`IsolatedPreview`),放着歌停在一页上时不该涨。
+            "settingsLayouts": Int(SettingsLayoutCounter.shared.count),
             // 悬浮歌词关着时不碰 `.shared`:读一下就会建出窗口。
             "overlay": AppSettings.shared.classicOverlayEnabled ? LyricsOverlayWindowController.shared.debugState as Any : NSNull(),
             "menuBarPanel": ["open": MenuBarStatusItem.shared.isPanelOpen,
@@ -1760,6 +1774,7 @@ enum DebugDeepLinks {
                 "playerID": p.currentPlayerID ?? "",
                 "positionMs": position.map { $0 as Any } ?? NSNull(),
                 "shownPositionMs": shownPosition.map { $0 as Any } ?? NSNull(),
+                "positionAtMs": positionAtMs,
                 "shownDurationMs": shownDuration.map { $0 as Any } ?? NSNull(),
                 "anchorDurationMs": p.anchor.map { $0.durationMs as Any } ?? NSNull(),
                 "lineIndex": p.currentLineIndex.map { $0 as Any } ?? NSNull(),
@@ -2102,6 +2117,7 @@ enum DebugDeepLinks {
         let overlayGlassIntensity: OverlayGlassIntensity
         let overlayToolbarFollowsTheme: Bool
         let overlayHoverFade: (on: Bool, opacity: Double)
+        let overlayHoverControlsTrigger: OverlayHoverControlsTrigger
         let overlayLayout: OverlayLayout
         let stored: StoredKeySnapshot
         let lyricsWindow: DebugLyricsWindowForm?
@@ -2244,6 +2260,7 @@ enum DebugDeepLinks {
             overlayTheme: ColorTheme.current(s), overlayGlassIntensity: s.overlayGlassIntensity,
             overlayToolbarFollowsTheme: s.overlayToolbarFollowsTheme,
             overlayHoverFade: (s.overlayFadeOnHover, s.overlayHoverOpacity),
+            overlayHoverControlsTrigger: s.overlayHoverControlsTrigger,
             overlayLayout: OverlayLayout(s),
             stored: storedSettings(),
             lyricsWindow: lyricsWindowForm(),
@@ -2362,6 +2379,8 @@ enum DebugDeepLinks {
         if NotchLyricsWindowController.ignoresNotchForDebug || NotchLyricsWindowController.simulatedIsland != nil {
             NotchLyricsWindowController.ignoresNotchForDebug = false
             NotchLyricsWindowController.simulatedIsland = nil
+            MenuBarCenterLyrics.simulatedIsland = nil
+            MenuBarStatusItem.shared.setNeedsRefresh()
             NotificationCenter.default.post(name: NotchLyricsWindowController.debugGeometryChanged, object: nil)
         }
         if NotchLookTryout.shown != nil { NotchLookTryout.show(NotchLookTryout.saved, lyrics: nil, width: nil) }
@@ -2439,6 +2458,9 @@ enum DebugDeepLinks {
             OverlayBehaviorItem.fadeOnHover.binding.wrappedValue = saved.overlayHoverFade.on
         }
         if s.overlayHoverOpacity != saved.overlayHoverFade.opacity { s.overlayHoverOpacity = saved.overlayHoverFade.opacity }
+        if s.overlayHoverControlsTrigger != saved.overlayHoverControlsTrigger {
+            s.overlayHoverControlsTrigger = saved.overlayHoverControlsTrigger
+        }
         let gaps = saved.overlayRowSpacing
         if s.overlayRomanizationSpacing != gaps.romanization { s.overlayRomanizationSpacing = gaps.romanization }
         if s.overlayTranslationSpacing != gaps.translation { s.overlayTranslationSpacing = gaps.translation }

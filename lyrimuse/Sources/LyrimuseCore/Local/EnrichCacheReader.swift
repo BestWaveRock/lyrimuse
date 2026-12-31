@@ -31,50 +31,50 @@ public final class EnrichCacheEntry: Decodable, Sendable {
     let lyrics: String?
     /// 有没有主歌词。精简条目按 `lyrics` 这个键在不在判:引擎写它是 omitempty,在就非空(selftest 钉着)。
     public let hasLyrics: Bool
-    let lyricsTr: String?
-    let lyricsRoma: String?
-    let lyricsYRC: String?
+    var lyricsTr: String? { rare?.lyricsTr }
+    var lyricsRoma: String? { rare?.lyricsRoma }
+    var lyricsYRC: String? { rare?.lyricsYRC }
     /// 背景人声轨(引擎 enrichEntry.LyricsBG,YRC 语法,每行行头是所属主句的起止)。
-    let lyricsBG: String?
+    var lyricsBG: String? { rare?.lyricsBG }
     /// Apple 给的词曲作者名单(引擎 enrichEntry.LyricsSongwriters),不在正文小文件里。
     let lyricsSongwriters: [String]?
     /// 按播放器(bundle id)记的它自家平台那份(引擎 enrichEntry.PlayerLyrics),见 PlayerLyricsVersion。不在正文小文件里。
-    let playerLyrics: [String: PlayerLyricsVersion]?
+    var playerLyrics: [String: PlayerLyricsVersion]? { rare?.playerLyrics }
     /// 从别的源借来的假名标注(引擎 enrichEntry.LyricsKana,一行 `[kana:]` 加借到的那些正文行),正文自己不带
     /// `[kana:]` 时读音按它标,见 KanaAnnotation.parse(lrc:donor:)。不在正文小文件里。
-    let lyricsKana: String?
+    var lyricsKana: String? { rare?.lyricsKana }
     /// 用户在歌词管理里手改的假名标注(引擎 enrichEntry.LyricsKanaUser),逐行盖在 lyricsKana / 正文自带的上面。不在正文小文件里。
-    let lyricsKanaUser: String?
+    var lyricsKanaUser: String? { rare?.lyricsKanaUser }
     /// 用户手改过的那几句罗马音的指纹(引擎 enrichEntry.LyricsRomaUser),见 `UserReading.userLines`。
-    let lyricsRomaUser: String?
+    var lyricsRomaUser: String? { rare?.lyricsRomaUser }
     let lyricsSource: String?
     /// 这份歌词在源网站上的页面(引擎 `lyrics_source_url`,只有 `LyricsSourceLink.pageHosts` 里的源给),来源处的链接用。
-    let lyricsSourceURL: String?
+    var lyricsSourceURL: String? { rare?.lyricsSourceURL }
     /// 主歌词、纯文本兜底要跟着显示的出处(引擎 `lyrics_credit`、`plain_lyrics_credit`),见 `LyricsCredit`。
-    let lyricsCredit: LyricsCredit?
-    let plainLyricsCredit: LyricsCredit?
+    var lyricsCredit: LyricsCredit? { rare?.lyricsCredit }
+    var plainLyricsCredit: LyricsCredit? { rare?.plainLyricsCredit }
     /// 主歌词那份的正文从哪来(引擎 `lyrics_origin`):`local` 读自本机、`net` 联网取的,没有 = 不知道。只给遥测用。
     let lyricsOrigin: String?
     let coverSource: String?
     // 引擎解析出的封面地址(网易云/QQ/Apple)。桌面这边原来只读歌词字段,封面一直
     // 没人用 —— 直到「最近播放」列表需要一个 Last.fm 之外的兜底,见 coverURL(artist:...)。
-    let coverURL: String?
+    public let coverURL: String?
     /// 这张**专辑**的 Apple Music 动态封面(motion artwork)master m3u8,由引擎的
     /// motioncover.go 查出来、并且已经过图像校验(首帧比对或专辑身份核验,见 `decideMotionCover`)。
     /// 空 = 没有 / 核对没过。选档、下载、播放在 `MotionCoverManifest` / `MotionCoverStore` /
     /// `MotionCoverLayer`。
     let motionCoverURL: String?
     // Spotify Canvas 短片地址(引擎从 Spotify 本机缓存读的,lyrimuse-engine/spotifycanvas.go)。只喂 `spotifyCanvas(artist:title:album:)`。
-    let spotifyCanvasURL: String?
+    var spotifyCanvasURL: String? { rare?.spotifyCanvasURL }
     /// 同一份资源的静态首帧模板(尾部 `{w}x{h}bb.{f}`)。动态封面还没下好时先铺它;它本身也是
     /// 一张按专辑 ID 精确定位的高清静态图(实测 3840²),比按歌名匹配来的更权威。
     let motionPreviewURL: String?
     /// 引擎是靠**专辑身份核验**放行这段动画的(这条的封面就是 Apple 那张专辑的官方封面,
     /// 只是动画首帧长得不一样)。App 侧据此跳过中段帧终审,理由见 `PlaybackCoordinator.refreshMotionCover`。
-    let motionCoverIdentityVerified: Bool?
+    var motionCoverIdentityVerified: Bool? { rare?.motionCoverIdentityVerified }
     /// 引擎核上面这组动态封面结论时对照的那张封面(引擎 enrichEntry.MotionCoverFor)。跟这一条现在的 `coverURL` 不一样就是
     /// 封面后来换过,结论不用,见 `EnrichCacheReader.motionCoverCurrent`。
-    let motionCoverFor: String?
+    public let motionCoverFor: String?
     // 这张封面在**来源平台上属于哪张专辑**(lyrimuse-engine/enrich.go 的 e.CoverAlbum,
     // 落盘)。Swift 侧解码——「最近记录」需要区分"缓存里有图"
     // 和"缓存里这张图确实属于这行的专辑":后者才有资格纠正 Last.fm 自带图,见
@@ -101,34 +101,34 @@ public final class EnrichCacheEntry: Decodable, Sendable {
     let qqAlbumMid: String?
     let qqSingerMid: String?
     // 汽水音乐歌曲页(引擎的 enrichEntry.SodaURL,用汽水放这首时按它本机数据里的曲目 id 拼的)。只喂 PlatformLinks.sodaSong。
-    let sodaURL: String?
+    public var sodaURL: String? { rare?.sodaURL }
     // 酷狗网页歌曲页(引擎的 enrichEntry.KugouURL,用酷狗放这首时按它报的 mixId 找的)。只喂 PlatformLinks.kugouSong。
-    let kugouURL: String?
+    var kugouURL: String? { rare?.kugouURL }
     // 酷我网页歌曲页(引擎的 enrichEntry.KuwoURL,用酷我放这首时按它记下的曲目 id 拼的)。只喂 PlatformLinks.kuwoSong。
-    let kuwoURL: String?
+    var kuwoURL: String? { rare?.kuwoURL }
     // 街声网页歌曲页(引擎的 enrichEntry.StreetVoiceURL,用街声放这首时从它的歌曲缓存里认出来的)。只喂 PlatformLinks.streetVoiceSong。
-    let streetVoiceURL: String?
+    var streetVoiceURL: String? { rare?.streetVoiceURL }
     // 各播放器报的这一首的曲目 id(引擎的 enrichEntry.PlayerSongIDs,键是 bundle id)。只用洛雪那一项,喂
     // PlatformLinks.lxMusicPlatform。
-    let playerSongIDs: [String: String]?
+    var playerSongIDs: [String: String]? { rare?.playerSongIDs }
     /// 跟 `playerSongIDs` 成对:那一首所在的专辑 id,键同样是 bundle id(引擎 `enrichEntry.PlayerAlbumIDs`)。
-    let playerAlbumIDs: [String: String]?
+    var playerAlbumIDs: [String: String]? { rare?.playerAlbumIDs }
     // 各播放器自己给这首记下的专辑 id、第一位歌手的 id(引擎的 enrichEntry.SodaAlbumID 那一组,见
     // lyrimuse-engine/playercatalog.go;YouTube Music 的跟专辑一起判,见 kasetalbum.go)。只喂 PlatformLinks 的专辑页、歌手页。
-    let sodaAlbumID: String?
-    let sodaArtistID: String?
-    let kkboxAlbumID: String?
-    let kkboxArtistID: String?
-    let amazonAlbumASIN: String?
-    let amazonArtistASIN: String?
-    let spotifyAlbumID: String?
-    let spotifyArtistID: String?
-    let youtubeMusicAlbumID: String?
-    let youtubeMusicArtistID: String?
+    var sodaAlbumID: String? { rare?.sodaAlbumID }
+    var sodaArtistID: String? { rare?.sodaArtistID }
+    var kkboxAlbumID: String? { rare?.kkboxAlbumID }
+    var kkboxArtistID: String? { rare?.kkboxArtistID }
+    var amazonAlbumASIN: String? { rare?.amazonAlbumASIN }
+    var amazonArtistASIN: String? { rare?.amazonArtistASIN }
+    var spotifyAlbumID: String? { rare?.spotifyAlbumID }
+    var spotifyArtistID: String? { rare?.spotifyArtistID }
+    var youtubeMusicAlbumID: String? { rare?.youtubeMusicAlbumID }
+    var youtubeMusicArtistID: String? { rare?.youtubeMusicArtistID }
     // Spotify 真曲目 ID(lyrimuse-engine/spotifytrack.go,Spotify 原生播放换曲那一拍从 `spotify url` 留下的
     // 22 位 base62)。解码,只喂 PlatformLinks.spotifySong;缓存里另一个 spotify_url 是
     // 本地拼的搜索页兜底,刻意不读。
-    let spotifyTrackID: String?
+    var spotifyTrackID: String? { rare?.spotifyTrackID }
     // 这条录音的 ISRC(引擎的 enrichEntry.ISRCs,见 lyrimuse-engine/recordingisrc.go)。喂歌名别名推断(EnrichTitleAliases)
     // 和收听行点开 MusicBrainz 录音页(confidentISRC)。
     let isrcs: [String]?
@@ -137,46 +137,46 @@ public final class EnrichCacheEntry: Decodable, Sendable {
     // 所在歌曲实体的 id(引擎的 enrichEntry.Song,实体表全量重建时写)。喂实体别名表(SongEntityFamilies)和链接借用。
     let song: String?
     // 在实体里所在共享组的编号(引擎的 enrichEntry.SongShare,只比相等,0 号不写)。只喂链接借用(platformLinks(for:siblings:))。
-    let songShare: Int?
+    var songShare: Int? { rare?.songShare }
     // 这条写法的歌词是同一首歌哪条写法的手改同步来的(引擎的 enrichEntry.LyricsEntityOrigin)。只喂单曲偏移读穿的顺序
     // (offsetSiblings)。
-    let lyricsEntityOrigin: String?
+    var lyricsEntityOrigin: String? { rare?.lyricsEntityOrigin }
     // KKBOX 歌曲页(引擎的 enrichEntry.KKBOXURL,用 KKBOX 放这首时从它缓存的单曲详情取的)。只喂 PlatformLinks.kkboxSong。
-    let kkboxURL: String?
+    public var kkboxURL: String? { rare?.kkboxURL }
     // Amazon Music 曲目页(引擎的 enrichEntry.AmazonURL,用 Amazon Music 放这首时从它日志里的 ASIN 拼的)。
     // 只喂 PlatformLinks.amazonSong。
-    let amazonURL: String?
+    var amazonURL: String? { rare?.amazonURL }
     // YouTube Music 歌曲页(引擎的 enrichEntry.YouTubeMusicURL,用 Kaset、Pear Desktop、ytm-rs 放这首时按它报的 videoId 拼的)。
     // 只喂 PlatformLinks.youtubeMusicSong。
-    let youtubeMusicURL: String?
+    var youtubeMusicURL: String? { rare?.youtubeMusicURL }
     // 各播放器自己给这首记下的封面地址(引擎的 enrichEntry.PlayerCovers,键是播放器 bundle id)。只喂 playerCoverURLs。
-    let playerCovers: [String: String]?
+    var playerCovers: [String: String]? { rare?.playerCovers }
     // 设备封面在网上的同一张图(引擎的 enrichEntry.PublicCoverURL / PublicCoverFor):引擎换上设备封面时核对过跟远程那张是
     // 同一张图,记下远程地址和当时那张设备封面的地址。只喂 validPublicCover。
-    let publicCoverURL: String?
-    let publicCoverFor: String?
+    var publicCoverURL: String? { rare?.publicCoverURL }
+    var publicCoverFor: String? { rare?.publicCoverFor }
     // YouTube Music 给这首的音轨版本登记的专辑(引擎的 enrichEntry.YouTubeMusicAlbum,用 Kaset 放这首时存的)。
     // 只喂界面专辑位(LocalPlaybackSource.youtubeMusicAlbum)。
-    let youtubeMusicAlbum: String?
+    var youtubeMusicAlbum: String? { rare?.youtubeMusicAlbum }
     // 用 Kaset 放的这一版是 MV 版本(引擎的 enrichEntry.YouTubeMusicMV),界面专辑位写「MV」。
-    let youtubeMusicMV: Bool?
+    var youtubeMusicMV: Bool? { rare?.youtubeMusicMV }
     // 播放器把这一首记成有声内容(引擎的 enrichEntry.PlayerSpoken,酷狗听书、酷我和波点的说话类内容)。只喂 kugouSpokenVerdict、kuwoSpokenVerdict、bodianSpokenVerdict。
-    let playerSpoken: Bool?
+    var playerSpoken: Bool? { rare?.playerSpoken }
     // 这首歌的语种真值(lyrimuse-engine/enrich.go 的 enrichEntry.SongLanguage,取值
     // "yue"=粤语/"cmn"=普通话/空=没判出来),给粤拼罗马音开关用——光看歌词文字认不出
     // 粤语和普通话(汉字一样),得靠引擎那边已经判出来的这个字段。
     // 才第一次被 Swift 侧读取,此前完全没人解码它。
     let songLanguage: String?
     /// 播放器没报歌手时,引擎按「歌名 + 时长」认出来的歌手和专辑(lyrimuse-engine/inferredidentity.go)。只给界面显示用。
-    let inferredArtist: String?
-    let inferredAlbum: String?
+    var inferredArtist: String? { rare?.inferredArtist }
+    var inferredAlbum: String? { rare?.inferredAlbum }
     // plainLyrics:才被读取——"搜索候选歌词"弹窗采纳一条"仅纯文本"候选时
     // (见 lyrimuse target 的 EnrichCacheStore.savePlainTextEdit)写的独立字段,跟 lyrics
     // 不是一回事:这个没有时间戳,只给"歌词窗口"当静态兜底用。引擎侧
     // enrichEntry.PlainLyrics 头注解释了为什么必须分开存。
-    let plainLyrics: String?
+    var plainLyrics: String? { rare?.plainLyrics }
     /// `plainLyrics` 来自哪个源(引擎 enrichEntry.PlainLyricsSource),不在正文小文件里。
-    let plainLyricsSource: String?
+    var plainLyricsSource: String? { rare?.plainLyricsSource }
     // 播放器报的时长(秒,lyrimuse-engine/enrich.go 的 DurationSecs)。电台条目由引擎换成 Apple 目录查到的真实曲长
     // (radioduration.go,电台进度条的分母读它,见 trackDurationSecs)。也给「英文歌名 → 中文歌名」的本机别名推断当
     // 第二道闸(见 EnrichTitleAliases)。
@@ -199,11 +199,226 @@ public final class EnrichCacheEntry: Decodable, Sendable {
     let bodyCRC: UInt32?
     // 宽松匹配挑胜者用的三样(跟引擎 `betterEnrichEntry` 同一套排序):人工修正过没有、歌词打分、
     // 精简条目的正文位图(看有没有逐字)。
-    let manualLyrics: Bool?
+    var manualLyrics: Bool? { rare?.manualLyrics }
     let lyricsScore: Int?
     let bodyFields: Int?
     // 手动采纳时写下的正文指纹(引擎 manual_pick_sha),「当前使用」挂手动选定标记用(ManualPickLock.mark)。
-    let manualPickSHA: String?
+    var manualPickSHA: String? { rare?.manualPickSHA }
+
+    /// 只有少数条目才有的字段放在这里,一个都没有的条目不建(整库几万条常驻,每个空的可选字符串也占 16 字节)。
+    /// 往这里加字段时 `keys` 要一起加,漏了的字段在没有别的稀有字段时读出来是 nil。见 15 章决策 222。
+    private final class Rare: Sendable {
+        let lyricsTr: String?
+        let lyricsRoma: String?
+        let lyricsYRC: String?
+        let lyricsBG: String?
+        let playerLyrics: [String: PlayerLyricsVersion]?
+        let lyricsKana: String?
+        let lyricsKanaUser: String?
+        let lyricsRomaUser: String?
+        let lyricsSourceURL: String?
+        let lyricsCredit: LyricsCredit?
+        let plainLyricsCredit: LyricsCredit?
+        let spotifyCanvasURL: String?
+        let motionCoverIdentityVerified: Bool?
+        let sodaURL: String?
+        let kugouURL: String?
+        let kuwoURL: String?
+        let streetVoiceURL: String?
+        let playerSongIDs: [String: String]?
+        let playerAlbumIDs: [String: String]?
+        let sodaAlbumID: String?
+        let sodaArtistID: String?
+        let kkboxAlbumID: String?
+        let kkboxArtistID: String?
+        let amazonAlbumASIN: String?
+        let amazonArtistASIN: String?
+        let spotifyAlbumID: String?
+        let spotifyArtistID: String?
+        let youtubeMusicAlbumID: String?
+        let youtubeMusicArtistID: String?
+        let spotifyTrackID: String?
+        let songShare: Int?
+        let lyricsEntityOrigin: String?
+        let kkboxURL: String?
+        let amazonURL: String?
+        let youtubeMusicURL: String?
+        let playerCovers: [String: String]?
+        let publicCoverURL: String?
+        let publicCoverFor: String?
+        let youtubeMusicAlbum: String?
+        let youtubeMusicMV: Bool?
+        let playerSpoken: Bool?
+        let inferredArtist: String?
+        let inferredAlbum: String?
+        let plainLyrics: String?
+        let plainLyricsSource: String?
+        let manualLyrics: Bool?
+        let manualPickSHA: String?
+
+        /// 记录里的顺序就是字段声明的顺序,跟 `init(record:)` 一处改两处都要改。
+        func write(_ w: inout RecordWriter) {
+            w.put(lyricsTr)
+            w.put(lyricsRoma)
+            w.put(lyricsYRC)
+            w.put(lyricsBG)
+            PlayerLyricsVersion.write(playerLyrics, &w)
+            w.put(lyricsKana)
+            w.put(lyricsKanaUser)
+            w.put(lyricsRomaUser)
+            w.put(lyricsSourceURL)
+            LyricsCredit.write(lyricsCredit, &w)
+            LyricsCredit.write(plainLyricsCredit, &w)
+            w.put(spotifyCanvasURL)
+            w.put(motionCoverIdentityVerified)
+            w.put(sodaURL)
+            w.put(kugouURL)
+            w.put(kuwoURL)
+            w.put(streetVoiceURL)
+            w.put(playerSongIDs)
+            w.put(playerAlbumIDs)
+            w.put(sodaAlbumID)
+            w.put(sodaArtistID)
+            w.put(kkboxAlbumID)
+            w.put(kkboxArtistID)
+            w.put(amazonAlbumASIN)
+            w.put(amazonArtistASIN)
+            w.put(spotifyAlbumID)
+            w.put(spotifyArtistID)
+            w.put(youtubeMusicAlbumID)
+            w.put(youtubeMusicArtistID)
+            w.put(spotifyTrackID)
+            w.put(songShare)
+            w.put(lyricsEntityOrigin)
+            w.put(kkboxURL)
+            w.put(amazonURL)
+            w.put(youtubeMusicURL)
+            w.put(playerCovers)
+            w.put(publicCoverURL)
+            w.put(publicCoverFor)
+            w.put(youtubeMusicAlbum)
+            w.put(youtubeMusicMV)
+            w.put(playerSpoken)
+            w.put(inferredArtist)
+            w.put(inferredAlbum)
+            w.put(plainLyrics)
+            w.put(plainLyricsSource)
+            w.put(manualLyrics)
+            w.put(manualPickSHA)
+        }
+
+        init(record r: inout RecordReader) {
+            lyricsTr = r.optionalString()
+            lyricsRoma = r.optionalString()
+            lyricsYRC = r.optionalString()
+            lyricsBG = r.optionalString()
+            playerLyrics = PlayerLyricsVersion.read(&r)
+            lyricsKana = r.optionalString()
+            lyricsKanaUser = r.optionalString()
+            lyricsRomaUser = r.optionalString()
+            lyricsSourceURL = r.optionalString()
+            lyricsCredit = LyricsCredit.read(&r)
+            plainLyricsCredit = LyricsCredit.read(&r)
+            spotifyCanvasURL = r.optionalString()
+            motionCoverIdentityVerified = r.optionalBool()
+            sodaURL = r.optionalString()
+            kugouURL = r.optionalString()
+            kuwoURL = r.optionalString()
+            streetVoiceURL = r.optionalString()
+            playerSongIDs = r.pairs()
+            playerAlbumIDs = r.pairs()
+            sodaAlbumID = r.optionalString()
+            sodaArtistID = r.optionalString()
+            kkboxAlbumID = r.optionalString()
+            kkboxArtistID = r.optionalString()
+            amazonAlbumASIN = r.optionalString()
+            amazonArtistASIN = r.optionalString()
+            spotifyAlbumID = r.optionalString()
+            spotifyArtistID = r.optionalString()
+            youtubeMusicAlbumID = r.optionalString()
+            youtubeMusicArtistID = r.optionalString()
+            spotifyTrackID = r.optionalString()
+            songShare = r.int()
+            lyricsEntityOrigin = r.optionalString()
+            kkboxURL = r.optionalString()
+            amazonURL = r.optionalString()
+            youtubeMusicURL = r.optionalString()
+            playerCovers = r.pairs()
+            publicCoverURL = r.optionalString()
+            publicCoverFor = r.optionalString()
+            youtubeMusicAlbum = r.optionalString()
+            youtubeMusicMV = r.optionalBool()
+            playerSpoken = r.optionalBool()
+            inferredArtist = r.optionalString()
+            inferredAlbum = r.optionalString()
+            plainLyrics = r.optionalString()
+            plainLyricsSource = r.optionalString()
+            manualLyrics = r.optionalBool()
+            manualPickSHA = r.optionalString()
+        }
+
+        static let keys: [CodingKeys] = [
+            .lyricsTr, .lyricsRoma, .lyricsYRC, .lyricsBG, .playerLyrics, .lyricsKana, .lyricsKanaUser, .lyricsRomaUser,
+            .lyricsSourceURL, .lyricsCredit, .plainLyricsCredit, .spotifyCanvasURL, .motionCoverIdentityVerified, .sodaURL,
+            .kugouURL, .kuwoURL, .streetVoiceURL, .playerSongIDs, .playerAlbumIDs, .sodaAlbumID, .sodaArtistID, .kkboxAlbumID,
+            .kkboxArtistID, .amazonAlbumASIN, .amazonArtistASIN, .spotifyAlbumID, .spotifyArtistID, .youtubeMusicAlbumID,
+            .youtubeMusicArtistID, .spotifyTrackID, .songShare, .lyricsEntityOrigin, .kkboxURL, .amazonURL, .youtubeMusicURL,
+            .playerCovers, .publicCoverURL, .publicCoverFor, .youtubeMusicAlbum, .youtubeMusicMV, .playerSpoken, .inferredArtist,
+            .inferredAlbum, .plainLyrics, .plainLyricsSource, .manualLyrics, .manualPickSHA
+        ]
+
+        init(_ c: KeyedDecodingContainer<CodingKeys>) throws {
+            lyricsTr = try c.decodeIfPresent(String.self, forKey: .lyricsTr)
+            lyricsRoma = try c.decodeIfPresent(String.self, forKey: .lyricsRoma)
+            lyricsYRC = try c.decodeIfPresent(String.self, forKey: .lyricsYRC)
+            lyricsBG = try c.decodeIfPresent(String.self, forKey: .lyricsBG)
+            playerLyrics = try? c.decodeIfPresent([String: PlayerLyricsVersion].self, forKey: .playerLyrics)
+            lyricsKana = try c.decodeIfPresent(String.self, forKey: .lyricsKana)
+            lyricsKanaUser = try? c.decodeIfPresent(String.self, forKey: .lyricsKanaUser)
+            lyricsRomaUser = try? c.decodeIfPresent(String.self, forKey: .lyricsRomaUser)
+            lyricsSourceURL = try? c.decodeIfPresent(String.self, forKey: .lyricsSourceURL)
+            lyricsCredit = try? c.decodeIfPresent(LyricsCredit.self, forKey: .lyricsCredit)
+            plainLyricsCredit = try? c.decodeIfPresent(LyricsCredit.self, forKey: .plainLyricsCredit)
+            spotifyCanvasURL = try? c.decodeIfPresent(String.self, forKey: .spotifyCanvasURL)
+            motionCoverIdentityVerified = try c.decodeIfPresent(Bool.self, forKey: .motionCoverIdentityVerified)
+            sodaURL = try c.decodeIfPresent(String.self, forKey: .sodaURL)
+            kugouURL = try? c.decodeIfPresent(String.self, forKey: .kugouURL)
+            kuwoURL = try? c.decodeIfPresent(String.self, forKey: .kuwoURL)
+            streetVoiceURL = try? c.decodeIfPresent(String.self, forKey: .streetVoiceURL)
+            playerSongIDs = try? c.decodeIfPresent([String: String].self, forKey: .playerSongIDs)
+            playerAlbumIDs = try? c.decodeIfPresent([String: String].self, forKey: .playerAlbumIDs)
+            sodaAlbumID = try c.decodeIfPresent(String.self, forKey: .sodaAlbumID)
+            sodaArtistID = try c.decodeIfPresent(String.self, forKey: .sodaArtistID)
+            kkboxAlbumID = try c.decodeIfPresent(String.self, forKey: .kkboxAlbumID)
+            kkboxArtistID = try c.decodeIfPresent(String.self, forKey: .kkboxArtistID)
+            amazonAlbumASIN = try c.decodeIfPresent(String.self, forKey: .amazonAlbumASIN)
+            amazonArtistASIN = try c.decodeIfPresent(String.self, forKey: .amazonArtistASIN)
+            spotifyAlbumID = try c.decodeIfPresent(String.self, forKey: .spotifyAlbumID)
+            spotifyArtistID = try c.decodeIfPresent(String.self, forKey: .spotifyArtistID)
+            youtubeMusicAlbumID = try c.decodeIfPresent(String.self, forKey: .youtubeMusicAlbumID)
+            youtubeMusicArtistID = try c.decodeIfPresent(String.self, forKey: .youtubeMusicArtistID)
+            spotifyTrackID = try c.decodeIfPresent(String.self, forKey: .spotifyTrackID)
+            songShare = try c.decodeIfPresent(Int.self, forKey: .songShare)
+            lyricsEntityOrigin = try c.decodeIfPresent(String.self, forKey: .lyricsEntityOrigin)
+            kkboxURL = try c.decodeIfPresent(String.self, forKey: .kkboxURL)
+            amazonURL = try c.decodeIfPresent(String.self, forKey: .amazonURL)
+            youtubeMusicURL = try c.decodeIfPresent(String.self, forKey: .youtubeMusicURL)
+            playerCovers = try c.decodeIfPresent([String: String].self, forKey: .playerCovers)
+            publicCoverURL = try c.decodeIfPresent(String.self, forKey: .publicCoverURL)
+            publicCoverFor = try c.decodeIfPresent(String.self, forKey: .publicCoverFor)
+            youtubeMusicAlbum = try c.decodeIfPresent(String.self, forKey: .youtubeMusicAlbum)
+            youtubeMusicMV = try c.decodeIfPresent(Bool.self, forKey: .youtubeMusicMV)
+            playerSpoken = try? c.decodeIfPresent(Bool.self, forKey: .playerSpoken)
+            inferredArtist = try c.decodeIfPresent(String.self, forKey: .inferredArtist)
+            inferredAlbum = try c.decodeIfPresent(String.self, forKey: .inferredAlbum)
+            plainLyrics = try c.decodeIfPresent(String.self, forKey: .plainLyrics)
+            plainLyricsSource = try c.decodeIfPresent(String.self, forKey: .plainLyricsSource)
+            manualLyrics = try c.decodeIfPresent(Bool.self, forKey: .manualLyrics)
+            manualPickSHA = try? c.decodeIfPresent(String.self, forKey: .manualPickSHA)
+        }
+    }
+
+    private let rare: Rare?
 
     enum CodingKeys: String, CodingKey {
         case lyrics
@@ -293,6 +508,7 @@ public final class EnrichCacheEntry: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        rare = Rare.keys.contains(where: c.contains) ? try Rare(c) : nil
         bodyCRC = try c.decodeIfPresent(UInt32.self, forKey: .bodyCRC)
         if bodyCRC == nil {
             lyrics = try c.decodeIfPresent(String.self, forKey: .lyrics)
@@ -303,28 +519,17 @@ public final class EnrichCacheEntry: Decodable, Sendable {
             let fields = try c.decodeIfPresent(Int.self, forKey: .bodyFields)
             hasLyrics = c.contains(.lyrics) || fields.map { EnrichCacheSlim.Fields(rawValue: $0).contains(.lyrics) } == true
         }
-        lyricsTr = try c.decodeIfPresent(String.self, forKey: .lyricsTr)
-        lyricsRoma = try c.decodeIfPresent(String.self, forKey: .lyricsRoma)
-        lyricsYRC = try c.decodeIfPresent(String.self, forKey: .lyricsYRC)
-        lyricsBG = try c.decodeIfPresent(String.self, forKey: .lyricsBG)
         lyricsSongwriters = try c.decodeIfPresent([String].self, forKey: .lyricsSongwriters)
-        playerLyrics = try? c.decodeIfPresent([String: PlayerLyricsVersion].self, forKey: .playerLyrics)
-        lyricsKana = try c.decodeIfPresent(String.self, forKey: .lyricsKana)
-        lyricsKanaUser = try? c.decodeIfPresent(String.self, forKey: .lyricsKanaUser)
-        lyricsRomaUser = try? c.decodeIfPresent(String.self, forKey: .lyricsRomaUser)
         lyricsSource = try c.decodeIfPresent(String.self, forKey: .lyricsSource)
-        lyricsSourceURL = try? c.decodeIfPresent(String.self, forKey: .lyricsSourceURL)
-        lyricsCredit = try? c.decodeIfPresent(LyricsCredit.self, forKey: .lyricsCredit)
-        plainLyricsCredit = try? c.decodeIfPresent(LyricsCredit.self, forKey: .plainLyricsCredit)
         lyricsOrigin = try? c.decodeIfPresent(String.self, forKey: .lyricsOrigin)
         coverSource = try c.decodeIfPresent(String.self, forKey: .coverSource)
         coverURL = try c.decodeIfPresent(String.self, forKey: .coverURL)
         PluginCoverOrigins.shared.note(coverURL, source: coverSource)
         motionCoverURL = try c.decodeIfPresent(String.self, forKey: .motionCoverURL)
-        spotifyCanvasURL = try? c.decodeIfPresent(String.self, forKey: .spotifyCanvasURL)
         motionPreviewURL = try c.decodeIfPresent(String.self, forKey: .motionPreviewURL)
-        motionCoverIdentityVerified = try c.decodeIfPresent(Bool.self, forKey: .motionCoverIdentityVerified)
-        motionCoverFor = try c.decodeIfPresent(String.self, forKey: .motionCoverFor)
+        let pinnedCover = try c.decodeIfPresent(String.self, forKey: .motionCoverFor)
+        // 多数条目这两个是同一个地址,共用一份字符串
+        motionCoverFor = pinnedCover == coverURL ? coverURL : pinnedCover
         coverAlbum = try c.decodeIfPresent(String.self, forKey: .coverAlbum)
         instrumental = try c.decodeIfPresent(Bool.self, forKey: .instrumental)
         ts = try c.decodeIfPresent(Int64.self, forKey: .ts)
@@ -333,42 +538,10 @@ public final class EnrichCacheEntry: Decodable, Sendable {
         neteaseURL = try c.decodeIfPresent(String.self, forKey: .neteaseURL)
         qqAlbumMid = try c.decodeIfPresent(String.self, forKey: .qqAlbumMid)
         qqSingerMid = try c.decodeIfPresent(String.self, forKey: .qqSingerMid)
-        sodaURL = try c.decodeIfPresent(String.self, forKey: .sodaURL)
-        kugouURL = try? c.decodeIfPresent(String.self, forKey: .kugouURL)
-        kuwoURL = try? c.decodeIfPresent(String.self, forKey: .kuwoURL)
-        streetVoiceURL = try? c.decodeIfPresent(String.self, forKey: .streetVoiceURL)
-        playerSongIDs = try? c.decodeIfPresent([String: String].self, forKey: .playerSongIDs)
-        playerAlbumIDs = try? c.decodeIfPresent([String: String].self, forKey: .playerAlbumIDs)
-        sodaAlbumID = try c.decodeIfPresent(String.self, forKey: .sodaAlbumID)
-        sodaArtistID = try c.decodeIfPresent(String.self, forKey: .sodaArtistID)
-        kkboxAlbumID = try c.decodeIfPresent(String.self, forKey: .kkboxAlbumID)
-        kkboxArtistID = try c.decodeIfPresent(String.self, forKey: .kkboxArtistID)
-        amazonAlbumASIN = try c.decodeIfPresent(String.self, forKey: .amazonAlbumASIN)
-        amazonArtistASIN = try c.decodeIfPresent(String.self, forKey: .amazonArtistASIN)
-        spotifyAlbumID = try c.decodeIfPresent(String.self, forKey: .spotifyAlbumID)
-        spotifyArtistID = try c.decodeIfPresent(String.self, forKey: .spotifyArtistID)
-        youtubeMusicAlbumID = try c.decodeIfPresent(String.self, forKey: .youtubeMusicAlbumID)
-        youtubeMusicArtistID = try c.decodeIfPresent(String.self, forKey: .youtubeMusicArtistID)
-        spotifyTrackID = try c.decodeIfPresent(String.self, forKey: .spotifyTrackID)
         isrcs = try c.decodeIfPresent([String].self, forKey: .isrcs)
         isrcLevels = try c.decodeIfPresent([String: String].self, forKey: .isrcLevels)
         song = try c.decodeIfPresent(String.self, forKey: .song)
-        songShare = try c.decodeIfPresent(Int.self, forKey: .songShare)
-        lyricsEntityOrigin = try c.decodeIfPresent(String.self, forKey: .lyricsEntityOrigin)
-        kkboxURL = try c.decodeIfPresent(String.self, forKey: .kkboxURL)
-        amazonURL = try c.decodeIfPresent(String.self, forKey: .amazonURL)
-        youtubeMusicURL = try c.decodeIfPresent(String.self, forKey: .youtubeMusicURL)
-        playerCovers = try c.decodeIfPresent([String: String].self, forKey: .playerCovers)
-        publicCoverURL = try c.decodeIfPresent(String.self, forKey: .publicCoverURL)
-        publicCoverFor = try c.decodeIfPresent(String.self, forKey: .publicCoverFor)
-        youtubeMusicAlbum = try c.decodeIfPresent(String.self, forKey: .youtubeMusicAlbum)
-        youtubeMusicMV = try c.decodeIfPresent(Bool.self, forKey: .youtubeMusicMV)
-        playerSpoken = try? c.decodeIfPresent(Bool.self, forKey: .playerSpoken)
         songLanguage = try c.decodeIfPresent(String.self, forKey: .songLanguage)
-        inferredArtist = try c.decodeIfPresent(String.self, forKey: .inferredArtist)
-        inferredAlbum = try c.decodeIfPresent(String.self, forKey: .inferredAlbum)
-        plainLyrics = try c.decodeIfPresent(String.self, forKey: .plainLyrics)
-        plainLyricsSource = try c.decodeIfPresent(String.self, forKey: .plainLyricsSource)
         durationSecs = try c.decodeIfPresent(Double.self, forKey: .durationSecs)
         resolvedDurationSecs = try c.decodeIfPresent(Double.self, forKey: .resolvedDurationSecs)
         let decision = try? c.decodeIfPresent(EnrichDecisionFields.self, forKey: .lyricsDecision)
@@ -382,12 +555,88 @@ public final class EnrichCacheEntry: Decodable, Sendable {
         }
         lyricsSourcesSkipped = try c.decodeIfPresent([String].self, forKey: .lyricsSourcesSkipped)
         lyricsFillCount = try c.decodeIfPresent(Int.self, forKey: .lyricsFillCount)
-        manualLyrics = try c.decodeIfPresent(Bool.self, forKey: .manualLyrics)
         lyricsScore = try c.decodeIfPresent(Int.self, forKey: .lyricsScore)
         bodyFields = try c.decodeIfPresent(Int.self, forKey: .bodyFields)
-        manualPickSHA = try? c.decodeIfPresent(String.self, forKey: .manualPickSHA)
         reportedTitles = ((try? c.decodeIfPresent([String: ReportedName].self, forKey: .reported)) ?? [:])
             .values.compactMap(\.title)
+    }
+
+    // MARK: 紧凑记录(见 EnrichEntries)
+
+    /// 编成一段字节。`init(record:)` 按同样的顺序读:加字段时两处一起加。
+    func write(_ w: inout RecordWriter) {
+        EnrichHead.write(self, &w)
+        w.put(motionCoverFor != nil && motionCoverFor == coverURL)
+        w.put(motionCoverFor == coverURL ? nil : motionCoverFor)
+        w.put(UInt64(missReason.flatMap(TelemetryLyricsMiss.allCases.firstIndex(of:)).map { $0 + 1 } ?? 0))
+        w.put(reportedTitles as [String]?)
+        w.put(lyrics)
+        w.put(lyricsSongwriters)
+        w.put(lyricsSource)
+        w.put(lyricsOrigin)
+        w.put(coverSource)
+        w.put(motionCoverURL)
+        w.put(motionPreviewURL)
+        w.put(instrumental)
+        w.put(ts)
+        w.put(appleMusicURL)
+        w.put(qqMusicURL)
+        w.put(neteaseURL)
+        w.put(qqAlbumMid)
+        w.put(qqSingerMid)
+        w.put(isrcs)
+        w.put(isrcLevels)
+        w.put(songLanguage)
+        w.put(durationSecs)
+        w.put(resolvedDurationSecs)
+        w.put(decisionSongDurationSecs)
+        w.put(lyricsSourcesSkipped)
+        w.put(lyricsFillCount)
+        w.put(bodyCRC)
+        w.put(lyricsScore)
+        w.put(bodyFields)
+        w.put(rare != nil)
+        rare?.write(&w)
+    }
+
+    init(record: UnsafeRawBufferPointer) {
+        var r = RecordReader(record)
+        let head = EnrichHead(&r)
+        hasLyrics = head.rank.hasLyrics
+        coverURL = head.coverURL
+        coverAlbum = head.coverAlbum
+        song = head.song
+        let sameCover = r.bool(), pinnedCover = r.optionalString()
+        motionCoverFor = sameCover ? head.coverURL : pinnedCover
+        let miss = Int(r.number())
+        missReason = miss > 0 && miss <= TelemetryLyricsMiss.allCases.count ? TelemetryLyricsMiss.allCases[miss - 1] : nil
+        reportedTitles = r.strings() ?? []
+        lyrics = r.optionalString()
+        lyricsSongwriters = r.strings()
+        lyricsSource = r.optionalString()
+        lyricsOrigin = r.optionalString()
+        coverSource = r.optionalString()
+        motionCoverURL = r.optionalString()
+        motionPreviewURL = r.optionalString()
+        instrumental = r.optionalBool()
+        ts = r.int64()
+        appleMusicURL = r.optionalString()
+        qqMusicURL = r.optionalString()
+        neteaseURL = r.optionalString()
+        qqAlbumMid = r.optionalString()
+        qqSingerMid = r.optionalString()
+        isrcs = r.strings()
+        isrcLevels = r.pairs()
+        songLanguage = r.optionalString()
+        durationSecs = r.double()
+        resolvedDurationSecs = r.double()
+        decisionSongDurationSecs = r.double()
+        lyricsSourcesSkipped = r.strings()
+        lyricsFillCount = r.int()
+        bodyCRC = r.uint32()
+        lyricsScore = r.int()
+        bodyFields = r.int()
+        rare = r.bool() ? Rare(record: &r) : nil
     }
 
     /// 有没有逐字:完整条目看字段本身,精简条目看位图(位图带 known 位才可信,见 EnrichCacheSlim.Fields)。
@@ -537,18 +786,16 @@ public enum EnrichCacheReader {
     // 因为两个调用方(LocalPlaybackSource 取歌词、LastfmStatsService 取封面兜底)本来
     // 就都是 @MainActor,静态缓存状态不需要额外加锁,让编译器保证单线程访问即可。
     private static var cachedMTime: Date?
-    private static var cachedEntries: [String: EnrichCacheEntry]?
+    private static var cachedEntries: EnrichEntries?
     // 忽略专辑的封面索引,跟 cachedEntries 同寿命 —— 见 coverByArtistTitle()。
-    private static var cachedCoverIndex: [String: String]?
+    private static var cachedCoverIndex: StringTable?
     // 「歌手 + 专辑」的封面索引,跟 cachedCoverIndex 同寿命、在同样的地方作废 —— 见 albumCoverURL。
-    private static var cachedAlbumCoverIndex: [String: String]?
+    private static var cachedAlbumCoverIndex: StringTable?
     // 宽松匹配索引(looseKey → 组内代表 key,挑法见 betterEntry),跟 cachedEntries 同寿命,只在后台建(见 buildMissingIndexes)。
-    private static var cachedLooseIndex: [String: String]?
+    private static var cachedLooseIndex: StringTable?
     // 按旧规则形态的宽松索引(looseKey(legacyKey(ofKey:)) → 组内代表 key),跟 cachedLooseIndex 一起建、一起换 ——
     // 见 fallbackKey。
-    private static var cachedLegacyLooseIndex: [String: String]?
-    /// 已解码那一版每条的校验值(见 EnrichIndexDiff),下一版只解码变了的那几条。跟 cachedEntries 同寿命。
-    private static var cachedFingerprints: EnrichIndexDiff.Fingerprints?
+    private static var cachedLegacyLooseIndex: StringTable?
     /// 已解码内容的代号:每采纳一版、每清空一次都加一。增量结果是按某一代算的,回主线程时换过代就作废。
     private static var contentGeneration = 0
     /// 派生索引的输入换了几代:沿用索引的那种采纳(`DerivedUpdate.keep`)不算。后台建好的索引按它认还作不作数。
@@ -599,8 +846,8 @@ public enum EnrichCacheReader {
         guard let all = loadEntries() else { return nil }
         let prefix = artistKey + "|"
         var refs: [Int64: AlbumEditorialNotes.AlbumRef] = [:]
-        for (key, entry) in all where key.hasPrefix(prefix) {
-            guard let ref = AlbumEditorialNotes.albumRef(fromAppleMusicURL: entry.appleMusicURL), refs[ref.id] == nil else { continue }
+        for key in all.keys where key.hasPrefix(prefix) {
+            guard let entry = all[key], let ref = AlbumEditorialNotes.albumRef(fromAppleMusicURL: entry.appleMusicURL), refs[ref.id] == nil else { continue }
             refs[ref.id] = ref
         }
         return refs.keys.sorted().prefix(limit).compactMap { refs[$0] }
@@ -626,19 +873,19 @@ public enum EnrichCacheReader {
 
     /// 实体 id(`song`)→ 同曲各写法的 key(按键排序),按 contentGeneration 记住、换一版内容再建:QQ 有声节目判定没结论前
     /// 每拍轮询都要取一次平台链接,每次整表筛同曲条目太重。
-    private static var cachedSongIndex: (generation: Int, index: [String: [String]])?
+    private static var cachedSongIndex: (generation: Int, index: SongIndex)?
 
-    private static func songIndex(in all: [String: EnrichCacheEntry]) -> [String: [String]] {
+    private static func songIndex(in all: EnrichEntries) -> SongIndex {
         if let cachedSongIndex, cachedSongIndex.generation == contentGeneration { return cachedSongIndex.index }
-        let index = buildSongIndex(all)
+        let index = SongIndex(buildSongIndex(all))
         cachedSongIndex = (contentGeneration, index)
         return index
     }
 
-    public nonisolated static func buildSongIndex(_ all: [String: EnrichCacheEntry]) -> [String: [String]] {
+    public nonisolated static func buildSongIndex(_ all: EnrichEntries) -> [String: [String]] {
         var index: [String: [String]] = [:]
-        for (k, e) in all {
-            guard let song = e.song, !song.isEmpty else { continue }
+        all.forEachHead { k, e in
+            guard let song = e.song, !song.isEmpty else { return }
             index[song, default: []].append(k)
         }
         for song in index.keys { index[song]?.sort() }
@@ -659,7 +906,7 @@ public enum EnrichCacheReader {
 
     static let maxHeaderAliases = 12
 
-    public nonisolated static func headerAliases(song: String, ownKey: String, in all: [String: EnrichCacheEntry]) -> [LRCParser.HeaderIdentity] {
+    public nonisolated static func headerAliases(song: String, ownKey: String, in all: EnrichEntries) -> [LRCParser.HeaderIdentity] {
         headerAliases(ownKey: ownKey, sortedSongKeys: all.compactMap { $0.value.song == song ? $0.key : nil }.sorted())
     }
 
@@ -693,7 +940,7 @@ public enum EnrichCacheReader {
     public static func songMemberships() -> [String: SongVersions.Membership] {
         guard let all = loadEntries() else { return [:] }
         var out: [String: SongVersions.Membership] = [:]
-        for (key, entry) in all {
+        all.forEachHead { key, entry in
             if let song = entry.song, !song.isEmpty {
                 out[key] = SongVersions.Membership(song: song, share: entry.songShare ?? 0)
             }
@@ -712,13 +959,17 @@ public enum EnrichCacheReader {
     /// 走按实体 id 记住的索引(`songIndex`),不整表建一遍:歌词管理每换一首歌都要问。缓存没加载好时是空的。
     public static func songShareMembers(of membership: SongVersions.Membership) -> [String] {
         guard let all = loadEntries() else { return [] }
-        return shareMembers(of: membership, in: all, index: songIndex(in: all))
+        return shareMembers(of: membership, in: all, keys: songIndex(in: all)[membership.song] ?? [])
     }
 
     /// `index` 是按实体 id 分好的写法(`buildSongIndex`)。
-    public nonisolated static func shareMembers(of membership: SongVersions.Membership, in all: [String: EnrichCacheEntry],
+    public nonisolated static func shareMembers(of membership: SongVersions.Membership, in all: EnrichEntries,
                                          index: [String: [String]]) -> [String] {
-        (index[membership.song] ?? []).filter { (all[$0]?.songShare ?? 0) == membership.share }
+        shareMembers(of: membership, in: all, keys: index[membership.song] ?? [])
+    }
+
+    private nonisolated static func shareMembers(of membership: SongVersions.Membership, in all: EnrichEntries, keys: [String]) -> [String] {
+        keys.filter { (all.head($0)?.songShare ?? 0) == membership.share }
     }
 
     /// 同上,按缓存里的 key 原样取(歌词管理、外部编辑)。
@@ -730,7 +981,7 @@ public enum EnrichCacheReader {
     /// 跟 entry 同一个实体(`song` 相同)的写法:entry 的歌词是手改副本时原件排最前,其余按写法键排;按单曲偏移键的前两段
     /// 去重,跟 ownKey 一样的不列(只差专辑的写法本来就是同一个偏移键)。
     public nonisolated static func offsetSiblings(ownKey: String, entry: EnrichCacheEntry,
-                                                 in all: [String: EnrichCacheEntry]) -> LyricsOffsetSiblings {
+                                                 in all: EnrichEntries) -> LyricsOffsetSiblings {
         guard let song = entry.song, !song.isEmpty else { return .none }
         return offsetSiblings(ownKey: ownKey, entry: entry, sortedSongKeys: all.compactMap { $0.value.song == song ? $0.key : nil }.sorted())
     }
@@ -880,7 +1131,7 @@ public enum EnrichCacheReader {
     /// 226.283)并写进这份缓存,App 在电台下改读它。缓存里还没有这首歌时(刚换曲、歌词还在解析)
     /// 返回 nil,调用方退回快照自己那份 —— **绝不能因此让时长变成 0**:进度锚点按 durationMs
     /// 夹位置(ProgressClock),0 会把位置钉死在开头,表现成整档没有歌词(真踩过)。
-    /// `allowsLyricsMatch`:前面都没有时,退到歌词判决记下的歌曲时长(`decisionSongDurationSecs`)。只给 reAMP 的电台流:
+    /// `allowsLyricsMatch`:前面都没有时,退到歌词判决记下的歌曲时长(`decisionSongDurationSecs`)。只给 Reamp 的电台流:
     /// 它什么时长都不报、引擎也不给它回填,不退到这里就建不起进度;Apple Music 电台照旧不用(理由同 entryDuration)。
     public static func trackDurationSecs(artist: String, title: String, album: String,
                                          allowsLyricsMatch: Bool = false) -> Double? {
@@ -895,7 +1146,7 @@ public enum EnrichCacheReader {
     /// 见 albumlessDuration(durations:):`albumlessKey` 是空专辑的归一化 key(`歌手|歌名|`),按它开头扫整份缓存。
     private static func albumlessDuration(albumlessKey: String) -> Double? {
         guard let all = loadEntries() else { return nil }
-        return albumlessDuration(durations: all.compactMap { k, e in k.hasPrefix(albumlessKey) ? entryDuration(e) : nil })
+        return albumlessDuration(durations: all.keys.compactMap { k in k.hasPrefix(albumlessKey) ? all[k].flatMap(entryDuration) : nil })
     }
 
     /// durationSecs 在前:引擎的 radioduration.go 只把真实曲长写进它、刻意不碰 resolvedDurationSecs ——
@@ -1165,15 +1416,15 @@ public enum EnrichCacheReader {
     /// 成本:只在精确 miss 时才扫,而 miss 只发生在合并过的那些歌上,量级是几百条字符串。
     ///
     /// 命中之后再按时长挑变体,见 `durationVariantKey(for:in:)`。
-    private static func matchedKey(_ key: String, in all: [String: EnrichCacheEntry]) -> String? {
-        guard let base = all[key] != nil ? key : fallbackKey(key, in: all) else {
+    private static func matchedKey(_ key: String, in all: EnrichEntries) -> String? {
+        guard let base = all.contains(key) ? key : fallbackKey(key, in: all) else {
             return nil
         }
         return durationVariantKey(for: base, in: all)
     }
 
     /// 精确 key 没有条目时的兜底(用缓存着的两份宽松索引),见下面那个纯函数。索引还没建好时返回 nil,建好会推进内容版本再来。
-    private static func fallbackKey(_ key: String, in all: [String: EnrichCacheEntry]) -> String? {
+    private static func fallbackKey(_ key: String, in all: EnrichEntries) -> String? {
         guard lookupIndexesReady(), let loose = cachedLooseIndex, let legacyLoose = cachedLegacyLooseIndex else { return nil }
         return fallbackKey(key, in: all, loose: { loose[memoizedLooseKey($0)] },
                            legacyLoose: { legacyLoose[memoizedLooseKey($0)] },
@@ -1187,7 +1438,7 @@ public enum EnrichCacheReader {
     ///
     /// 带括号时旧规则那一组跟引擎一样先筛(旧规则形态、没被占着)再挑:组内代表不合格时把这一组里合格的挑出来,
     /// 不然引擎用了组里另一条变体、这边却找不到歌词。
-    public nonisolated static func fallbackKey(_ key: String, in all: [String: EnrichCacheEntry],
+    public nonisolated static func fallbackKey(_ key: String, in all: EnrichEntries,
                                                loose: (String) -> String?, legacyLoose: (String) -> String?,
                                                looseKeyOf: (String) -> String = { EnrichCacheKeys.looseKey($0) }) -> String? {
         let legacy = EnrichCacheKeys.legacyKey(ofKey: key)
@@ -1207,8 +1458,8 @@ public enum EnrichCacheReader {
                 } else {
                     let group = looseKeyOf(legacy)
                     var pick: String?
-                    for (k, e) in all where k != key && looseKeyOf(k) == group && EnrichCacheKeys.legacyKey(ofKey: k) == k && unclaimed(k) {
-                        if let p = pick, let current = all[p], !betterEntry(e, current, k, p) { continue }
+                    for k in all.keys where k != key && looseKeyOf(k) == group && EnrichCacheKeys.legacyKey(ofKey: k) == k && unclaimed(k) {
+                        if let p = pick, let e = all.rank(k), let current = all.rank(p), !betterRank(e, current, k, p) { continue }
                         pick = k
                     }
                     if let pick { candidates.append(pick) }
@@ -1219,8 +1470,8 @@ public enum EnrichCacheReader {
         }
         var best: String?
         for k in candidates where k != key {
-            guard let e = all[k] else { continue }
-            if let b = best, let current = all[b], !betterEntry(e, current, k, b) { continue }
+            guard let e = all.rank(k) else { continue }
+            if let b = best, let current = all.rank(b), !betterRank(e, current, k, b) { continue }
             best = k
         }
         return best
@@ -1228,13 +1479,13 @@ public enum EnrichCacheReader {
 
     /// 按 group 把条目分组,每组挑 betterEntry 最好的那条当代表:group 是 looseKey 时就是宽松索引,是 looseKey(legacyKey(ofKey:))
     /// 时是旧规则形态的宽松索引。纯函数。
-    public nonisolated static func groupIndex(_ all: [String: EnrichCacheEntry], group: (String) -> String) -> [String: String] {
+    public nonisolated static func groupIndex(_ all: EnrichEntries, group: (String) -> String) -> [String: String] {
         var index: [String: String] = [:]
         index.reserveCapacity(all.count)
-        for (k, e) in all {
+        all.forEachRank { k, e in
             let g = group(k)
-            if let existing = index[g], let current = all[existing] {
-                if betterEntry(e, current, k, existing) { index[g] = k }
+            if let existing = index[g], let current = all.rank(existing) {
+                if betterRank(e, current, k, existing) { index[g] = k }
             } else {
                 index[g] = k
             }
@@ -1244,7 +1495,7 @@ public enum EnrichCacheReader {
 
     /// 每条 key 的 looseKey(legacyKey(ofKey:)),跨缓存版本记住(同引擎 loosenEnrichKey 的记忆):旧规则宽松索引每采纳一版
     /// 缓存就重建,每条都重算旧规则形态和繁简转换太重。修剪口径同 looseKeyMemo。
-    private static var legacyLooseKeyMemo: [String: String] = [:]
+    private static var legacyLooseKeyMemo = MemoTable()
 
     private static func memoizedLegacyLooseKey(_ key: String) -> String {
         if let v = legacyLooseKeyMemo[key] { return v }
@@ -1263,7 +1514,7 @@ public enum EnrichCacheReader {
         return ql == key || pl == pk
     }
 
-    private static func matchedEntry(_ key: String, in all: [String: EnrichCacheEntry]) -> EnrichCacheEntry? {
+    private static func matchedEntry(_ key: String, in all: EnrichEntries) -> EnrichCacheEntry? {
         matchedKey(key, in: all).flatMap { all[$0] }
     }
 
@@ -1327,7 +1578,7 @@ public enum EnrichCacheReader {
     /// `歌名~dur2`…`~dur8` 里。命中的条目时长对不上正在放的这首,就依次找变体:时长兼容的用它,
     /// 空位说明引擎还没给这份录音建条目(下一拍它会建),返回 nil —— 拿另一份录音的歌词顶着,
     /// 时间轴整首都是错的;8 个位都冲突才退回基条目,跟引擎一样。
-    private static func durationVariantKey(for base: String, in all: [String: EnrichCacheEntry]) -> String? {
+    private static func durationVariantKey(for base: String, in all: EnrichEntries) -> String? {
         guard let playing = playingDuration,
               memoizedLegacyLooseKey(playing.key) == memoizedLegacyLooseKey(base),
               EnrichCacheKeys.durationMismatch(all[base]?.durationSecs, playing.secs) else { return base }
@@ -1341,15 +1592,15 @@ public enum EnrichCacheReader {
 
     /// looseKey 跨缓存版本记住(同引擎的 looseKeyMemo)。每算一次要做一遍繁简转换,而宽松索引在每一版缓存
     /// (引擎每写一次盘)之后都要重建。
-    private static var looseKeyMemo: [String: String] = [:]
+    private static var looseKeyMemo = MemoTable()
 
     /// 歌手 / 专辑名 / 歌名这类片段的 looseKey 记忆(榜单链接索引用,见 ChartLinkIndex.build)。跟整条 key 的那份分开:
     /// 那份按「缓存里还有没有这条 key」修剪,名字片段不是 key。只增不删,涨过上限整份清掉重来。
-    private static var nameLooseKeyMemo: [String: String] = [:]
+    private static var nameLooseKeyMemo = MemoTable()
 
     private static func memoizedNameLooseKey(_ name: String) -> String {
         if let v = nameLooseKeyMemo[name] { return v }
-        if nameLooseKeyMemo.count > 50_000 { nameLooseKeyMemo.removeAll(keepingCapacity: true) }
+        if nameLooseKeyMemo.count > 50_000 { nameLooseKeyMemo = MemoTable() }
         let v = EnrichCacheKeys.looseKey(name)
         nameLooseKeyMemo[name] = v
         return v
@@ -1364,20 +1615,20 @@ public enum EnrichCacheReader {
 
     /// 两份封面索引(coverByArtistTitle / albumCoverURL)里每条缓存 key 派生的查找键,跨缓存版本记住:派生要做
     /// 繁简转换和合唱 credit 归并,而缓存每写一次盘两份索引就整份重建一次。修剪口径同 looseKeyMemo。
-    private static var titleCoverKeyMemo: [String: CoverIndexKeys] = [:]
-    private static var albumCoverKeyMemo: [String: CoverIndexKeys] = [:]
+    private static var titleCoverKeyMemo = MemoTable()
+    private static var albumCoverKeyMemo = MemoTable()
 
     /// 引擎 `betterEnrichEntry` 的镜像,两边必须同序:a 是否比 b 更该当这一组的代表。
     public nonisolated static func betterEntry(_ a: EnrichCacheEntry, _ b: EnrichCacheEntry, _ aKey: String, _ bKey: String) -> Bool {
-        let aManual = a.manualLyrics ?? false, bManual = b.manualLyrics ?? false
-        if aManual != bManual { return aManual }
-        let aHas = a.hasLyrics, bHas = b.hasLyrics
-        if aHas != bHas { return aHas }
-        let aScore = a.lyricsScore ?? 0, bScore = b.lyricsScore ?? 0
-        if aScore != bScore { return aScore > bScore }
+        betterRank(EnrichRank(a), EnrichRank(b), aKey, bKey)
+    }
+
+    nonisolated static func betterRank(_ a: EnrichRank, _ b: EnrichRank, _ aKey: String, _ bKey: String) -> Bool {
+        if a.manual != b.manual { return a.manual }
+        if a.hasLyrics != b.hasLyrics { return a.hasLyrics }
+        if a.score != b.score { return a.score > b.score }
         if a.hasWordTiming != b.hasWordTiming { return a.hasWordTiming }
-        let aTS = a.ts ?? 0, bTS = b.ts ?? 0
-        if aTS != bTS { return aTS > bTS }
+        if a.ts != b.ts { return a.ts > b.ts }
         return aKey < bKey
     }
 
@@ -1632,7 +1883,7 @@ public enum EnrichCacheReader {
     /// `Edouard Brenneisen`)。前两级(归一化 key 精确 / looseKey)都救不了:looseKey 只把
     /// 分隔符变体折成 `&`、不会把合唱者**去掉**。实测那一屏 6 首缺封面的行在这一级下全部
     /// 命中,而两首本来就有封面的对照行在这一级前就已经命中(所以加这级不会改变它们)。
-    public nonisolated static func coverURLString(in index: [String: String],
+    public nonisolated static func coverURLString(in index: StringTable,
                                                   artist: String, title: String) -> String? {
         if let s = index[artistTitleKey(artist: artist, title: title)] { return s }
         let merged = ArtistCredit.mergeArtist(artist)
@@ -1771,16 +2022,16 @@ public enum EnrichCacheReader {
 
     /// 查歌词条目用的两份宽松索引(looseKey 分组、looseKey(legacyKey(ofKey:)) 分组),连同建的时候用到的记忆表。
     public struct LookupIndexes: Sendable {
-        public let loose: [String: String]
-        public let legacyLoose: [String: String]
-        public let looseKeyMemo: [String: String]
-        public let legacyLooseKeyMemo: [String: String]
+        public let loose: StringTable
+        public let legacyLoose: StringTable
+        public let looseKeyMemo: MemoTable
+        public let legacyLooseKeyMemo: MemoTable
     }
 
     /// 从一份条目建出两份宽松索引,跟 `groupIndex` 按两种 key 各建一遍逐条相同。纯函数,在后台跑;记忆表带进来、连同新算的
     /// 一起带回去。没记过的 key 分几段并行算:繁简转换占了几乎全部时间,冷启动时三万条都没记过,主线程可能正等着它。
-    public nonisolated static func buildLookupIndexes(_ all: [String: EnrichCacheEntry], looseKeyMemo: [String: String] = [:],
-                                                      legacyLooseKeyMemo: [String: String] = [:]) -> LookupIndexes {
+    public nonisolated static func buildLookupIndexes(_ all: EnrichEntries, looseKeyMemo: MemoTable = MemoTable(),
+                                                      legacyLooseKeyMemo: MemoTable = MemoTable()) -> LookupIndexes {
         var looseMemo = looseKeyMemo
         var legacyMemo = legacyLooseKeyMemo
         let missing = all.keys.filter { looseMemo[$0] == nil || legacyMemo[$0] == nil }
@@ -1792,9 +2043,9 @@ public enum EnrichCacheReader {
         let loose = groupIndex(all) { looseMemo[$0] ?? EnrichCacheKeys.looseKey($0) }
         let legacyLoose = groupIndex(all) { legacyMemo[$0] ?? EnrichCacheKeys.looseKey(EnrichCacheKeys.legacyKey(ofKey: $0)) }
         let cap = all.count * 2 + 64
-        if looseMemo.count > cap { looseMemo = looseMemo.filter { all[$0.key] != nil } }
-        if legacyMemo.count > cap { legacyMemo = legacyMemo.filter { all[$0.key] != nil } }
-        return LookupIndexes(loose: loose, legacyLoose: legacyLoose, looseKeyMemo: looseMemo, legacyLooseKeyMemo: legacyMemo)
+        return LookupIndexes(loose: StringTable(loose), legacyLoose: StringTable(legacyLoose),
+                             looseKeyMemo: looseMemo.settled(keep: looseMemo.count > cap ? all.contains : nil),
+                             legacyLooseKeyMemo: legacyMemo.settled(keep: legacyMemo.count > cap ? all.contains : nil))
     }
 
     /// 一批 key 的两种宽松 key,按段并行算,每段写自己那一格。
@@ -1826,60 +2077,60 @@ public enum EnrichCacheReader {
 
     /// 两份封面索引(按歌名查、按专辑查),连同建的时候用到的记忆表。
     public struct CoverIndexes: Sendable {
-        public let covers: [String: String]
-        public let albumCovers: [String: String]
-        public let titleCoverKeyMemo: [String: CoverIndexKeys]
-        public let albumCoverKeyMemo: [String: CoverIndexKeys]
-        public let nameLooseKeyMemo: [String: String]
+        public let covers: StringTable
+        public let albumCovers: StringTable
+        public let titleCoverKeyMemo: MemoTable
+        public let albumCoverKeyMemo: MemoTable
+        public let nameLooseKeyMemo: MemoTable
     }
 
     /// 从一份条目建出两份封面索引。纯函数,在后台跑;记忆表带进来、连同新算的一起带回去。
-    public nonisolated static func buildCoverIndexes(_ all: [String: EnrichCacheEntry],
-                                                     titleCoverKeyMemo: [String: CoverIndexKeys] = [:],
-                                                     albumCoverKeyMemo: [String: CoverIndexKeys] = [:],
-                                                     nameLooseKeyMemo: [String: String] = [:]) -> CoverIndexes {
+    public nonisolated static func buildCoverIndexes(_ all: EnrichEntries,
+                                                     titleCoverKeyMemo: MemoTable = MemoTable(),
+                                                     albumCoverKeyMemo: MemoTable = MemoTable(),
+                                                     nameLooseKeyMemo: MemoTable = MemoTable()) -> CoverIndexes {
         var titleMemo = titleCoverKeyMemo
         var albumMemo = albumCoverKeyMemo
         var nameMemo = nameLooseKeyMemo
         func titleKeysOf(_ key: String) -> CoverIndexKeys? {
-            if let v = titleMemo[key] { return v }
+            if let v = titleMemo[key] { return CoverIndexKeys(joined: v) }
             guard let v = titleCoverKeys(key) else { return nil }
-            titleMemo[key] = v
+            titleMemo[key] = v.joined
             return v
         }
         func albumKeysOf(_ key: String) -> CoverIndexKeys? {
-            if let v = albumMemo[key] { return v }
+            if let v = albumMemo[key] { return CoverIndexKeys(joined: v) }
             guard let v = albumCoverKeys(key) else { return nil }
-            albumMemo[key] = v
+            albumMemo[key] = v.joined
             return v
         }
         func nameLooseKeyOf(_ name: String) -> String {
             if let v = nameMemo[name] { return v }
-            if nameMemo.count > 50_000 { nameMemo.removeAll(keepingCapacity: true) }
+            if nameMemo.count > 50_000 { nameMemo = MemoTable() }
             let v = EnrichCacheKeys.looseKey(name)
             nameMemo[name] = v
             return v
         }
         var covers: [String: String] = [:]
         var rows: [(key: String, cover: String, coverAlbum: String?)] = []
-        for (key, entry) in all {
-            guard let cover = entry.coverURL, !cover.isEmpty else { continue }
+        all.forEachHead { key, entry in
+            guard let cover = entry.coverURL, !cover.isEmpty else { return }
             covers[key] = cover
             rows.append((key, cover, entry.coverAlbum))
         }
         let coverIndex = coverIndexByArtistTitle(covers, keys: titleKeysOf)
         let albumIndex = albumCoverIndex(rows, keys: albumKeysOf, looseKey: nameLooseKeyOf)
         let cap = all.count * 2 + 64
-        if titleMemo.count > cap { titleMemo = titleMemo.filter { all[$0.key] != nil } }
-        if albumMemo.count > cap { albumMemo = albumMemo.filter { all[$0.key] != nil } }
-        return CoverIndexes(covers: coverIndex, albumCovers: albumIndex, titleCoverKeyMemo: titleMemo,
-                            albumCoverKeyMemo: albumMemo, nameLooseKeyMemo: nameMemo)
+        return CoverIndexes(covers: StringTable(coverIndex), albumCovers: StringTable(albumIndex),
+                            titleCoverKeyMemo: titleMemo.settled(keep: titleMemo.count > cap ? all.contains : nil),
+                            albumCoverKeyMemo: albumMemo.settled(keep: albumMemo.count > cap ? all.contains : nil),
+                            nameLooseKeyMemo: nameMemo.settled())
     }
 
     /// 忽略专辑的封面索引。跟 cachedEntries 同寿命(mtime 一变就一起作废),不是每次查询
     /// 都重建 —— 「最近播放」一页 100 行,每行都重扫几百条缓存就白烧一遍 CPU。
     /// 还没建好时返回空表,建好会推进内容版本再来。
-    private static func coverByArtistTitle() -> [String: String] {
+    private static func coverByArtistTitle() -> StringTable {
         coverIndexesReady() ? cachedCoverIndex ?? [:] : [:]
     }
 
@@ -1927,7 +2178,9 @@ public enum EnrichCacheReader {
 
     /// 放掉榜单链接索引(三万条缓存约 20 MB)。只有 Last.fm 统计区用它,统计区不在屏上时调;下次要查时按当时的缓存版本重建。
     public static func releaseChartLinkIndex() {
+        let old = BackgroundRelease(cachedChartLinkIndex)
         cachedChartLinkIndex = nil
+        old.inBackground()
     }
 
     public nonisolated static func albumCoverKey(artist: String, album: String) -> String {
@@ -1995,6 +2248,17 @@ public enum EnrichCacheReader {
         public init(exact: String, alias: String?) {
             self.exact = exact
             self.alias = alias
+        }
+
+        /// 拼成一个字符串放进记忆表:精确键的字节数、精确键、别名键。
+        var joined: String { "\(exact.utf8.count)|\(exact)\(alias.map { "|" + $0 } ?? "")" }
+
+        init?(joined s: String) {
+            guard let bar = s.firstIndex(of: "|"), let n = Int(s[..<bar]) else { return nil }
+            let from = s.utf8.index(after: bar)
+            guard let to = s.utf8.index(from, offsetBy: n, limitedBy: s.utf8.endIndex) else { return nil }
+            exact = String(s[from..<to])
+            alias = to == s.utf8.endIndex ? nil : String(s[s.utf8.index(after: to)...])
         }
     }
 
@@ -2111,7 +2375,7 @@ public enum EnrichCacheReader {
     /// 算 `cachedAliasTables` 那一刻引擎编目结论文件的样子,同上(上送写法那一层读它)。
     private static var rewriteCatalogStamp: ScrobbleRewriteFamilies.Stamp?
     /// 上一轮 E2 比对用到的、剥好的正文(按 key + body_crc 记),下一轮只剥新的(见 `EnrichTitleAliases.StoredBodies`)。
-    private static var aliasLyricsBodies: [EnrichTitleAliases.LyricsRef: String] = [:]
+    private static var aliasLyricsBodies: StringTable = [:]
 
     /// 在后台算两张表,算完缓存并返回。跟 cachedEntries 同寿命(采纳新一版时别名输入变了、或者引擎那三份 MusicBrainz
     /// 缓存变了就作废,见 adopt)。
@@ -2141,7 +2405,7 @@ public enum EnrichCacheReader {
         let remembered = aliasLyricsBodies
         let dir = bodiesDir
         let (tables, used) = await Task.detached(priority: .utility) {
-            () -> (LocalAliasTables, [EnrichTitleAliases.LyricsRef: String]) in
+            () -> (LocalAliasTables, StringTable) in
             var inputs: [EnrichTitleAliases.Entry] = []
             inputs.reserveCapacity(entries.count)
             for (key, entry) in entries {
@@ -2166,7 +2430,7 @@ public enum EnrichCacheReader {
             let tables = deriveLocalAliasTables(entries: inputs, caches: ArtistIdentityCaches.load(), rewrites: ScrobbleRewriteFamilies.load(),
                                                 cataloguedArtists: ScrobbleRewriteDisplay.loadCataloguedArtists(),
                                                 storedBody: { bodies.body(for: $0) })
-            return (tables, bodies.used)
+            return (tables, bodies.settled())
         }.value
         aliasLyricsBodies = used
         if gen == aliasTablesGeneration, cachedEntries != nil {
@@ -2428,7 +2692,7 @@ public enum EnrichCacheReader {
         } else {
             return nil
         }
-        cachedAliasTables = nil; aliasTablesGeneration += 1
+        dropAliasTables()
         return change
     }
 
@@ -2497,16 +2761,7 @@ public enum EnrichCacheReader {
         if mtime == cachedMTime { return }
         guard mtime != nil else {
             // 文件被删了(几乎只发生在手动清理):同步清空,行为与旧实现一致。
-            cachedMTime = nil
-            cachedEntries = nil
-            cachedFingerprints = nil; contentGeneration += 1
-            cachedCoverIndex = nil
-            cachedAlbumCoverIndex = nil
-            cachedLooseIndex = nil
-            cachedLegacyLooseIndex = nil
-            indexInputsGeneration += 1
-            cachedSongIndex = nil
-            cachedAliasTables = nil; aliasTablesGeneration += 1
+            dropDecoded()
             return
         }
         if cachedEntries == nil && !releasedUnderMemoryPressure {
@@ -2562,8 +2817,7 @@ public enum EnrichCacheReader {
 
     /// 冷启动那一次整份解码的结果:文件读不出或解不开时 `entries` 为 nil。
     fileprivate struct ColdDecoded: Sendable {
-        let entries: [String: EnrichCacheEntry]?
-        let data: Data?
+        let entries: EnrichEntries?
     }
 
     /// 正在后台跑的冷启动解码,连同起它时那一版文件的 mtime(取在读文件之前:rename 发生在 stat 与 read 之间时读到的是
@@ -2601,8 +2855,12 @@ public enum EnrichCacheReader {
         // 整份按映射读,几十 MB 的文件内容不拷进堆(见 15 章决策 22)。引擎换这份文件一律是新文件改名过来,不会原地截断。
         let work = BoundedWaitBackgroundWork<ColdDecoded>(work: {
             let data = FileIO.read(url, options: .mappedIfSafe)
-            return ColdDecoded(entries: data.flatMap { FileIO.decodeJSON([String: EnrichCacheEntry].self, from: $0, source: url) },
-                               data: data)
+            if let data, let entries = EnrichIndexDiff.decodeInBatches(data) {
+                FileIO.succeeded("decode", url)
+                return ColdDecoded(entries: entries)
+            }
+            return ColdDecoded(entries: data.flatMap { FileIO.decodeJSON([String: EnrichCacheEntry].self, from: $0, source: url) }
+                .map { EnrichEntries($0) })
         }, finished: { decoded in
             finishColdDecode(generation: gen, decoded, waited: false)
         })
@@ -2620,7 +2878,7 @@ public enum EnrichCacheReader {
         // 收没收下都接着看有没有索引要建:等本机封面查询的那几处(prepareCoverLookupsInBackground)靠它放行
         defer { buildMissingIndexes() }
         guard gen == decodeGeneration, cachedEntries == nil else { return }
-        guard let all = decoded.entries, let data = decoded.data else {
+        guard let all = decoded.entries else {
             // 同一版文件不再重试,等文件变了再说;解不开的是索引就作废这一版索引,下一次改读主缓存(见 currentSource)。
             failedDecodeMTime = run.mtime
             if run.fromIndex, let mtime = run.mtime { indexRejectedAt = mtime; failedDecodeMTime = nil }
@@ -2628,12 +2886,6 @@ public enum EnrichCacheReader {
         }
         if waited { coldDecodeAdopted.waited += 1 } else { coldDecodeAdopted.later += 1 }
         adopt(entries: all, mtime: run.mtime, fromIndex: run.fromIndex, notify: !waited)
-        // 校验值表在后台按同一份映射算,算好时还是这一代才收下
-        let content = contentGeneration
-        Task.detached(priority: .utility) {
-            let fingerprints = EnrichIndexDiff.fingerprints(of: data)
-            await MainActor.run { if contentGeneration == content { cachedFingerprints = fingerprints } }
-        }
     }
 
     private static func kickBackgroundDecode() {
@@ -2649,12 +2901,12 @@ public enum EnrichCacheReader {
         let url = source.url
         let fromIndex = source.isIndex
         let memos = indexMemos
-        // 手上有已解码的那一版和它的校验值表就只解码变了的那几条(见 EnrichIndexDiff),做不了再整份解
-        let base = (entries: cachedEntries, fingerprints: cachedFingerprints, generation: contentGeneration)
+        // 手上有已解码的那一版就只解码变了的那几条(见 EnrichIndexDiff),做不了再整份解
+        let base = (entries: cachedEntries, generation: contentGeneration)
         Task.detached(priority: .utility) {
             let mtime = mtime(of: url)
             let refresh = FileIO.read(url, options: .mappedIfSafe).flatMap {
-                EnrichIndexDiff.refresh($0, entries: base.entries, fingerprints: base.fingerprints)
+                EnrichIndexDiff.refresh($0, entries: base.entries)
             }
             // 派生索引也在这里建好,主线程接过去只换指针(见 DerivedIndexes);输入没变就沿用手上那份
             let derived = refresh.flatMap { r in r.derivedInputsChanged ? DerivedIndexes(r.entries, memos: memos) : nil }
@@ -2671,8 +2923,7 @@ public enum EnrichCacheReader {
                 // 增量是按 base 那一代算的,中间换过代(冷启动解完、压力让出)就作废,下一拍重来
                 if refresh.changedKeys != nil, contentGeneration != base.generation { return }
                 adopt(entries: refresh.entries, mtime: mtime, fromIndex: fromIndex, notify: true,
-                      derived: derived.map(DerivedUpdate.replace) ?? .keep, fingerprints: refresh.fingerprints,
-                      aliasInputsChanged: refresh.aliasInputsChanged)
+                      derived: derived.map(DerivedUpdate.replace) ?? .keep, aliasInputsChanged: refresh.aliasInputsChanged)
             }
         }
     }
@@ -2714,8 +2965,7 @@ public enum EnrichCacheReader {
     /// 首帧有词;等不到就当查不到,建好后推进内容版本再来。跟 `coldDecodeFirstWait` 加起来短于看门狗起采的 3 秒。单测调成 0。
     public static var lookupIndexFirstWait: TimeInterval = 0.5
 
-    private typealias IndexMemos = (loose: [String: String], legacy: [String: String], title: [String: CoverIndexKeys],
-                                    album: [String: CoverIndexKeys], name: [String: String])
+    private typealias IndexMemos = (loose: MemoTable, legacy: MemoTable, title: MemoTable, album: MemoTable, name: MemoTable)
 
     private static var indexMemos: IndexMemos {
         (looseKeyMemo, legacyLooseKeyMemo, titleCoverKeyMemo, albumCoverKeyMemo, nameLooseKeyMemo)
@@ -2726,7 +2976,7 @@ public enum EnrichCacheReader {
         let lookups: LookupIndexes
         let covers: CoverIndexes
 
-        init(_ all: [String: EnrichCacheEntry], memos: IndexMemos) {
+        init(_ all: EnrichEntries, memos: IndexMemos) {
             lookups = buildLookupIndexes(all, looseKeyMemo: memos.loose, legacyLooseKeyMemo: memos.legacy)
             covers = buildCoverIndexes(all, titleCoverKeyMemo: memos.title, albumCoverKeyMemo: memos.album, nameLooseKeyMemo: memos.name)
         }
@@ -2835,28 +3085,28 @@ public enum EnrichCacheReader {
     public static func isAwaitingLookupIndexes(artist: String, title: String, album: String) -> Bool {
         guard let all = cachedEntries, cachedLooseIndex == nil || cachedLegacyLooseIndex == nil else { return false }
         let key = EnrichCacheKeys.normalizedKey(artist: artist, title: title, album: album)
-        if all[key] != nil || freshPlayingEntry(forKey: key) != nil { return false }
+        if all.contains(key) || freshPlayingEntry(forKey: key) != nil { return false }
         return !lookupIndexesReady()
     }
 
     /// 换下来的旧索引、旧记忆表各有几万条,交给后台释放。
     private static func installLookupIndexes(_ built: LookupIndexes) {
-        let old = (cachedLooseIndex, cachedLegacyLooseIndex, looseKeyMemo, legacyLooseKeyMemo)
+        let old = BackgroundRelease(cachedLooseIndex, cachedLegacyLooseIndex, looseKeyMemo, legacyLooseKeyMemo)
         cachedLooseIndex = built.loose
         cachedLegacyLooseIndex = built.legacyLoose
         looseKeyMemo = built.looseKeyMemo
         legacyLooseKeyMemo = built.legacyLooseKeyMemo
-        DispatchQueue.global(qos: .utility).async { withExtendedLifetime(old) {} }
+        old.inBackground()
     }
 
     private static func installCoverIndexes(_ built: CoverIndexes) {
-        let old = (cachedCoverIndex, cachedAlbumCoverIndex, titleCoverKeyMemo, albumCoverKeyMemo, nameLooseKeyMemo)
+        let old = BackgroundRelease(cachedCoverIndex, cachedAlbumCoverIndex, titleCoverKeyMemo, albumCoverKeyMemo, nameLooseKeyMemo)
         cachedCoverIndex = built.covers
         cachedAlbumCoverIndex = built.albumCovers
         titleCoverKeyMemo = built.titleCoverKeyMemo
         albumCoverKeyMemo = built.albumCoverKeyMemo
         nameLooseKeyMemo = built.nameLooseKeyMemo
-        DispatchQueue.global(qos: .utility).async { withExtendedLifetime(old) {} }
+        old.inBackground()
     }
 
     /// 上一次清空是不是内存压力让出的。
@@ -2883,18 +3133,17 @@ public enum EnrichCacheReader {
 
     /// `derived`:冷启动那次不带,索引留空、接着在后台建(先交解码结果,首帧的歌词不等索引)。`aliasInputsChanged` 为 false 时别名表
     /// 沿用。
-    private static func adopt(entries: [String: EnrichCacheEntry], mtime: Date?, fromIndex: Bool = false,
+    private static func adopt(entries: EnrichEntries, mtime: Date?, fromIndex: Bool = false,
                               notify: Bool = false, derived: DerivedUpdate = .invalidate,
-                              fingerprints: EnrichIndexDiff.Fingerprints? = nil, aliasInputsChanged: Bool = true) {
+                              aliasInputsChanged: Bool = true) {
         // 换指针是 O(1),**丢掉上一份不是**:这份字典是从上百 MB 的 JSON 解出来的,
         // 几十万条 `EnrichCacheEntry` 要逐条析构。直接赋值的话这笔析构就落在主线程上
         // (profile 里长这样:adopt 到 _DictionaryStorage.deinit 到 destroy for
         // EnrichCacheEntry),而四个展示面共用这条主线程,一次就是所有歌词一起顿一下。
         // 先把旧引用接住,交给后台队列去释放 —— 主线程这边只剩换指针。
-        let previous = cachedEntries
+        let previous = BackgroundRelease(cachedEntries)
         cachedMTime = mtime
         cachedEntries = entries
-        cachedFingerprints = fingerprints
         contentGeneration += 1
         cachedFromIndex = fromIndex
         cachedBody = nil
@@ -2906,27 +3155,25 @@ public enum EnrichCacheReader {
             installCoverIndexes(d.covers)
         case .invalidate:
             indexInputsGeneration += 1
-            let old = (cachedCoverIndex, cachedAlbumCoverIndex, cachedLooseIndex, cachedLegacyLooseIndex)
+            let old = BackgroundRelease(cachedCoverIndex, cachedAlbumCoverIndex, cachedLooseIndex, cachedLegacyLooseIndex)
             cachedCoverIndex = nil
             cachedAlbumCoverIndex = nil
             cachedLooseIndex = nil
             cachedLegacyLooseIndex = nil
-            DispatchQueue.global(qos: .utility).async { withExtendedLifetime(old) {} }
+            old.inBackground()
         case .keep:
             break
         }
         // 别名表还读引擎那三份 MusicBrainz 缓存:歌手身份核对、Top 歌手统计这类后台任务只写它们、不碰条目,
         // 只按条目判的话,它们的更新要等下一首新歌入库、整份重解或重启才接得住。
         if aliasInputsChanged || (cachedAliasTables != nil && ArtistIdentityCaches.stamp() != aliasCachesStamp) {
-            cachedAliasTables = nil; aliasTablesGeneration += 1
+            dropAliasTables()
         }
         // 上送写法那一层还读引擎的编目结论:引擎每判一首新歌就写它,同样不碰条目。
         if cachedAliasTables != nil && ScrobbleRewriteFamilies.stamp() != rewriteCatalogStamp {
-            cachedAliasTables = nil; aliasTablesGeneration += 1
+            dropAliasTables()
         }
-        if previous != nil {
-            DispatchQueue.global(qos: .utility).async { withExtendedLifetime(previous) {} }
-        }
+        previous.inBackground()
         if notify { onContentAdopted?() }
         // 这一版自带索引:之前撞上没建好的那几次现在能答了
         settleDeferredLookups()
@@ -2949,24 +3196,41 @@ public enum EnrichCacheReader {
                 decodeGeneration += 1
                 inFlightGeneration = nil
                 releasedUnderMemoryPressure = true
-                cachedMTime = nil
-                cachedEntries = nil
-                cachedCoverIndex = nil
-                cachedAlbumCoverIndex = nil
-                cachedChartLinkIndex = nil
-                cachedLooseIndex = nil
-                cachedLegacyLooseIndex = nil
-                indexInputsGeneration += 1
-                cachedSongIndex = nil
-                cachedAliasTables = nil; aliasTablesGeneration += 1
-                cachedFingerprints = nil; contentGeneration += 1
+                dropDecoded()
             }
         }
         source.resume()
         memoryPressureSource = source
     }
 
-    private static func loadEntries() -> [String: EnrichCacheEntry]? {
+    /// 清空解出来的那一份和跟着它走的全部派生表。旧的一律交后台析构:几万条 `EnrichCacheEntry` 在主线程上直接置空会逐条释放,
+    /// 内存「严重」紧张时能停三十秒以上(15 章决策 218)。新加跟条目同寿命的表时,这里两处都要写上。
+    private static func dropDecoded() {
+        let old = BackgroundRelease(cachedEntries, cachedCoverIndex, cachedAlbumCoverIndex, cachedChartLinkIndex,
+                                    cachedLooseIndex, cachedLegacyLooseIndex, cachedSongIndex)
+        cachedMTime = nil
+        cachedEntries = nil
+        contentGeneration += 1
+        cachedCoverIndex = nil
+        cachedAlbumCoverIndex = nil
+        cachedChartLinkIndex = nil
+        cachedLooseIndex = nil
+        cachedLegacyLooseIndex = nil
+        indexInputsGeneration += 1
+        cachedSongIndex = nil
+        dropAliasTables()
+        old.inBackground()
+    }
+
+    /// 作废本机别名表,旧的交后台析构。
+    private static func dropAliasTables() {
+        let old = BackgroundRelease(cachedAliasTables)
+        cachedAliasTables = nil
+        aliasTablesGeneration += 1
+        old.inBackground()
+    }
+
+    private static func loadEntries() -> EnrichEntries? {
         // 常规读取路径不再自己 stat/解码:poll 每拍的 refreshIfNeeded() 负责推进内容。
         // 这里兜一层"从未加载过"(App 启动后第一次消费先于第一拍 poll,或设置窗的
         // LastfmStatsService 独立调进来):同冷启动那一拍,后台解、主线程只等头一回(decodeColdStart)。
@@ -2989,5 +3253,25 @@ extension EnrichCacheReader.LocalAliasTables {
         withdrawals = try c.decode([String: SongEntityFamilies.AliasWithdrawal].self, forKey: .withdrawals)
         rewrites = try c.decode([String: String].self, forKey: .rewrites)
         rewriteDisplay = try c.decodeIfPresent([String: ScrobbleRewriteDisplay.Entry].self, forKey: .rewriteDisplay) ?? [:]
+    }
+}
+
+/// 实体 id → 同曲各写法的 key(按键排好),放在 `MappedTable` 里。
+struct SongIndex: Sendable {
+    private let table: MappedTable
+
+    init(_ index: [String: [String]]) {
+        let builder = MappedTableBuilder(expected: index.count)
+        var w = RecordWriter()
+        for (song, keys) in index {
+            w.reset()
+            w.put(keys as [String]?)
+            w.bytes.withUnsafeBytes { _ = builder.append(song, $0) }
+        }
+        table = builder.finish() ?? .empty
+    }
+
+    subscript(song: String) -> [String]? {
+        table.find(song).flatMap { var r = RecordReader(table.value(at: $0)); return r.strings() }
     }
 }

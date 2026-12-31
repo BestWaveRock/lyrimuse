@@ -115,6 +115,7 @@ struct FontFamilyPicker: View {
         }
         // 外观同玻璃下拉(`SettingsGlassMenuPicker` 的 compact 档):同一浮层里下面那行「粗细」就是它。
         .buttonStyle(SettingsGlassHoverButtonStyle(isOpen: showingList))
+        .namedValueForAccessibility(buttonLabel)
         .settingsCardBackground(cornerRadius: 14)
         .fixedSize()
         .popover(isPresented: $showingList, arrowEdge: .bottom) { picker }
@@ -128,7 +129,9 @@ struct FontFamilyPicker: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 TextField(L10n.t("搜索字体"), text: $query)
+                    .namedForAccessibility(L10n.t("搜索字体"))
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
@@ -341,7 +344,7 @@ private struct ImportedFontRow: View {
             .font(.caption)
             .opacity(isHovered ? 1 : 0)
             .allowsHitTesting(isHovered)
-            .help(L10n.t("删除此导入的字体（不可恢复）"))
+            .iconButtonName(L10n.t("删除此导入的字体（不可恢复）"))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)

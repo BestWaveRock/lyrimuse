@@ -265,6 +265,8 @@ final class MenuBarStatusItem: NSObject {
             .sink { [weak self] _ in
                 self?.evaluateHoverEngagement()
                 self?.evaluateCenterHoverEngagement()
+                // 「菜单栏正中」的格宽要给三个键留位置(`MenuBarSlotPolicy.centerWidth`)。
+                self?.scheduleRefresh()
             }.store(in: &cancellables)
         // ② 中间那个键画 ⏸ 还是 ▶。用**观感层** isPlayingSmoothed 而不是 isPlayingNow:
         // 这三个键最典型的用法就是"点一下暂停",而真实链路(命令→播放器切状态→分布式通知→
@@ -1634,11 +1636,19 @@ final class MenuBarStatusItem: NSObject {
             // 换歌重置那一刻的目标同样"还不作数" —— 理由见 MenuBarSlotFloor.didResetOnLastCall。
             let provisional = placeholderNow || slotFloor.didResetOnLastCall
             let fillPath = visible == text ? karaokeFillPath(for: text) : nil
-            // 歌词格宽按地板撑开后的槽宽反推,别用 textW:地板撑着时多出来的那截要算进歌词格,
-            // 「对齐方式」才是在整格里落位,否则靠右也会在右边空出一截(06 章决策 75)。
-            let slotTextW = max(textW, w - reserved - Self.lyricsSlotPadding)
+            // 歌词格宽按槽宽反推,别用 textW:地板撑着时多出来的那截要算进歌词格,「对齐方式」才是在整格里落位,
+            // 否则靠右也会在右边空出一截(06 章决策 75);槽比这段文字窄时(换歌后先保持旧槽)按槽里真有的宽排,
+            // 装不下就滚,别按文字全宽画、被槽边切掉半个字(06 章决策 148)。
+            let slotRoom = w - reserved - Self.lyricsSlotPadding
+            let slotTextW = slotRoom > 0 ? slotRoom : textW
+            var slotPacing: MenuBarMarquee.ScrollPacing?
+            if case .fixed(_, _, let pacing) = MenuBarMarqueeRenderer.presentation(
+                for: text, windowWidth: slotTextW, dwellSeconds: dwell, leadInSeconds: leadIn,
+                widthMode: .fixed, font: rowState.mainFont) {
+                slotPacing = pacing
+            }
             // 判据跟设置页预览共用(`MenuBarSlotPolicy.adaptiveDrawsWithLayers`)。
-            if MenuBarSlotPolicy.adaptiveDrawsWithLayers(
+            if slotPacing != nil || MenuBarSlotPolicy.adaptiveDrawsWithLayers(
                 hasFillPath: fillPath != nil, hasIcon: icon != nil, twoRows: rowState.twoRows,
                 windowWidth: slotTextW, textWidth: mainW,
                 inlineTranslation: rowState.inlineTranslationStart != nil, rainbow: settings.menuBarLyricsRainbow) {
@@ -1653,8 +1663,10 @@ final class MenuBarStatusItem: NSObject {
                         dwellSeconds: dwell, targetIsProvisional: provisional,
                         interim: { [weak self] in self?.renderInterimLyrics($0, text: text) }) {
                     showFixedWidth($0, text: text, windowWidth: slotTextW,
-                                   pacing: nil, fillPath: fillPath, icon: icon,
-                                   gapWindow: gapWindow(for: text))
+                                   pacing: slotPacing, fillPath: fillPath,
+                                   followPath: slotPacing == nil ? nil : followReadingPath(for: text),
+                                   clockPaced: slotPacing != nil && dwell != nil, icon: icon,
+                                   gapWindow: gapWindow(for: text), holdsStill: lyricHoldsStill)
                 }
             } else {
                 present(class: "text", length: w, collapseDelay: 0,
@@ -1708,21 +1720,23 @@ final class MenuBarStatusItem: NSObject {
         let gap = gapWindow(for: text)
         // 没有逐字时间轴的长句按播放时钟配速(暂停就停、倍速跟着变);快捷键回声、「♪ 歌名」兜底没有显示时长,照旧循环。
         let clockPaced = karaoke && dwell != nil
+        let spoken = spokenText(for: text)
         var placed: [NSScreen] = []
         for screen in screens {
             guard let span = centerLyrics.span(on: screen) else { continue }
             let cap = min(MenuBarMarqueeRenderer.lyricsMaxWidth(AppSettings.shared),
                           span.upperBound - span.lowerBound - reserved - Self.lyricsSlotPadding)
             guard cap > 0 else { continue }
-            let naturalW = MenuBarSlotPolicy.naturalWidth(
+            let centerW = MenuBarSlotPolicy.centerWidth(
                 mainWidth: mainW, secondaryWidth: secondaryW, twoRows: rowState.twoRows,
-                secondaryKind: rowState.kind, maxWidth: cap)
+                fitsHoverControls: AppSettings.shared.menuBarHoverShowsControls, maxWidth: cap)
             guard case .fixed(let lineText, let win, let pacing) = MenuBarMarqueeRenderer.presentation(
-                for: text, windowWidth: min(cap, naturalW.rounded(.up)), dwellSeconds: dwell,
+                for: text, windowWidth: centerW, dwellSeconds: dwell,
                 leadInSeconds: leadIn, widthMode: .fixed, font: rowState.mainFont)
             else { continue }
             placed.append(screen)
-            let label = centerLyrics.show(on: screen, span: span, contentWidth: win + reserved + Self.lyricsSlotPadding)
+            let label = centerLyrics.show(on: screen, span: span, contentWidth: win + reserved + Self.lyricsSlotPadding,
+                                          spoken: spoken)
             label.present(text: lineText, windowWidth: win, pacing: pacing,
                           fillPath: fillPath, followPath: followPath, clockPaced: clockPaced,
                           lineIndex: rowState.lineIndex, icon: icon,
@@ -2485,39 +2499,77 @@ final class MenuBarStatusItem: NSObject {
     /// (footprint 跟静态款逐像素一致),真身画在 liveIconView 的图层上,动画全部
     /// 交给 Core Animation(见 MenuBarLiveIconView 头注)。其余情况就是一张静态图。
     private func showIcon(_ button: NSStatusBarButton) {
-        scrollingLabel.clear()
+        var changed = scrollingLabel.clear()
         let settings = AppSettings.shared
         let style = settings.menuBarIconStyle
         let size = settings.menuBarIconSize
         let staticImage = MenuBarIconStyle.cachedImage(for: style, size: size)
+        let image: NSImage
         // 「封面当图标」:有封面就贴封面(不做动画),没封面、广告期间照旧是所选款式。
         if let source = MenuBarIconArtwork.currentSource(),
            let cover = MenuBarIconArtwork.iconImage(source: source, style: style, size: size) {
-            liveIconView.clear()
-            button.image = cover
+            changed = liveIconView.clear() || changed
+            image = cover
         } else if settings.menuBarIconAnimates, style.hasAnimation, PlaybackCoordinator.shared.isPlayingNow {
-            button.image = spacerImage(width: staticImage.size.width,
-                                       height: staticImage.size.height)
+            image = spacerImage(width: staticImage.size.width,
+                                height: staticImage.size.height)
             liveIconView.frame = button.bounds
-            liveIconView.present(style: style, size: size)
+            changed = liveIconView.present(style: style, size: size) || changed
         } else {
-            liveIconView.clear()
-            button.image = staticImage
+            changed = liveIconView.clear() || changed
+            image = staticImage
         }
+        showImageOnly(button, image: image, contentChanged: changed)
+        if button.toolTip != nil { button.toolTip = nil }
+        button.setAccessibilityLabel(L10n.t("Lyrimuse"))
+    }
+
+    /// 按钮只放一张图、不放字。图没换、叠在上面的图层内容也没变时一个属性都不碰:给 `button.image` 赋值(哪怕是同一张)
+    /// 会让 AppKit 给每块屏的菜单栏各重拍一遍状态项快照,而换句、开唱时这里每次都会走到。`contentChanged` 为真时必须照赋:
+    /// 图层内容变了 AppKit 不知道,其它屏的快照要靠这一下重拍。见 06 章决策 151。
+    /// 摆法只能拿 `.noImage` 判:`NSStatusBarButton` 把设进去的 `.imageOnly` 读出来是 `.imageOverlaps`,跟 `.imageOnly` 比恒不等。
+    private func showImageOnly(_ button: NSStatusBarButton, image: NSImage, contentChanged: Bool) {
+        guard MenuBarSlotPolicy.redrawsButton(contentChanged: contentChanged, sameImage: button.image === image,
+                                              imageOnly: button.imagePosition != .noImage,
+                                              hasTitle: !button.title.isEmpty) else { return }
+        button.image = image
         button.imagePosition = .imageOnly
         button.title = ""
         buttonTextKind = nil
-        button.toolTip = nil
-        button.setAccessibilityLabel(L10n.t("Lyrimuse"))
+        staticTextFace = nil
     }
+
+    /// 按钮自己画的那几个字由哪些输入决定(见 `showStaticText`)。
+    private struct StaticTextFace: Equatable {
+        var visible: String
+        var font: NSFont
+        var colorHex: String
+        var highlighted: Bool
+        var language: String?
+    }
+
+    /// 按钮上正画着的那几个字;换成图片那一态时为 nil。
+    private var staticTextFace: StaticTextFace?
 
     /// 按钮自己画文字(button.title):自适应模式下装得下、又用不着图层的句子(没有逐字染色、
     /// 没有进度图标、不是双排、歌词格正好等于文字宽),以及宽度被设成 0 或更小时的截断文字(滑杆下限 80pt,
     /// 正常 UI 到不了)。button.title 恒在按钮里居中、不认对齐,所以格子比文字宽的句子不走这里
     /// (见 `MenuBarSlotPolicy.adaptiveDrawsWithLayers`)。
     private func showStaticText(_ button: NSStatusBarButton, visible: String, full: String) {
-        scrollingLabel.clear()
-        liveIconView.clear()
+        let labelCleared = scrollingLabel.clear()
+        let iconCleared = liveIconView.clear()
+        // tooltip 始终给完整这一行:"想看全文就悬停"这条出路在三种模式下都在。
+        let spoken = spokenText(for: full)
+        if button.toolTip != spoken { button.toolTip = spoken }
+        button.setAccessibilityLabel(spoken)
+        // 跟 `showImageOnly` 同一个道理:这几个字已经画着、画法也没变时不重赋。
+        let face = StaticTextFace(visible: visible, font: MenuBarMarqueeRenderer.font(for: visible),
+                                  colorHex: AppSettings.shared.menuBarLyricsTextColorHex, highlighted: buttonHighlighted,
+                                  language: LyricTypesetting.language(for: visible))
+        guard MenuBarSlotPolicy.redrawsButton(contentChanged: labelCleared || iconCleared || face != staticTextFace,
+                                              sameImage: button.image == nil, imageOnly: button.imagePosition == .noImage,
+                                              hasTitle: button.title.isEmpty) else { return }
+        staticTextFace = face
         button.image = nil
         // imagePosition 是按钮上的**持久**属性,滚动那条路会把它设成 .imageOnly(那边挂一张
         // 透明占位图、文字画在图层上),这里显式改回来,让"这一模式只有文字"这件事写在代码里,
@@ -2546,9 +2598,14 @@ final class MenuBarStatusItem: NSObject {
             button.attributedTitle = NSAttributedString(string: visible, attributes: LyricTypesetting.attributes(
                 [.font: MenuBarMarqueeRenderer.font(for: visible), .foregroundColor: color], for: visible))
         }
-        // tooltip 始终给完整这一行:"想看全文就悬停"这条出路在三种模式下都在。
-        button.toolTip = full
-        button.setAccessibilityLabel(full)
+    }
+
+    /// 悬停提示和读屏念的整段文字:双排时两行都给(副行同样是图层上的字,读屏读不到)。间奏那三点是记号串,
+    /// 不念,换成副行;没有副行就给歌名。状态栏那一格和「菜单栏正中」共用。
+    private func spokenText(for text: String) -> String {
+        let main = text == MenuBarMarqueeRenderer.gapDotsToken ? nil : text
+        let rows = [main, rowState.secondaryText].compactMap { $0 }.filter { !$0.isEmpty }
+        return rows.isEmpty ? PlaybackCoordinator.shared.displayTitle : rows.joined(separator: "\n")
     }
 
     /// 暂停时保留的那句歌词不装墙钟循环(「♪ 歌名」兜底照旧)。
@@ -2569,7 +2626,7 @@ final class MenuBarStatusItem: NSObject {
                                 icon: MenuBarScrollingLabel.IconBadge? = nil,
                                 gapWindow: MenuBarScrollingLabel.GapWindow? = nil,
                                 holdsStill: Bool = false) {
-        liveIconView.clear()
+        let iconCleared = liveIconView.clear()
         // 这张**全透明**的占位图是整个固定宽度方案的支点,不是残留:variableLength 的
         // 状态栏项按 button.image 的尺寸算自己该占多宽。给它一张宽度恒为 windowWidth 的
         // 空图,这一项的 footprint 就跟内容彻底脱钩了,而且不用去猜系统给状态栏按钮留了
@@ -2577,25 +2634,23 @@ final class MenuBarStatusItem: NSObject {
         // 图本身没有任何像素,画上去什么都看不见,真正的文字在 scrollingLabel 那一层。
         // 图标占的那一块也算进占位图:这一项的可视内容是"图标 + 间距 + 歌词格"整块,
         // 占位图要跟它一样宽,才不会在按钮里画偏(槽宽那边加的是同一个数,见 refresh)。
-        button.image = spacerImage(
+        let spacer = spacerImage(
             width: windowWidth + MenuBarProgressIcon.reservedWidth(for: icon),
             height: MenuBarMarqueeRenderer.lineHeight)
-        button.imagePosition = .imageOnly
-        button.title = ""
-        buttonTextKind = nil
-        // 双排时 tooltip / 读屏都给两行(副行同样是图层上的字,读屏读不到)。
-        let spoken = [text, rowState.secondaryText].compactMap { $0 }.joined(separator: "\n")
-        button.toolTip = spoken
+        let spoken = spokenText(for: text)
+        if button.toolTip != spoken { button.toolTip = spoken }
         // 图层上的文字读屏软件读不到,这里显式补上这一行歌词。
         button.setAccessibilityLabel(spoken)
 
         scrollingLabel.frame = button.bounds
-        scrollingLabel.present(text: text, windowWidth: windowWidth, pacing: pacing,
-                               fillPath: fillPath, followPath: followPath, clockPaced: clockPaced,
-                               lineIndex: rowState.lineIndex, icon: icon,
-                               secondaryText: rowState.secondaryText, secondaryKind: rowState.kind,
-                               inlineTranslationStart: rowState.inlineTranslationStart,
-                               gapWindow: gapWindow, holdsStill: holdsStill)
+        let lineChanged = scrollingLabel.present(
+            text: text, windowWidth: windowWidth, pacing: pacing,
+            fillPath: fillPath, followPath: followPath, clockPaced: clockPaced,
+            lineIndex: rowState.lineIndex, icon: icon,
+            secondaryText: rowState.secondaryText, secondaryKind: rowState.kind,
+            inlineTranslationStart: rowState.inlineTranslationStart,
+            gapWindow: gapWindow, holdsStill: holdsStill)
+        showImageOnly(button, image: spacer, contentChanged: iconCleared || lineChanged)
         // 换句后立刻对一次表,填色 / 跟唱滚动 / 按时钟配速的滚动从此刻的真实播放位置起步,不等下一次锚点更新(~2s)。
         if fillPath != nil || followPath != nil || (clockPaced && pacing != nil) { syncKaraokeClock(force: true) }
         // 三点那一档没有 fillPath/followPath,上面那条对不到它;它同样要立刻起步,

@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -62,7 +61,7 @@ func flattenInlineBreaks(s string) string {
 // lyricPlaceholderLines:有的源查无歌词时不报空,而是交一行占位文字(「[00:00.00]暂无歌词」)。
 var lyricPlaceholderLines = map[string]bool{"暂无歌词": true, "暫無歌詞": true, "无歌词": true, "無歌詞": true, "<not found>": true}
 
-var lyricPlaceholderTagRe = regexp.MustCompile(`^(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+|^\[[A-Za-z#]+:[^\]]*\]$`)
+var lyricPlaceholderTagRe = lazyRE(`^(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+|^\[[A-Za-z#]+:[^\]]*\]$`)
 
 // isPlaceholderLyrics:去掉时间戳和 [ti:] 这类标签行后,只剩一行、而且是占位文字。
 func isPlaceholderLyrics(s string) bool {
@@ -100,7 +99,7 @@ func migrateLyricLineEndings() {
 	}
 	enrichMu.Lock()
 	fixed := 0
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		lyrics := normalizeLyricText(e.Lyrics.String())
 		tr := normalizeLyricText(e.LyricsTr.String())
 		roma := normalizeLyricText(e.LyricsRoma.String())
@@ -117,7 +116,7 @@ func migrateLyricLineEndings() {
 		}
 		e.Lyrics, e.LyricsTr, e.LyricsRoma, e.LyricsYRC, e.PlainLyrics, e.LyricsBG = bt(lyrics), bt(tr), bt(roma), bt(yrc), bt(plain), bt(bg)
 		dropDanglingPlainLyricsSource(&e)
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		fixed++
 	}
 	if fixed > 0 {

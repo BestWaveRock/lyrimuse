@@ -1476,6 +1476,14 @@ func runLastfmTests() {
         let titles = ["愛在什麼地方都有（Love Is Everywhere）", "月食 The Weeping Woman", "Song (2014 Remaster)"]
         expectEqual(titles.map(PlayCountFold.foldTitle), titles.map(PlayCountFold.foldTitle), "记忆表: 折叠歌名第二次跟第一次一样")
         expectEqual(PlayCountFold.foldMemo.count > 0, true, "记忆表: 折叠歌名记下来了")
+        // 三万首的库约两万八千种歌名写法:上限比它小,别名推断每一轮都把表装满清空、等于没记
+        expectEqual(PlayCountFold.foldMemo.limit >= 50_000, true, "记忆表: 折叠歌名的上限装得下大库")
+        // 别名推断里的 MusicBrainz 名字只在那一轮记,不占常驻的歌手折叠表
+        let folds = PlayCountFold.artistFoldMemo.count
+        let names = (0..<40).map { "Aliasmemo \($0)" }
+        let derived = LocalArtistAliases.derive(caches: .init(primaryAliases: ["记忆表歌手": names]), entries: [])
+        expectEqual(derived.count, 40, "记忆表: 四十个别名都归到同一位歌手")
+        expectEqual(PlayCountFold.artistFoldMemo.count, folds, "记忆表: 推歌手别名不往常驻表里加名字")
     }
 
     // ---- PlayCountFold:写法索引的折叠键(数据驱动合并的地基) ----
@@ -2978,11 +2986,11 @@ func runLastfmTests() {
         let onScreen = sourceBody("func setChartAppLinksOnScreen(", in: service)
         let reader = (try? String(contentsOf: base.appendingPathComponent("LyrimuseCore/Local/EnrichCacheReader.swift"),
                                   encoding: .utf8)) ?? ""
-        let pressure = sourceBody("public static func installMemoryPressureRelief()", in: reader)
+        let dropped = sourceBody("private static func dropDecoded()", in: reader)
         expectEqual(sourceHas(onScreen, "} else {") && sourceHas(onScreen, "EnrichCacheReader.releaseChartLinkIndex()")
                     && sourceHas(sourceBody("public static func releaseChartLinkIndex()", in: reader), "cachedChartLinkIndex = nil"),
                     true, "右键链接: 统计区不在屏上时放掉链接索引")
-        expectEqual(sourceHas(pressure, "cachedChartLinkIndex = nil"), true, "右键链接: 内存紧张让出缓存时链接索引一起清")
+        expectEqual(sourceHas(dropped, "cachedChartLinkIndex = nil"), true, "右键链接: 内存紧张让出缓存时链接索引一起清")
         expectEqual(section.contains("if let mid = links?.qqSongMID, Self.isInstalled(.qqMusic) {")
                         && section.contains("|| (links.qqSongMID != nil && Self.isInstalled(.qqMusic))"), true,
                     "右键链接: QQ 音乐那项只在装了 QQ 音乐时出,有它的行才挂菜单")
@@ -3046,7 +3054,7 @@ func runLastfmTests() {
                     && section.contains("relSamples = RecentRelativeTimeSamples.samples(locale: L10n.locale)"), true,
                     "最近记录尾格: 行上的相对时间和取样用同一种格式")
         expectEqual(sourceHas(section, "RecentLiveStatusLabel(confirmed: true)\n            RecentLiveStatusLabel(confirmed: false)\n            ForEach(times, id: \\.self) { Text($0).font(.caption).monospacedDigit() }")
-                    && sourceHas(section, "Text(Self.relative(date))\n                        .font(.caption).foregroundStyle(.tertiary).monospacedDigit()"), true,
+                    && sourceHas(section, "Text(Self.relative(date))\n                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()"), true,
                     "最近记录尾格: 量宽视图里放两个状态标签和每一种相对时间,字体跟行上一样")
         expectEqual(section.contains("RecentTrailingWidthProbe(times: Self.relativeSamples())")
                     && section.contains(".onPreferenceChange(RecentTrailingWidthKey.self) { recentTrailingWidth = max(recentRowTrailingMinWidth, $0) }")
@@ -3083,10 +3091,11 @@ func runLastfmTests() {
             if let a = s.album { fields.append("\"cover_album\":\"\(a)\"") }
             all[s.key] = entry("{" + fields.joined(separator: ",") + "}")
         }
-        let d = EnrichCacheReader.buildCoverIndexes(all)
-        expectEqual(d.covers, EnrichCacheReader.coverIndexByArtistTitle(covers), "派生索引: 按歌名查封面那份跟现建的一样")
-        expectEqual(d.albumCovers, EnrichCacheReader.albumCoverIndex(rows), "派生索引: 按专辑查封面那份跟现建的一样")
-        let again = EnrichCacheReader.buildCoverIndexes(all, titleCoverKeyMemo: d.titleCoverKeyMemo, albumCoverKeyMemo: d.albumCoverKeyMemo,
+        let entries = EnrichEntries(all)
+        let d = EnrichCacheReader.buildCoverIndexes(entries)
+        expectEqual(d.covers.dictionary, EnrichCacheReader.coverIndexByArtistTitle(covers), "派生索引: 按歌名查封面那份跟现建的一样")
+        expectEqual(d.albumCovers.dictionary, EnrichCacheReader.albumCoverIndex(rows), "派生索引: 按专辑查封面那份跟现建的一样")
+        let again = EnrichCacheReader.buildCoverIndexes(entries, titleCoverKeyMemo: d.titleCoverKeyMemo, albumCoverKeyMemo: d.albumCoverKeyMemo,
                                                         nameLooseKeyMemo: d.nameLooseKeyMemo)
         expectEqual(again.covers == d.covers && again.albumCovers == d.albumCovers, true, "派生索引: 带着上一版的记忆表再建,结果一样")
     }
@@ -3097,7 +3106,7 @@ func runLastfmTests() {
         expectEqual(reader.isEmpty, false, "派生索引(契约): 读到源码")
         expectEqual(sourceHas(reader, "let derived = refresh.flatMap { r in r.derivedInputsChanged ? DerivedIndexes(r.entries, memos: memos) : nil }"),
                     true, "派生索引(契约): 后台解码那一路顺带建索引")
-        expectEqual(reader.contains("derived: derived.map(DerivedUpdate.replace) ?? .keep, fingerprints: refresh.fingerprints,"), true,
+        expectEqual(reader.contains("derived: derived.map(DerivedUpdate.replace) ?? .keep, aliasInputsChanged"), true,
                     "派生索引(契约): 采纳新内容时连同建好的索引一起换上(输入没变的沿用)")
         expectEqual(sourceHas(reader, "case .replace(let d):\nindexInputsGeneration += 1\ninstallLookupIndexes(d.lookups)\ninstallCoverIndexes(d.covers)"),
                     true, "派生索引(契约): 换上的就是后台建的那几份(旧规则宽松索引在内),不在主线程作废重建")
@@ -3118,17 +3127,18 @@ func runLastfmTests() {
         var many = all
         for i in 0..<700 { many["歌手\(i % 90)|第 \(i) 首\(i % 3 == 0 ? "（副題\(i)）" : "")|專輯\(i % 40)"] = entry("{\"lyrics\":\"x\",\"lyrics_score\":\(i % 97)}") }
         expectEqual(many.keys.contains { EnrichCacheKeys.legacyKey(ofKey: $0) != $0 }, true, "宽松索引: 样本里有旧规则形态不同的 key")
-        for (name, library) in [("几条", all), ("几百条", many)] {
+        for (name, rows) in [("几条", all), ("几百条", many)] {
+            let library = EnrichEntries(rows)
             let loose = EnrichCacheReader.groupIndex(library) { EnrichCacheKeys.looseKey($0) }
             let legacy = EnrichCacheReader.groupIndex(library) { EnrichCacheKeys.looseKey(EnrichCacheKeys.legacyKey(ofKey: $0)) }
             let built = EnrichCacheReader.buildLookupIndexes(library)
-            expectEqual([built.loose, built.legacyLoose], [loose, legacy], "宽松索引: 后台建的两份跟逐条现算的完全相同(\(name))")
+            expectEqual([built.loose.dictionary, built.legacyLoose.dictionary], [loose, legacy], "宽松索引: 后台建的两份跟逐条现算的完全相同(\(name))")
             expectEqual([built.looseKeyMemo.count, built.legacyLooseKeyMemo.count], [library.count, library.count],
                         "宽松索引: 每条 key 的两种宽松 key 都记下(\(name))")
             let again = EnrichCacheReader.buildLookupIndexes(library, looseKeyMemo: built.looseKeyMemo, legacyLooseKeyMemo: built.legacyLooseKeyMemo)
-            expectEqual([again.loose, again.legacyLoose], [loose, legacy], "宽松索引: 带着记忆表再建,结果一样(\(name))")
-            let partial = EnrichCacheReader.buildLookupIndexes(library, looseKeyMemo: built.looseKeyMemo.filter { $0.key.count % 2 == 0 })
-            expectEqual([partial.loose, partial.legacyLoose], [loose, legacy], "宽松索引: 记忆表只有一部分时补算,结果一样(\(name))")
+            expectEqual([again.loose.dictionary, again.legacyLoose.dictionary], [loose, legacy], "宽松索引: 带着记忆表再建,结果一样(\(name))")
+            let partial = EnrichCacheReader.buildLookupIndexes(library, looseKeyMemo: MemoTable(built.looseKeyMemo.dictionary.filter { $0.key.count % 2 == 0 }))
+            expectEqual([partial.loose.dictionary, partial.legacyLoose.dictionary], [loose, legacy], "宽松索引: 记忆表只有一部分时补算,结果一样(\(name))")
         }
     }
     do {

@@ -31,7 +31,7 @@ of the actively maintained open-source options:
 | License · price | GPL-3.0 · free | MPL-2.0 · free | MIT · free |
 | Latest release | v1.16.0 (Dec 2026) | v1.6.3 (Apr 2022) | v3.3 (Nov 2025) |
 | Minimum macOS | 14 (Sonoma) | 10.11 | 15 (Sequoia) |
-| Players | Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, KKBOX, StreetVoice, Amazon Music, Kaset (YouTube Music), Pear Desktop (YouTube Music), Aeri (YouTube Music, formerly ytm-rs), Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, WeRead (audiobooks), Apple Podcasts (episodes not treated as songs; a cached transcript shows word by word, same for Spotify podcast episodes) — any combination | Apple Music, Spotify, Vox, Audirvana, Swinsian (via its MusicPlayer library) | Spotify, Apple Music |
+| Players | Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, KKBOX, StreetVoice, Amazon Music, Kaset (YouTube Music), Pear Desktop (YouTube Music), Aeri (YouTube Music, formerly ytm-rs), Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, WeRead (audiobooks), Apple Podcasts (episodes not treated as songs; a cached transcript shows word by word, same for Spotify podcast episodes) — any combination | Apple Music, Spotify, Vox, Audirvana, Swinsian (via its MusicPlayer library) | Spotify, Apple Music |
 | Web players in a browser | YouTube Music & Spotify Web, synced to the page's own progress | — | — |
 | Lyric sources checked automatically | NetEase, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz, Better Lyrics, Unison, Apple Music (official, opt-in) | multiple, via its LyricsKit library | 3: Spotify, LRCLIB, NetEase |
 | Match selection | every candidate from every source scored on one scale (title / artist / album / reported-duration fit + quality signals like word-level timing); a per-track decision panel shows each candidate's score and why the winner won; manual picks are locked and never overridden | — | — |
@@ -66,8 +66,7 @@ overridden.
 
 <p align="center"><img src="images/app-resolution-decision.png" width="560" alt="Resolution decision panel — every candidate scored, and why the winner won"><br><sub>The per-track resolution panel: every candidate's score, and why the winner won.</sub></p>
 
-**Install:** `brew tap yudaotor/lyrimuse && brew trust --cask yudaotor/lyrimuse/lyrimuse && brew install --cask lyrimuse`
-(Apple Silicon and Intel; the `brew trust` step is a one-time confirmation Homebrew asks for with
-non-official taps), or download from the
+**Install:** `brew install --cask yudaotor/lyrimuse/lyrimuse`
+(Apple Silicon and Intel), or download from the
 [Releases page](https://github.com/Yudaotor/lyrimuse/releases/latest) — full options in
 [Getting Started](https://github.com/Yudaotor/lyrimuse/blob/main/README.md#getting-started).

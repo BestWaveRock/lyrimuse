@@ -107,8 +107,8 @@ struct ListenBrainzStatsSection: View {
                 LastfmStatsSection.retryRow { stats.refreshBaseline(force: true) }
             }
         }
-        .contextMenu {
-            Button(L10n.t("重新读取全部收听历史")) { history.resync() }
+        .actionContextMenu {
+            Button(L10n.t("重新读取全部收听历史"), systemImage: "arrow.clockwise") { history.resync() }
                 .disabled(!history.canResync)
         }
         .settingsSearchHighlight(title: L10n.t("收听历史"))
@@ -167,12 +167,12 @@ struct ListenBrainzStatsSection: View {
         } else if let updated = stats.recentUpdatedAt {
             HStack(spacing: 3) {
                 if stats.baselineFailed {
-                    Image(systemName: "exclamationmark.circle").font(.system(size: 10))
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 10)).accessibilityHidden(true)
                 }
                 Text(Self.agoText(updated))
             }
             .font(.caption)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .opacity(stats.baselineFailed ? 0.6 : 1)
             .lineLimit(1)
             .help(stats.baselineFailed
@@ -280,10 +280,11 @@ struct ListenBrainzStatsSection: View {
         .padding(.vertical, 6)
         .contentShape(Rectangle())
         .onTapGesture { open?() }
+        .keyboardPressable(open != nil, holdsControls: true) { open?() }
         .rowHoverHighlight()
         .trackAppLinksMenu(stats.trackAppLinks(artist: t.artist, title: t.title), title: t.title, artist: t.artist, album: t.album,
                            hasExtra: stats.canDelete(t)) {
-            Button(L10n.t("删除这条收听…"), role: .destructive) { stats.requestDelete(t) }
+            Button(L10n.t("删除这条收听…"), systemImage: "trash", role: .destructive) { stats.requestDelete(t) }
         }
     }
 
@@ -316,6 +317,7 @@ struct ListenBrainzStatsSection: View {
             HStack(spacing: 5) {
                 Text(L10n.t("第")).font(.caption).foregroundStyle(.secondary)
                 TextField("", text: $pageInput)
+                    .accessibilityLabel(L10n.t("第"))
                     .font(.caption)
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
@@ -428,7 +430,7 @@ private struct ListenBrainzRecentRow: View {
             if let date = track.date {
                 RecentRowTrailingCell {
                     Text(LastfmStatsSection.relative(date))
-                        .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         .help(LastfmStatsSection.absolute(date))
                 }
             }
@@ -507,6 +509,9 @@ private struct ListenBrainzPlayingRow: View {
                 .onTapGesture {
                     if let url = stats.trackPageURL(track) { ExternalOpener.open(url) }
                 }
+                .keyboardPressable {
+                    if let url = stats.trackPageURL(track) { ExternalOpener.open(url) }
+                }
                 .rowHoverHighlight()
                 .trackAppLinksMenu(stats.trackAppLinks(artist: track.artist, title: track.title),
                                    title: track.title, artist: track.artist, album: track.album)
@@ -544,7 +549,7 @@ private struct ListenBrainzRowCover: View {
 private struct ListenBrainzPlayingLabel: View {
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "waveform").font(.system(size: 10))
+            Image(systemName: "waveform").font(.system(size: 10)).accessibilityHidden(true)
             Text(L10n.t("正在播放"))
         }
         .font(.caption)

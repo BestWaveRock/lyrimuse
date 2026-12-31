@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -177,7 +178,7 @@ func coverSweepRecheckStaleMotion(ctx context.Context) coverSweepMotionPass {
 	}
 	enrichMu.Lock()
 	var list []stale
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if !motionVerdictStale(e) || enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
@@ -208,7 +209,7 @@ func coverSweepRecheckStaleMotion(ctx context.Context) coverSweepMotionPass {
 			pass.rechecked++
 			misses = 0
 			enrichMu.Lock()
-			if e, ok := enrichCache[s.key]; ok && s.had && e.MotionCoverURL == "" {
+			if e, ok := enrichCache.get(s.key); ok && s.had && e.MotionCoverURL == "" {
 				pass.dropped++
 			}
 			enrichMu.Unlock()
@@ -380,7 +381,7 @@ func coverSweepEligibleLocked(key string, e enrichEntry) bool {
 // coverSweepCandidatesLocked 挑出这一遍要补的 key,按歌手、专辑、key 排(同一张专辑的挨着补)。调用方持有 enrichMu。
 func coverSweepCandidatesLocked() []string {
 	var keys []string
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if coverSweepEligibleLocked(key, e) {
 			keys = append(keys, key)
 		}
@@ -404,7 +405,7 @@ func coverSweepUpgradeCandidates(now time.Time) []string {
 	type device struct{ key, url string }
 	var devices []device
 	enrichMu.Lock()
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if coverSweepUpgradeEligibleLocked(key, e, now) {
 			devices = append(devices, device{key, e.CoverURL})
 		}
@@ -430,12 +431,14 @@ func coverSweepFillFromDecisions() int {
 	}
 	var list []pending
 	enrichMu.Lock()
-	for key, e := range enrichCache {
-		if e.LyricsDecision == nil || enrichInflight[key] || enrichProvisional[key] {
+	for key, e := range enrichCache.brief() {
+		if enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
 		if album := entryListedAlbum(key, e); e.CoverURL == "" || coverOfAnotherAlbum(e, album) {
-			list = append(list, pending{key, e.CoverURL, album, e.LyricsDecision})
+			if d := enrichCache.at(key).LyricsDecision; d != nil {
+				list = append(list, pending{key, e.CoverURL, album, d})
+			}
 		}
 	}
 	enrichMu.Unlock()
@@ -446,12 +449,12 @@ func coverSweepFillFromDecisions() int {
 			continue
 		}
 		enrichMu.Lock()
-		if e, ok := enrichCache[p.key]; ok && e.CoverURL == p.cover && !enrichInflight[p.key] {
+		if e, ok := enrichCache.get(p.key); ok && e.CoverURL == p.cover && !enrichInflight[p.key] {
 			if e.CoverURL != "" {
 				e.AccentColor = ""
 			}
 			e.CoverURL, e.CoverSource, e.CoverAlbum = cover, source, coverAlbum
-			enrichCache[p.key] = e
+			enrichCache.set(p.key, e)
 			enrichDirty = true
 			filled++
 		}
@@ -468,7 +471,7 @@ func coverSweepFillFromPlayerCovers() int {
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
 	filled := 0
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
@@ -477,6 +480,7 @@ func coverSweepFillFromPlayerCovers() int {
 		if e.CoverURL != "" && !coverOfAnotherAlbum(e, album) {
 			continue
 		}
+		e = enrichCache.at(key)
 		own := entryPlayerCover(e)
 		if own == "" || own == e.CoverURL {
 			continue
@@ -485,11 +489,18 @@ func coverSweepFillFromPlayerCovers() int {
 			e.AccentColor = ""
 		}
 		e.CoverURL, e.CoverSource, e.CoverAlbum = own, "player", album
-		enrichCache[key] = e
+		enrichCache.set(key, e)
 		enrichDirty = true
 		filled++
 	}
 	return filled
+}
+
+// coverLender:出借封面的一条,只留挑的时候要看的几样。整库扫一遍能有上万条够格出借,别把整个 enrichEntry 留在桶里(一条 2KB)。
+type coverLender struct {
+	key, artist, canonicalArtist string
+	url, source, album           string
+	rank                         int // albumSiblingLendRank,只有借同专辑兄弟的那一步要
 }
 
 // coverSweepBorrowAlbumSiblings:没封面、或封面明确是另一张专辑的(coverOfAnotherAlbum)条目,借同一张专辑(歌词管理显示的专辑
@@ -497,22 +508,17 @@ func coverSweepFillFromPlayerCovers() int {
 // 播放器自带、其它的顺序,同档取 key 小的;cover_album 记出借那条的,主色清空。专辑定下的不动。纯内存、不联网,排在从歌词判决补
 // 之后:按专辑统一封面的几步都没补上的才轮到这里。见 03 章决策 51。返回借了几条。
 func coverSweepBorrowAlbumSiblings() int {
-	type lender struct {
-		key, artist string
-		e           enrichEntry
-		rank        int
-	}
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	lenders := map[string][]lender{}
-	for key, e := range enrichCache {
+	lenders := map[string][]coverLender{}
+	for key, e := range enrichCache.brief() {
 		album := entryListedAlbum(key, e)
 		if album == "" || !albumSiblingLends(e, album) {
 			continue
 		}
 		artist, _, _ := splitEnrichKey(key)
 		simp := toSimplified(album)
-		lenders[simp] = append(lenders[simp], lender{key, artist, e, albumSiblingLendRank(e)})
+		lenders[simp] = append(lenders[simp], coverLender{key, artist, e.CanonicalArtist, e.CoverURL, e.CoverSource, e.CoverAlbum, albumSiblingLendRank(e)})
 	}
 	for _, ls := range lenders {
 		sort.Slice(ls, func(i, j int) bool {
@@ -523,7 +529,7 @@ func coverSweepBorrowAlbumSiblings() int {
 		})
 	}
 	borrowed := 0
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if enrichInflight[key] || enrichProvisional[key] || coverSettled(e) {
 			continue
 		}
@@ -533,16 +539,17 @@ func coverSweepBorrowAlbumSiblings() int {
 		}
 		artist, _, _ := splitEnrichKey(key)
 		for _, l := range lenders[toSimplified(album)] {
-			if l.key == key || !albumSiblingArtistMatches(artist, e.CanonicalArtist, l.artist, l.e.CanonicalArtist) {
+			if l.key == key || !albumSiblingArtistMatches(artist, e.CanonicalArtist, l.artist, l.canonicalArtist) {
 				continue
 			}
-			if l.e.CoverURL != e.CoverURL {
-				coverAlbum := l.e.CoverAlbum
+			if l.url != e.CoverURL {
+				coverAlbum := l.album
 				if strings.TrimSpace(coverAlbum) == "" {
 					coverAlbum = album
 				}
-				e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = l.e.CoverURL, l.e.CoverSource, coverAlbum, ""
-				enrichCache[key] = e
+				e = enrichCache.at(key)
+				e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = l.url, l.source, coverAlbum, ""
+				enrichCache.set(key, e)
 				borrowed++
 			}
 			break
@@ -602,7 +609,7 @@ func coverSweepAppleForOtherAlbumCovers(ctx context.Context) int {
 	now := time.Now()
 	enrichMu.Lock()
 	var list []pending
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if enrichInflight[key] || enrichProvisional[key] ||
 			now.Unix()-e.CoverAppleAlbumCheckTS < int64(coverAppleAlbumRecheckInterval/time.Second) {
 			continue
@@ -639,14 +646,14 @@ func coverSweepAppleForOtherAlbumCovers(ctx context.Context) int {
 		}
 		unreached = 0
 		enrichMu.Lock()
-		e, ok := enrichCache[p.key]
+		e, ok := enrichCache.get(p.key)
 		if ok && e.CoverURL == p.cover && !enrichInflight[p.key] && !enrichProvisional[p.key] && !coverSettled(e) {
 			if cover != "" && cover != e.CoverURL && appleCoverIsListedAlbum(coverAlbum, p.album) {
 				e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = cover, "apple", coverAlbum, ""
 				switched++
 			}
 			e.CoverAppleAlbumCheckTS = time.Now().Unix()
-			enrichCache[p.key] = e
+			enrichCache.set(p.key, e)
 			enrichDirty = true
 		}
 		enrichMu.Unlock()
@@ -666,40 +673,37 @@ func appleCoverIsListedAlbum(appleAlbum, album string) bool {
 // 不联网,不等这首被播到才走 coverCanUpgradeToVerifiedSiblingLocked 那条自愈。先按专辑把能借的分好桶再挑:逐条问
 // siblingCoverLocked 的话每条都要扫一遍整个缓存。返回换了几条。见 03 章决策 47。
 func coverSweepBorrowVerifiedSiblings() int {
-	type lender struct {
-		key, artist string
-		e           enrichEntry
-	}
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	lenders := map[string][]lender{}
-	for key, e := range enrichCache {
+	lenders := map[string][]coverLender{}
+	for key, e := range enrichCache.brief() {
 		if !coverSourceLendsAlbumIdentity(e.CoverSource) {
 			continue
 		}
 		artist, _, _ := splitEnrichKey(key)
 		if album := entryListedAlbum(key, e); album != "" {
 			simp := toSimplified(album)
-			lenders[simp] = append(lenders[simp], lender{key, artist, e})
+			lenders[simp] = append(lenders[simp], coverLender{key, artist, e.CanonicalArtist, e.CoverURL, e.CoverSource, e.CoverAlbum, 0})
 		}
 	}
 	for _, ls := range lenders {
 		sort.Slice(ls, func(i, j int) bool { return ls[i].key < ls[j].key })
 	}
 	borrowed := 0
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		artist, _, _ := splitEnrichKey(key)
 		album := entryListedAlbum(key, e)
 		if !coverAwaitsVerifiedSibling(e, album) || enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
 		for _, l := range lenders[toSimplified(album)] {
-			if !siblingLendsAlbumIdentity(l.e, album) || !artistMatches(l.artist, artist) {
+			if !coverLendsAlbumIdentity(l.url, l.source, l.album, album) || !artistMatches(l.artist, artist) {
 				continue
 			}
-			if l.e.CoverURL != e.CoverURL {
-				e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = l.e.CoverURL, l.e.CoverSource, album, ""
-				enrichCache[key] = e
+			if l.url != e.CoverURL {
+				e = enrichCache.at(key)
+				e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = l.url, l.source, album, ""
+				enrichCache.set(key, e)
 				borrowed++
 			}
 			break
@@ -721,7 +725,7 @@ const coverSweepNameGap = time.Second
 func coverSweepNameQQCoverAlbums(ctx context.Context) int {
 	keysByMid := map[string][]string{}
 	enrichMu.Lock()
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.brief() {
 		if e.CoverSource != "qq" || e.CoverAlbum != "" {
 			continue
 		}
@@ -758,12 +762,12 @@ func coverSweepNameQQCoverAlbums(ctx context.Context) int {
 		}
 		enrichMu.Lock()
 		for _, key := range keysByMid[mid] {
-			e, ok := enrichCache[key]
+			e, ok := enrichCache.get(key)
 			if !ok || e.CoverSource != "qq" || e.CoverAlbum != "" || qqCoverAlbumMid(e.CoverURL) != mid || enrichInflight[key] {
 				continue
 			}
 			e.CoverAlbum = name
-			enrichCache[key] = e
+			enrichCache.set(key, e)
 			enrichDirty = true
 			named++
 		}
@@ -891,20 +895,24 @@ func coverSweepSettleAlbumCovers(ctx context.Context) (switched, settled int) {
 // (coverSettleGroupDue),组内、组间都按 key 排;mixed 是同名不同专辑的那些组(coverSettleAlbumsDiffer),不进 groups。解析中、
 // 提前提交的条目不进组。调用方持有 enrichMu。
 func coverSettleGroupsLocked() (groups, mixed [][]coverSettleMember) {
-	buckets := map[string][]coverSettleMember{}
-	for key, e := range enrichCache {
+	// 先只按键、歌手、专辑分组,条目等组凑齐了再逐组取:几万条整个 enrichEntry(一条 2KB)同时拿在手里要占几十 MB。
+	type seat struct{ key, artist, album string }
+	buckets := map[string][]seat{}
+	for key, e := range enrichCache.brief() {
 		if e.CoverURL == "" || enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
 		artist, _, _ := splitEnrichKey(key)
 		if album := entryListedAlbum(key, e); album != "" {
 			simp := toSimplified(album)
-			buckets[simp] = append(buckets[simp], coverSettleMember{key, artist, album, e})
+			buckets[simp] = append(buckets[simp], seat{key, artist, album})
 		}
 	}
+	var room []coverSettleMember
+	now := time.Now()
 	for _, ms := range buckets {
 		sort.Slice(ms, func(i, j int) bool { return ms[i].key < ms[j].key })
-		var byArtist [][]coverSettleMember
+		var byArtist [][]seat
 		for _, m := range ms {
 			placed := false
 			for i, g := range byArtist {
@@ -914,16 +922,21 @@ func coverSettleGroupsLocked() (groups, mixed [][]coverSettleMember) {
 				}
 			}
 			if !placed {
-				byArtist = append(byArtist, []coverSettleMember{m})
+				byArtist = append(byArtist, []seat{m})
 			}
 		}
-		now := time.Now()
-		for _, g := range byArtist {
+		for _, seats := range byArtist {
+			g := room[:0]
+			for _, s := range seats {
+				e, _ := enrichCache.briefAt(s.key)
+				g = append(g, coverSettleMember{s.key, s.artist, s.album, e})
+			}
+			room = g
 			switch {
 			case coverSettleAlbumsDiffer(g):
-				mixed = append(mixed, g)
+				mixed = append(mixed, slices.Clone(g))
 			case coverSettleGroupDue(g) && !coverSettleCheckedRecently(g, now):
-				groups = append(groups, g)
+				groups = append(groups, slices.Clone(g))
 			}
 		}
 	}
@@ -956,12 +969,12 @@ func coverSettleReleaseLocked(groups [][]coverSettleMember) int {
 	released := 0
 	for _, g := range groups {
 		for _, m := range g {
-			e, ok := enrichCache[m.key]
+			e, ok := enrichCache.get(m.key)
 			if !ok || e.CoverSettled == "" || enrichInflight[m.key] || enrichProvisional[m.key] {
 				continue
 			}
 			e.CoverSettled = ""
-			enrichCache[m.key] = e
+			enrichCache.set(m.key, e)
 			released++
 		}
 	}
@@ -998,12 +1011,12 @@ func coverSettleMarkChecked(g []coverSettleMember, now time.Time) {
 	enrichMu.Lock()
 	marked := 0
 	for _, m := range g {
-		e, ok := enrichCache[m.key]
+		e, ok := enrichCache.get(m.key)
 		if !ok || e.CoverURL != m.e.CoverURL || enrichInflight[m.key] || enrichProvisional[m.key] {
 			continue
 		}
 		e.CoverSettleCheckTS, e.CoverSettleCheckFor = now.Unix(), e.CoverURL
-		enrichCache[m.key] = e
+		enrichCache.set(m.key, e)
 		marked++
 	}
 	if marked > 0 {
@@ -1153,7 +1166,7 @@ func coverSettleApply(g []coverSettleMember, plan coverSettlePlan) (settled, swi
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
 	for _, m := range g {
-		e, ok := enrichCache[m.key]
+		e, ok := enrichCache.get(m.key)
 		if !ok || e.CoverURL != m.e.CoverURL || enrichInflight[m.key] || enrichProvisional[m.key] ||
 			(coverSettled(e) && e.CoverURL == plan.rep.CoverURL) {
 			continue
@@ -1165,7 +1178,7 @@ func coverSettleApply(g []coverSettleMember, plan coverSettlePlan) (settled, swi
 			switched++
 		}
 		e.CoverSettled = e.CoverURL
-		enrichCache[m.key] = e
+		enrichCache.set(m.key, e)
 		settled++
 	}
 	if settled > 0 {
@@ -1217,14 +1230,14 @@ func coverSweepUpgradeOne(ctx context.Context, key string) coverSweepOutcome {
 	artist, title, album := splitEnrichKey(key)
 	now := time.Now()
 	enrichMu.Lock()
-	e, ok := enrichCache[key]
+	e, ok := enrichCache.get(key)
 	enrichMu.Unlock()
 	if !ok || !deviceCoverSmall(e.CoverURL) {
 		return coverSweepSkipped
 	}
 	measured := e.CoverURL
 	enrichMu.Lock()
-	e, ok = enrichCache[key]
+	e, ok = enrichCache.get(key)
 	if !ok || e.CoverURL != measured || !coverSweepUpgradeEligibleLocked(key, e, now) {
 		enrichMu.Unlock()
 		return coverSweepSkipped
@@ -1255,7 +1268,7 @@ func coverSweepUpgradeOne(ctx context.Context, key string) coverSweepOutcome {
 	attempts, failures := round()
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	cur, ok := enrichCache[key]
+	cur, ok := enrichCache.get(key)
 	switch {
 	case !ok:
 		return coverSweepSkipped
@@ -1265,7 +1278,7 @@ func coverSweepUpgradeOne(ctx context.Context, key string) coverSweepOutcome {
 		return coverSweepOffline
 	}
 	cur.CoverUpgradeCheckTS, cur.CoverUpgradeCheckRules = now.Unix(), coverUpgradeCheckRules
-	enrichCache[key] = cur
+	enrichCache.set(key, cur)
 	enrichDirty = true
 	return coverSweepMissed
 }
@@ -1274,7 +1287,7 @@ func coverSweepUpgradeOne(ctx context.Context, key string) coverSweepOutcome {
 func coverSweepOne(ctx context.Context, key string) coverSweepOutcome {
 	artist, title, album := splitEnrichKey(key)
 	enrichMu.Lock()
-	e, ok := enrichCache[key]
+	e, ok := enrichCache.get(key)
 	if !ok || !coverSweepEligibleLocked(key, e) {
 		enrichMu.Unlock()
 		return coverSweepSkipped
@@ -1291,7 +1304,7 @@ func coverSweepOne(ctx context.Context, key string) coverSweepOutcome {
 	attempts, failures := round()
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	cur, ok := enrichCache[key]
+	cur, ok := enrichCache.get(key)
 	filled := ok && cur.CoverURL != ""
 	if !filled && !lyricsRoundConfirmsNoResult(attempts, failures) {
 		return coverSweepOffline
@@ -1299,7 +1312,7 @@ func coverSweepOne(ctx context.Context, key string) coverSweepOutcome {
 	// 按这一版补法补过了(一个请求都没成功的不算)。
 	if ok {
 		cur.CoverMissingRetryRules = coverMissingRetryRules
-		enrichCache[key] = cur
+		enrichCache.set(key, cur)
 		enrichDirty = true
 	}
 	if filled {

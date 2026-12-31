@@ -74,6 +74,8 @@ func TestPlayerProcessNameCoversEveryPlayer(t *testing.T) {
 		// (PlistBuddy 实测)。UTF-8 下 12 字节,没超过内核 p_comm 的 16 字节上限,
 		// `pgrep -x` 能精确匹配(拿中文名进程实测过)。
 		{playerKugou, "酷狗音乐"},
+		// 1.x 的 App 文件名是 reAMP.app,2.x 是 Reamp.app,可执行文件名都是这个。
+		{playerReamp, "Reamp"},
 	}
 	for _, c := range cases {
 		if got := playerProcessNameFor(c.player); got != c.want {
@@ -255,7 +257,7 @@ func TestEngineProcessIsNotTheApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), `exec.CommandContext(ctx, "pgrep", "-x", name)`) {
+	if !strings.Contains(string(src), `spawn.CommandContext(ctx, "pgrep", "-x", name)`) {
 		t.Error("isProcessRunning 要用 pgrep -x 精确匹配,不然 lyrimuse 会命中 lyrimuse-engine")
 	}
 }

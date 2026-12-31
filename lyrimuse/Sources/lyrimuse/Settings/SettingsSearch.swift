@@ -278,6 +278,9 @@ final class SettingsSearchRouter: ObservableObject {
         case "overlay.stroke": return s.textStrokeEnabled
         case "overlay.glass": return s.overlayBackgroundGlass
         case "overlay.fadeOnHover": return s.overlayFadeOnHover
+        case "overlay.hoverControls": return s.overlayShowHoverControls
+        case "liveActivity.list": return s.liveActivityCardStyle == .list
+        case "liveActivity.pillText": return s.liveActivityPill.hasText
         case "touchBar.artwork": return s.touchBarShowsArtwork
         case "touchBar.controls": return s.touchBarShowsControls
         case "touchBar.secondaryTranslation": return s.touchBarSecondaryLine == .translation
@@ -426,8 +429,10 @@ struct SettingsSearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             // 占位词从「搜索设置」缩成「搜索」,跟系统设置一致 —— 框就在设置窗口里,"设置"两字是废话。
             TextField(L10n.t("搜索"), text: $text)
+                .namedForAccessibility(L10n.t("搜索"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused(focused)

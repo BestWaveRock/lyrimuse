@@ -13,10 +13,14 @@ private let logger = Logger(subsystem: LyrimuseIdentity.logSubsystem, category: 
 /// - 换歌(点歌、下一首、上一首、自然连播)先来新歌名那一帧(不带进度),约 0.5~0.9 秒后才来速率 1、进度近 0 的锚点,按它推出的起点晚
 ///   0.55~0.57 秒:新歌名第一次出现之后 `lateStartWindowSecs` 之内、同一首在放、进度不到 `lateStartElapsedSecs` 的那一帧,时刻往前挪
 ///   `lateStartSecs`,不早于新歌名那一帧;新歌名那一帧本身就是在放、进度 0 的(点歌时有),起点就是它(`lateStart`)。
+///   开头来的那份进度在 `lateStartElapsedSecs` 和 `partialStartMaxElapsed` 之间的,打下时多半已经放了 `missedStartPlayedSecs`,跟它报的进度
+///   无关,按放了这么久算(`First.partialAt`,02 章决策 467)。
 ///   没见过新歌名那一帧、第一次见到的就是这样一份,而且读到时离它的时刻已经超过 `lateStartWindowSecs`(Lyrimuse 在歌放到
-///   一半时启动,读到的是换歌最后那份),同样往前挪 `lateStartSecs`。
+///   一半时启动,读到的是换歌最后那份),同样往前挪 `lateStartSecs`。第一次见到的就是开播锚点、打下已经超过
+///   `missedStartMinAge`、事件流一直没报过的,是漏了换歌那几行:它打下时多半已经放了 `missedStartPlayedSecs`,进度却报 0~0.31,
+///   时刻挪到按进度推出的起点就是真起点(`isMissedStart`,02 章决策 464)。
 ///   第一份锚点(`First.anchor`)之后 `lateFollowWindowSecs` 之内又来一份的,看两份推出的起点差多少:晚 `lateFollowGapSecs` 那么多的,
-///   第一份就是起点、晚的是第二份,两份都按第一份起算;差不到 `sameStartSecs` 的是同一条时间线,跟第一份挪一样多。
+///   第一份就是起点、晚的是第二份,两份都按第一份起算;差在 `sameStartGapSecs` 之内的,两份都晚,起点都按第一份挪过的算。
 /// - 放着歌跳转的那一帧比真实从那个位置放起早 0.09~0.12 秒,时刻往后挪 `seekFrameLeadSecs`(`seeked`)。
 /// - 恢复播放多半一帧不报(它自己的播放键、系统的播放 / 切换指令都见过),系统那份一直停在暂停帧。同一首的暂停帧之后它的音频输出
 ///   关过再开(暂停约 7.5 秒后才关),或 Lyrimuse 给它发了播放 / 切换指令,就当作从那一刻起在放:那一份暂停帧换成在放、时刻换成
@@ -37,14 +41,26 @@ public enum KugouLiteNowPlaying {
     public static let lateStartSecs: TimeInterval = 0.56
     /// 那份锚点最晚在新歌名那一帧之后多久到(实测 0.51~1.18 秒)。
     static let lateStartWindowSecs: TimeInterval = 1.5
-    /// 那份锚点的进度最多是多少。别放宽:超过它的晚多少不定(0.104 晚 0.171、0.115 晚 0.509、0.202 晚 0.108),一律挪会把准的挪早。
+    /// 事件流没报过的开播锚点,打下这么久才算漏了。别改小:先来的新歌名那一帧进度也是 0,晚的那份最迟 0.91 秒后才换上来。
+    static let missedStartMinAge: TimeInterval = 0.95
+    /// 漏了的那份开播锚点打下时已经放了多久(22 次里 15 次 0.45~0.55 秒,其余 0.27~0.43)。
+    public static let missedStartPlayedSecs: TimeInterval = 0.5
+    /// 漏了的那份进度最多是多少(实测最大 0.311)。
+    static let missedStartMaxElapsed: Double = 0.35
+    /// 那份锚点的进度最多是多少。别放宽:超过它的不是晚一个固定的数,按打下时放了多久算(见 `partialStartMaxElapsed`)。
     static let lateStartElapsedSecs: Double = 0.1
+    /// 开头那份锚点进度超过 `lateStartElapsedSecs`、到这里为止的,按打下时已经放了 `missedStartPlayedSecs` 算
+    /// (19 次里 16 次是 0.42~0.62 秒,其余 3 次 0.26、0.31、0.33,会挪过头,跟前面那些分不开)。见 02 章决策 467。
+    static let partialStartMaxElapsed: Double = 0.4
+    /// 上面那种锚点,离新歌名那一帧不到这么久的不挪:打下时只放了 0.20~0.28 秒(4 次,离歌名 0.506~0.527;要挪的最近 0.535)。
+    static let partialStartMinAfterTitleSecs: TimeInterval = 0.53
     /// 第一份锚点之后,第二份最晚多久跟来(实测 0.54~0.82 秒)。
     static let lateFollowWindowSecs: TimeInterval = 1.0
     /// 第二份推出的起点比第一份晚这么多,第一份才是起点(实测 0.55~0.65 秒,5 次)。
     static let lateFollowGapSecs: ClosedRange<TimeInterval> = 0.4...0.8
-    /// 两份推出的起点差不到它算同一条时间线(实测 0.013 秒)。
-    static let sameStartSecs: TimeInterval = 0.1
+    /// 第二份推出的起点比第一份晚这么多以内的,两份都是晚到的,起点按第一份挪过的算(实测 0.013~0.19 秒,8 次);
+    /// 第二份自己报的进度会少 0.55~0.73 秒,别按它的进度挪。见 02 章决策 467。
+    static let sameStartGapSecs: ClosedRange<TimeInterval> = -0.1...0.3
     /// 放着歌跳转那一帧早多少:0.087~0.116 秒(2 次)。
     public static let seekFrameLeadSecs: TimeInterval = 0.10
     /// 进度跟按上一帧推出来的差多少以上才算跳转。
@@ -82,6 +98,13 @@ public enum KugouLiteNowPlaying {
         var playingStart: Bool
         var anchor: Anchor?
         var followed = false
+        /// 那一帧原样报的时刻;认成漏了事件流的开播锚点(`missed`)之后是那份锚点原样报的,`at` 是挪过的。
+        var seenAt: Date
+        var missed = false
+        /// 这一首第一份在放、带进度的帧原样报的时刻。
+        var playedAt: Date?
+        /// 开头那份进度在 `lateStartElapsedSecs` 和 `partialStartMaxElapsed` 之间的锚点原样报的时刻。
+        var partialAt: Date?
 
         public struct Anchor: Equatable, Sendable {
             var at: Date
@@ -91,6 +114,7 @@ public enum KugouLiteNowPlaying {
         public init(title: String, at: Date, playingStart: Bool) {
             self.title = title
             self.at = at
+            self.seenAt = at
             self.playingStart = playingStart
         }
     }
@@ -150,12 +174,15 @@ public enum KugouLiteNowPlaying {
         var paused: Paused?
         /// Lyrimuse 发出的跳转:目标进度、发出时刻。
         var commandSeek: (target: Double, at: Date)?
+        /// 媒体事件流最近一行合并之后的时刻。
+        public var reported: Date?
 
         public init() {}
 
         public static func == (a: State, b: State) -> Bool {
             a.latest == b.latest && a.first == b.first && a.last == b.last && a.paused == b.paused
                 && a.commandSeek?.target == b.commandSeek?.target && a.commandSeek?.at == b.commandSeek?.at
+                && a.reported == b.reported
         }
     }
 
@@ -202,6 +229,33 @@ public enum KugouLiteNowPlaying {
         return out
     }
 
+    /// 记下媒体事件流这一行的时刻(见 `isMissedStart`)。
+    public static func noteReported(timestamp: Date?) {
+        lock.lock()
+        state.reported = timestamp
+        lock.unlock()
+    }
+
+    /// 这一首第一份在放、进度不到 `missedStartMaxElapsed` 的锚点(第一次见到的就是它;先见到新歌名那一帧的,只管 `lateStart` 不挪的:
+    /// `lateStartWindowSecs` 之后才来,或进度超过 `lateStartElapsedSecs`),
+    /// 而且事件流报到的还是更早的一行。事件流一行都没来过的不算。
+    private static func isMissedStart(_ frame: Frame, at: Date, first: First, reported: Date?, now: Date?) -> Bool {
+        guard !first.missed, let playedAt = first.playedAt, MediaControlMicros.sameInstant(playedAt, at),
+              (frame.rate ?? 0) > 0, let elapsed = frame.elapsed, elapsed <= missedStartMaxElapsed,
+              MediaControlMicros.sameInstant(first.seenAt, at) || elapsed > lateStartElapsedSecs
+                  || at.timeIntervalSince(first.seenAt) > lateStartWindowSecs, let reported, let now,
+              reported < at, !MediaControlMicros.sameInstant(reported, at) else { return false }
+        return now.timeIntervalSince(at) >= missedStartMinAge
+    }
+
+    /// 这个时刻是不是漏了事件流、挪过的那份开播锚点。
+    public static func isMissedStartFrame(_ timestamp: Date?) -> Bool {
+        guard let timestamp else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        return state.first.map { $0.missed && MediaControlMicros.sameInstant($0.at, timestamp) } ?? false
+    }
+
     /// 纯函数(状态由调用方给),selftest 覆盖。`now` 是读到这一帧的时刻,nil 时不按读到时已经过了多久判。
     public static func normalized(_ frame: Frame, state: inout State, now: Date? = nil) -> Frame {
         guard let title = frame.title, !title.isEmpty, let at = frame.timestamp else { return frame }
@@ -214,6 +268,15 @@ public enum KugouLiteNowPlaying {
             let settled = startsHere && (now.map { $0.timeIntervalSince(at) > lateStartWindowSecs } ?? false)
             state.first = First(title: title, at: settled ? at.addingTimeInterval(-lateStartSecs) : at,
                                 playingStart: startsHere && !settled)
+            state.first?.seenAt = at
+        }
+        if rate > 0, frame.elapsed != nil, state.first?.title == title, state.first?.playedAt == nil { state.first?.playedAt = at }
+        if let first = state.first, first.title == title,
+           isMissedStart(frame, at: at, first: first, reported: state.reported, now: now) {
+            state.first?.at = at.addingTimeInterval((frame.elapsed ?? 0) - missedStartPlayedSecs)
+            state.first?.playingStart = false
+            state.first?.seenAt = at
+            state.first?.missed = true
         }
         guard let elapsed = frame.elapsed else { return frame }
         if fresh, rate > 0, var first = state.first, first.title == title {
@@ -221,6 +284,9 @@ public enum KugouLiteNowPlaying {
                 if follows(at: at, elapsed: elapsed, anchor: anchor) { first.followed = true }
             } else if elapsed <= lateStartElapsedSecs {
                 first.anchor = .init(at: at, elapsed: elapsed)
+            } else if first.partialAt == nil, elapsed <= partialStartMaxElapsed,
+                      (partialStartMinAfterTitleSecs...lateStartWindowSecs).contains(at.timeIntervalSince(first.seenAt)) {
+                first.partialAt = at
             }
             state.first = first
         }
@@ -235,16 +301,20 @@ public enum KugouLiteNowPlaying {
     public static func lateStart(_ frame: Frame, first: First?) -> Frame {
         guard let title = frame.title, let elapsed = frame.elapsed, let at = frame.timestamp, (frame.rate ?? 0) > 0,
               let first, first.title == title else { return frame }
+        if first.missed, !first.followed, MediaControlMicros.sameInstant(at, first.seenAt) { return shifted(frame, to: first.at) }
         if let anchor = first.anchor {
             if first.followed {
                 if MediaControlMicros.sameInstant(at, anchor.at) { return frame }
                 if follows(at: at, elapsed: elapsed, anchor: anchor) {
                     return shifted(frame, to: anchor.at.addingTimeInterval(elapsed - anchor.elapsed))
                 }
-            } else if let gap = startGap(at: at, elapsed: elapsed, anchor: anchor), abs(gap) < sameStartSecs {
-                let lead = anchor.at.timeIntervalSince(movedStart(anchor.at, elapsed: anchor.elapsed, first: first))
-                return shifted(frame, to: at.addingTimeInterval(-lead))
+            } else if let gap = startGap(at: at, elapsed: elapsed, anchor: anchor), sameStartGapSecs.contains(gap) {
+                let start = movedStart(anchor.at, elapsed: anchor.elapsed, first: first)
+                return shifted(frame, to: start.addingTimeInterval(elapsed - anchor.elapsed))
             }
+        }
+        if let partialAt = first.partialAt, MediaControlMicros.sameInstant(at, partialAt) {
+            return shifted(frame, to: at.addingTimeInterval(elapsed - missedStartPlayedSecs))
         }
         guard elapsed <= lateStartElapsedSecs else { return frame }
         return shifted(frame, to: movedStart(at, elapsed: elapsed, first: first))

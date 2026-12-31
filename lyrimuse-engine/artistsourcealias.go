@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -86,7 +85,7 @@ func crossScriptNames(a, b string) bool {
 }
 
 // 结尾一对括号(半角或全角),括号里不再套括号。
-var bilingualNameRe = regexp.MustCompile(`^(.+?)\s*[(（]\s*([^()（）]+?)\s*[)）]$`)
+var bilingualNameRe = lazyRE(`^(.+?)\s*[(（]\s*([^()（）]+?)\s*[)）]$`)
 
 // bilingualNameHalves 认「A (B)」这种双语写法,返回两半:一半只有 CJK、另一半只有拉丁字母,两半都是单个歌手。
 // 「Young K (DAY6)」(成员加团名,同一种文字)、「曾溢(小五)」、「Coldplay、BTS (防弹少年团)」、
@@ -292,8 +291,8 @@ func refreshArtistSourceAliases(now time.Time) {
 // rebuildArtistSourceAliases 不看上次换表的时刻,当场用内存里的 enrich 缓存重算别名表。自己取 enrichMu,必须在不持有该锁时调用。
 func rebuildArtistSourceAliases(now time.Time) {
 	enrichMu.Lock()
-	samples := make([]sourceCreditSample, 0, len(enrichCache))
-	for k, e := range enrichCache {
+	samples := make([]sourceCreditSample, 0, enrichCache.size())
+	for k, e := range enrichCache.all() {
 		artist, title, _ := splitEnrichKey(k)
 		samples = append(samples, sourceCreditSample{artist: artist, title: title, credit: decisionWinnerArtist(e.LyricsDecisionApplied)})
 	}

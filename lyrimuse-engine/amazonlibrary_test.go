@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 值跟目录缓存一样是 boost 归档,前缀照真实数据的形状。
@@ -272,10 +273,10 @@ func TestAmazonCachedASIN(t *testing.T) {
 	amazonQueueMu.Unlock()
 	enrichMu.Lock()
 	savedCache := enrichCache
-	enrichCache = map[string]enrichEntry{
+	enrichCache = enrichMapOf(map[string]enrichEntry{
 		"Ella Langley & Morgan Wallen|I Can't Love You Anymore|Dandelion": {AmazonURL: "https://music.amazon.com/tracks/B0TESTAAA2"},
 		"Someone|Broken Link|": {AmazonURL: "https://music.amazon.com/albums/B0TESTAAA1"},
-	}
+	})
 	enrichMu.Unlock()
 	resetIndex := func() {
 		amazonCachedASINsMu.Lock()
@@ -365,6 +366,44 @@ func TestAmazonISRCFromLookupEntries(t *testing.T) {
 	}
 	if got := playbackISRC("方大同", "烦", "JTW西游记"); got != "" {
 		t.Errorf("换了身份(别名轮)不再对应这一条录音: %q", got)
+	}
+}
+
+// 隔够了只在目录缓存变了的时候重建。
+func TestAmazonISRCIndexRebuildsOnlyWhenChanged(t *testing.T) {
+	localStorage, _ := useTempAmazonData(t)
+	path := filepath.Join(localStorage, "000016.log")
+	album := testLDBEntry{key: "*.MusicContent.CacheEntry.PrimeCatalog_KATANA_B0TESTALB2", seq: 9, value: amazonTestAlbumLookupValue}
+	testWriteLog(t, path, [][]testLDBEntry{{album}})
+	expire := func() {
+		amazonISRCIndexMu.Lock()
+		amazonISRCIndexAt = time.Time{}
+		amazonISRCIndexMu.Unlock()
+	}
+	reset := func() {
+		amazonISRCIndexMu.Lock()
+		amazonISRCIndex, amazonISRCIndexStamp, amazonISRCIndexAt = nil, "", time.Time{}
+		amazonISRCIndexMu.Unlock()
+	}
+	reset()
+	t.Cleanup(reset)
+	if got := amazonISRCForASIN("B0TESTTRK1"); got != "HKC381600015" {
+		t.Fatalf("头一次: %q", got)
+	}
+	amazonISRCIndexMu.Lock()
+	amazonISRCIndex["标记"] = "还是这一份"
+	amazonISRCIndexMu.Unlock()
+	expire()
+	if amazonISRCForASIN("标记") == "" {
+		t.Error("目录缓存没变不重建")
+	}
+	testWriteLog(t, path, [][]testLDBEntry{{album}, {{key: "*.MusicContent.CacheEntry.PrimeCatalog_KATANA_B0TESTPL01", seq: 10, value: amazonTestPlaylistLookupValue}}})
+	if amazonISRCForASIN("B0TESTAAA2") != "" {
+		t.Error("没隔够不看目录缓存")
+	}
+	expire()
+	if got := amazonISRCForASIN("B0TESTAAA2"); got != "USUM72401234" || amazonISRCForASIN("标记") != "" {
+		t.Errorf("变了要重建: %q", got)
 	}
 }
 
@@ -463,7 +502,7 @@ func TestAmazonCachedASINPicksTheVersionByAlbum(t *testing.T) {
 	track := func(asin string) enrichEntry {
 		return enrichEntry{AmazonURL: "https://music.amazon.com/tracks/" + asin}
 	}
-	withEnrichCache(t, map[string]enrichEntry{
+	withEnrichCache(t, enrichMapOf(map[string]enrichEntry{
 		"Leehom Wang|Gong Zhuan Zi Zhuan|Revolution":                  track("B00FAEYA98"),
 		"Leehom Wang|Gong Zhuan Zi Zhuan|The Only One [Clean]":        track("B073MW9HHQ"),
 		"Leehom Wang|Gong Zhuan Zi Zhuan|Open Fire [Clean]":           track("B0060BJAQI"),
@@ -473,7 +512,7 @@ func TestAmazonCachedASINPicksTheVersionByAlbum(t *testing.T) {
 		"Some One|Dup|Same Album":                                     track("B0DUP00002"),
 		"Jay Chou|Mojito|Mojito":                                      track("B0MOJITO01"),
 		"Jay Chou|Mojito|Greatest Works Of Art":                       track("B0MOJITO01"),
-	})
+	}))
 	resetIndex()
 	for _, c := range []struct{ artist, title, album, want string }{
 		{"Leehom Wang", "Gong Zhuan Zi Zhuan", "Revolution", "B00FAEYA98"},

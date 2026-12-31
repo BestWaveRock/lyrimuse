@@ -55,19 +55,31 @@ struct SoftwareUpdatePage: View {
         SettingsCard(cornerRadius: 18) {
             HStack(alignment: .center, spacing: 14) {
                 LyrimuseFestivalAppIcon(side: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(headline)
-                        .font(.system(size: 15, weight: .semibold))
-                    subline
+                if case .readyToInstall = updater.flow {
+                    // 两颗按钮并排,有的语言在窄窗口里放不下:放不下就换到文字下面,不截字。
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) {
+                            statusText
+                            Spacer(minLength: 16)
+                            actions.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            statusText
+                            actions.fixedSize()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    statusText
+                    Spacer(minLength: 16)
+                    actions.fixedSize()
                 }
-                Spacer(minLength: 16)
-                actions
             }
             .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
             .padding(.vertical, 14)
-            if case .failed(let message) = updater.flow {
+            if case .failed(let failure) = updater.flow {
                 CardDivider()
-                Text(message)
+                Text(Self.failureText(failure.reason))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -76,6 +88,36 @@ struct SoftwareUpdatePage: View {
                     .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
                     .padding(.vertical, 10)
             }
+        }
+    }
+
+    private var statusText: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(headline)
+                .font(.system(size: 15, weight: .semibold))
+            subline
+        }
+    }
+
+    static func failureTitle(_ stage: SoftwareUpdateFailure.Stage) -> String {
+        switch stage {
+        case .check: return L10n.t("无法检查更新")
+        case .update: return L10n.t("更新失败")
+        }
+    }
+
+    static func failureText(_ reason: SoftwareUpdateFailure.Reason) -> String {
+        switch reason {
+        case .offline: return L10n.t("网络连接失败")
+        case .serverUnreachable: return L10n.t("无法连接更新服务器")
+        case .feedUnreadable: return L10n.t("无法读取更新信息")
+        case .signature: return L10n.t("新版本的签名验证未通过")
+        case .diskFull: return L10n.t("磁盘空间不足")
+        case .notInApplications: return L10n.t("请先将 Lyrimuse 移到「应用程序」文件夹")
+        case .notPermitted: return L10n.t("没有安装更新的权限")
+        case .downloadFailed: return L10n.t("下载失败")
+        case .archiveDamaged: return L10n.t("更新包无法解压")
+        case .system(let message): return message
         }
     }
 
@@ -113,10 +155,11 @@ struct SoftwareUpdatePage: View {
             secondaryLine(L10n.t("已下载，可安装"))
         case .installing:
             spinnerLine(L10n.t("正在安装…"))
-        case .failed:
-            Text(L10n.t("更新失败"))
+        case .failed(let failure):
+            Text(Self.failureTitle(failure.stage))
                 .font(.system(size: 12))
                 .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         case .idle:
             if let item {
                 if updater.autoInstallArmed {
@@ -226,14 +269,15 @@ struct SoftwareUpdatePage: View {
         }
     }
 
-    /// 没有新版本时的一行:去当前这一版的发布页,装完新版后回头看改了什么。
+    /// 没有新版本时的一行:打开「本次更新」窗口,装完新版后回头看改了什么。测试版开它的 GitHub Release 页。
     private var currentReleaseCard: some View {
-        SettingsCard(cornerRadius: 18) {
+        let onGitHub = WhatsNew.releasePage(version: currentVersion) != nil
+        return SettingsCard(cornerRadius: 18) {
             SettingsLinkRow(icon: "sparkles",
                             title: String(format: L10n.t("%@ 更新内容"), currentVersion),
-                            subtitle: L10n.t("在 GitHub 查看这一版的发布说明"),
-                            opensExternally: true) {
-                ExternalOpener.open(UpdateChannel.releasePageURL(displayVersion: currentVersion))
+                            subtitle: onGitHub ? L10n.t("前往 GitHub") : L10n.t("查看这一版改了什么"),
+                            opensExternally: onGitHub) {
+                AppActions.shared.openWhatsNew?()
             }
         }
     }
@@ -246,7 +290,7 @@ struct SoftwareUpdatePage: View {
             // 「每天」是 Sparkle 默认的检查间隔(Info.plist 没设 SUScheduledCheckInterval);改了间隔要同步改这句。
             SettingsRow(icon: "arrow.triangle.2.circlepath", title: L10n.t("自动检查"),
                         subtitle: L10n.t("每天检查一次新版本")) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { updater.automaticallyChecksForUpdates },
                     set: { updater.automaticallyChecksForUpdates = $0 }
                 ))
@@ -255,7 +299,7 @@ struct SoftwareUpdatePage: View {
             // 自动下好的包由 SparkleUpdaterManager 挑空闲时装好重启,退出时 Sparkle 也会装(见那边「自己挑时机装」)。
             SettingsRow(icon: "arrow.down.circle", title: L10n.t("自动下载并安装"),
                         subtitle: L10n.t("在后台下载，空闲时自动安装")) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { updater.automaticallyDownloadsUpdates },
                     set: { updater.automaticallyDownloadsUpdates = $0 }
                 ))
@@ -266,7 +310,7 @@ struct SoftwareUpdatePage: View {
             CardDivider()
             // 语义与落盘见 SparkleUpdaterManager 头注与 15 章决策 11(机器专属键 np:receiveBetaUpdates)。
             SettingsRow(icon: "flask", title: L10n.t("测试版更新"), subtitle: L10n.t("预发布版本，可能不稳定")) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { settings.receiveBetaUpdates },
                     set: { settings.receiveBetaUpdates = $0 }
                 ))
@@ -557,10 +601,12 @@ struct SoftwareUpdateIdleLineView: View {
     }
 
     private func dotLine(_ color: Color, _ text: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Circle()
                 .fill(color)
                 .frame(width: 7, height: 7)
+                // 圆心对着第一行小写字母的正中,文字折行时圆点留在第一行。
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 .accessibilityHidden(true)
             Self.secondary(text)
         }

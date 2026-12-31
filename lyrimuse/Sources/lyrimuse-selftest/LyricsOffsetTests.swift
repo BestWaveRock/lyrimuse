@@ -16,6 +16,13 @@ func runLyricsOffsetTests() {
     do {
         let keyA = LyricsOffsetStore.trackKey(artist: "陈奕迅", title: "富士山下", lyrics: "[00:10.00]第一句\n", lyricsYRC: "")
         let keyASame = LyricsOffsetStore.trackKey(artist: "陈奕迅", title: "富士山下", lyrics: "[00:10.00]第一句\n", lyricsYRC: "")
+        let shown = LyricsOffsetContent(artist: "陈奕迅", title: "富士山下", lyrics: "[00:10.00]第一句\n", lyricsYRC: "")
+        expectEqual([shown.key, shown.key(artist: "陈奕迅", title: "富士山下")], [keyA, keyA], "偏移键: 详情页记着的那份跟现算的一样")
+        expectEqual(LyricsOffsetContent(artist: "陈奕迅", title: "富士山下", lyrics: "[00:10.00]第一句改\n", lyricsYRC: "").key == keyA, false,
+                    "偏移键: 正文变了键跟着变")
+        expectEqual(shown.key(artist: "陈奕迅", title: "富士山下 (Live)"),
+                    LyricsOffsetStore.trackKey(artist: "陈奕迅", title: "富士山下 (Live)", lyrics: "[00:10.00]第一句\n", lyricsYRC: ""),
+                    "偏移键: 歌名对不上时按那首现算")
         let keyBDifferentLyrics = LyricsOffsetStore.trackKey(artist: "陈奕迅", title: "富士山下", lyrics: "[00:12.00]第一句(重新匹配的另一份歌词)\n", lyricsYRC: "")
         expectEqual(keyA, keyASame, "LyricsOffsetStore.trackKey: 同一首歌+同一份歌词内容,key 应该完全一致")
         expectEqual(keyA == keyBDifferentLyrics, false, "LyricsOffsetStore.trackKey: 同一首歌换了一份不同的歌词内容,key 应该不同")
@@ -628,7 +635,7 @@ func runLyricsOffsetTests() {
             (try? JSONDecoder().decode(EnrichCacheEntry.self, from: Data(json.utf8)))
                 ?? (try! JSONDecoder().decode(EnrichCacheEntry.self, from: Data("{}".utf8)))
         }
-        let all: [String: EnrichCacheEntry] = [
+        let rows: [String: EnrichCacheEntry] = [
             "a|song|x": entry(#"{"song":"s_1","lyrics_entity_origin":"c|song~dur2|z"}"#),
             "a|song|y": entry(#"{"song":"s_1"}"#),
             "b|track|y": entry(#"{"song":"s_1"}"#),
@@ -636,6 +643,7 @@ func runLyricsOffsetTests() {
             "c|song~dur2|z": entry(#"{"song":"s_1"}"#),
             "d|other|z": entry(#"{"song":"s_2"}"#),
         ]
+        let all = EnrichEntries(rows)
         let own = all["a|song|x"] ?? entry("{}")
         expectEqual(EnrichCacheReader.offsetSiblings(ownKey: "a|song|x", entry: own, in: all).names, ["c|song", "b|track"],
                     "读穿顺序: 原件最前、其余按键排、按歌手歌名去重、去掉时长变体位、不列自己和别的实体")
@@ -644,10 +652,11 @@ func runLyricsOffsetTests() {
         expectEqual(LyricsOffsetSiblings.name(ofWritingKey: "歌手|歌名~dur3|专辑"), "歌手|歌名", "读穿: 写法键 → 偏移键前两段")
 
         // 歌词管理按实体 id + 共享组取同组写法:走按实体 id 分好的索引,跟整表 songMemberships() 筛 == 出来的是同一批。
-        var shared = all
-        shared["e|song|x"] = entry(#"{"song":"s_1","song_share":2}"#)
-        shared["f|song|x"] = entry(#"{"song":"s_1","song_share":2}"#)
-        shared["g|none|x"] = entry("{}")
+        var more = rows
+        more["e|song|x"] = entry(#"{"song":"s_1","song_share":2}"#)
+        more["f|song|x"] = entry(#"{"song":"s_1","song_share":2}"#)
+        more["g|none|x"] = entry("{}")
+        let shared = EnrichEntries(more)
         let index = EnrichCacheReader.buildSongIndex(shared)
         expectEqual(index["s_1"], ["a|song|x", "a|song|y", "b|track|w", "b|track|y", "c|song~dur2|z", "e|song|x", "f|song|x"],
                     "同曲索引: 按实体 id 分组、组内按键排")

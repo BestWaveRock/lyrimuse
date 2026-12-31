@@ -331,7 +331,7 @@ func runCacheKeyTests() {
                     && sourceBytes(storeSource, contain: "        if rowsChanged > 0 {")
                     && sourceBytes(storeSource, contain: "        if let bundle = result.bundle {\n            applySummaries(bundle)"), true,
                     "补读(契约): 重建出来跟原来一样的行沿用原对象,整表没变就不发布(主线程不重比三万行)")
-        expectEqual(storeSource.components(separatedBy: "reloadBase = nil").count - 1, 2,
+        expectEqual(storeSource.components(separatedBy: "replaceSnapshot(raw: EnrichRawSnapshot(), base: nil)").count - 1, 2,
                     "补读(契约): 快照放掉、读盘失败时底子一起清,下次整份读")
 
         // 引擎不再往主缓存里写主歌词:精简条目只有位图的主歌词位(32),主歌词在正文小文件里(见 15 章决策 29)。
@@ -873,7 +873,7 @@ func runCacheKeyTests() {
         let claimed = entry(#"{"reported":{"x":{"title":"Song (#6)"}}}"#)
         let better = entry(#"{"lyrics":"[00:01.00]x","lyrics_score":900}"#)
         let claimedBetter = entry(#"{"lyrics":"[00:01.00]x","lyrics_score":900,"reported":{"x":{"title":"Song (#6)"}}}"#)
-        let cases: [(String, [String: EnrichCacheEntry], String, String?)] = [
+        let cases: [(String, EnrichEntries, String, String?)] = [
             ("带译名的写法用旧条目", ["A|不散的筵席|B": plain], "A|不散的筵席（I Miss You）|B", "A|不散的筵席|B"),
             ("旧条目是另一种写法的", ["A|Song|B": claimed], "A|Song (#11)|B", nil),
             ("不带括号的写法用带译名的那条", ["A|不散的筵席（I Miss You）|B": plain], "A|不散的筵席|B", "A|不散的筵席（I Miss You）|B"),

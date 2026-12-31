@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"regexp"
 	"strings"
 	"unicode"
 )
@@ -71,7 +70,7 @@ const (
 )
 
 // speakerPrefixRe:对唱署名前缀(「v1：」「合：」),去掉再看这行是不是整行汉字。
-var speakerPrefixRe = regexp.MustCompile(`^[^\s:：]{1,12}[:：]\s*`)
+var speakerPrefixRe = lazyRE(`^[^\s:：]{1,12}[:：]\s*`)
 
 // jyutpingOnlySyllable:这个音节(去掉声调数字)的拼法只有粤拼有,普通话拼音没有。
 func jyutpingOnlySyllable(s string) bool {
@@ -149,7 +148,7 @@ func migrateCantoneseSongLanguage() {
 	}
 	enrichMu.Lock()
 	marked := 0
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		if e.Lyrics.IsZero() || e.SongLanguage == songLanguageCantonese ||
 			!(lyricsLookCantonese(e.Lyrics.String()) || romaLooksJyutping(e.Lyrics.String(), e.LyricsRoma.String())) {
 			continue
@@ -157,7 +156,7 @@ func migrateCantoneseSongLanguage() {
 		e.SongLanguage = songLanguageCantonese
 		e.dropUnusableCantoneseRoma()
 		e.maybeGenerateJyutpingRoma()
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		marked++
 	}
 	if marked > 0 {

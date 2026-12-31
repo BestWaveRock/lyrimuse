@@ -28,7 +28,7 @@ func withTempArtworkPrune(t *testing.T) (string, string) {
 	enrichRestorePath = filepath.Join(cfgDir, clientName+"-enrich-restore.json")
 	enrichMu.Lock()
 	enrichPath = filepath.Join(cfgDir, clientName+"-enrich-cache.json")
-	enrichCache = map[string]enrichEntry{}
+	enrichCache = newEnrichMap(0)
 	enrichMu.Unlock()
 	return cfgDir, artDir
 }
@@ -73,9 +73,9 @@ func TestPruneDeviceArtworkKeepsEveryReference(t *testing.T) {
 	writeArtwork(t, art, artG, time.Hour)
 	url := func(n string) string { return "file://" + filepath.Join(art, n) }
 	enrichMu.Lock()
-	enrichCache["A|a|x"] = enrichEntry{CoverURL: url(artA)}
-	enrichCache["B|b|x"] = enrichEntry{CoverURL: "https://p1.music.126.net/x.jpg", CoverSettled: url(artB)}
-	enrichCache["C|c|x"] = enrichEntry{CoverURL: "https://p1.music.126.net/y.jpg", MotionCoverFor: url(artC)}
+	enrichCache.set("A|a|x", enrichEntry{CoverURL: url(artA)})
+	enrichCache.set("B|b|x", enrichEntry{CoverURL: "https://p1.music.126.net/x.jpg", CoverSettled: url(artB)})
+	enrichCache.set("C|c|x", enrichEntry{CoverURL: "https://p1.music.126.net/y.jpg", MotionCoverFor: url(artC)})
 	enrichMu.Unlock()
 	pre := songSharePreDir()
 	if err := os.MkdirAll(pre, 0o755); err != nil {
@@ -102,6 +102,29 @@ func TestPruneDeviceArtworkKeepsEveryReference(t *testing.T) {
 	}
 	if !artworkExists(art, deviceArtworkPruneStamp) {
 		t.Fatal("跑完要记下这一轮的时间")
+	}
+}
+
+// 找引用时不读正文:正文读不回来照样清理,别的字段引用的照样留着。
+func TestPruneDeviceArtworkReadsNoBodies(t *testing.T) {
+	_, art := withTempArtworkPrune(t)
+	withBodyEviction(t)
+	old := 30 * 24 * time.Hour
+	writeArtwork(t, art, artA, old)
+	writeArtwork(t, art, artF, old)
+	const lyr = "[00:01.00]清理封面用不着读的一段"
+	path := filepath.Join(t.TempDir(), "b.json")
+	writeBodyFileForTest(t, path, enrichBody{Lyrics: lyr})
+	body := bt(lyr)
+	locateBody(body, path, bodyFieldLyrics)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	enrichMu.Lock()
+	enrichCache.set("A|a|x", enrichEntry{CoverURL: "file://" + filepath.Join(art, artA), Lyrics: body, LyricsSource: "qq"})
+	enrichMu.Unlock()
+	if _, removed := pruneDeviceArtworkIfDue(time.Now()); removed != 1 || artworkExists(art, artF) || !artworkExists(art, artA) {
+		t.Fatalf("removed=%d,只该删没人引用的那张", removed)
 	}
 }
 
@@ -143,10 +166,10 @@ func TestPruneDeviceArtworkClearsMissingCovers(t *testing.T) {
 	gone := "file://" + filepath.Join(art, artB)
 	elsewhere := "file:///Users/someone-else/.config/lyrimuse/artwork/" + artC
 	enrichMu.Lock()
-	enrichCache["A|a|x"] = enrichEntry{CoverURL: gone, CoverSource: "device", CoverAlbum: "Album", AccentColor: "#112233",
-		CoverSettled: elsewhere, VideoFrameURL: gone, MotionCoverFor: gone}
-	enrichCache["B|b|x"] = enrichEntry{CoverURL: here, CoverSettled: "https://p1.music.126.net/x.jpg"}
-	enrichCache["C|c|x"] = enrichEntry{CoverURL: "file:///tmp/not-artwork/" + artD}
+	enrichCache.set("A|a|x", enrichEntry{CoverURL: gone, CoverSource: "device", CoverAlbum: "Album", AccentColor: "#112233",
+		CoverSettled: elsewhere, VideoFrameURL: gone, MotionCoverFor: gone})
+	enrichCache.set("B|b|x", enrichEntry{CoverURL: here, CoverSettled: "https://p1.music.126.net/x.jpg"})
+	enrichCache.set("C|c|x", enrichEntry{CoverURL: "file:///tmp/not-artwork/" + artD})
 	enrichMu.Unlock()
 
 	cleared, _ := pruneDeviceArtworkIfDue(time.Now())
@@ -154,7 +177,7 @@ func TestPruneDeviceArtworkClearsMissingCovers(t *testing.T) {
 		t.Fatalf("cleared=%d,只有一条要改", cleared)
 	}
 	enrichMu.Lock()
-	a, b := enrichCache["A|a|x"], enrichCache["B|b|x"]
+	a, b := enrichCache.at("A|a|x"), enrichCache.at("B|b|x")
 	enrichMu.Unlock()
 	if a.CoverURL != "" || a.CoverSettled != "" || a.VideoFrameURL != "" {
 		t.Fatalf("指向不存在的设备封面要清空: %+v", a)
@@ -169,7 +192,7 @@ func TestPruneDeviceArtworkClearsMissingCovers(t *testing.T) {
 		t.Fatalf("本机有的、网络地址不动: %+v", b)
 	}
 	enrichMu.Lock()
-	c := enrichCache["C|c|x"]
+	c := enrichCache.at("C|c|x")
 	enrichMu.Unlock()
 	if c.CoverURL == "" {
 		t.Fatal("不在 artwork 目录下的 file:// 地址不是设备封面,不动")

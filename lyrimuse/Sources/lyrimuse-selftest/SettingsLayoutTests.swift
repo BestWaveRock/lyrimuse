@@ -10,6 +10,33 @@ func runSettingsLayoutTests() {
     func src(_ path: String) -> String { (try? String(contentsOf: sources.appendingPathComponent(path), encoding: .utf8)) ?? "" }
 
     do {
+        print("\n== 设置排法: 换句不带着整页重排 ==")
+        let isolated = src("lyrimuse/UI/IsolatedPreview.swift"), menuStage = src("lyrimuse/UI/MenuBarEditorStage.swift")
+        let bar = src("lyrimuse/UI/SectionPreviewBars.swift")
+        expectEqual([sourceHas(menuStage, "IsolatedPreview(height: MenuBarPreviewBar<EmptyView>.totalHeight(reservesWidthLane: true)) {\nMenuBarPreviewBar(reservesWidthLane: true,"),
+                     isolated.contains("private final class IsolatedPreviewHostingView: QuietHostingView<AnyView>"),
+                     isolated.contains("view.sizingOptions = []"), isolated.contains("view.safeAreaRegions = []"),
+                     sourceHas(isolated, "IsolatedPreviewHost(content: content()).frame(height: height)")],
+                    Array(repeating: true, count: 5), "换句重排(契约): 菜单栏预览装在自己的托管视图里,高度定死,约束失效不往窗口根报")
+        expectEqual([sourceHas(bar, "private var stageHeight: CGFloat { Self.stageHeight(reservesWidthLane: reservesWidthLane) }"),
+                     sourceHas(bar, "stageHeight(reservesWidthLane: reservesWidthLane) + SectionPreviewMetrics.captionSpacing + SectionPreviewMetrics.captionHeight")],
+                    [true, true], "换句重排(契约): 定的那个高度跟预览自己排的是同一条算式")
+        // 环境值不穿过托管视图:设置窗口根上推下来的键漏转一个,预览里读到的就是默认值(比如窗口看不见时不停表)。
+        let root = sourceBody("struct SettingsView: View {", in: src("lyrimuse/SettingsView.swift"))
+        let pushed = root.components(separatedBy: "\n        .environment(\\.").dropFirst().map { String($0.prefix { $0 != "," }) }
+        expectEqual([pushed.contains("previewHostVisible"), pushed.count >= 5], [true, true], "换句重排(契约): 认得出设置窗口根上推的环境值")
+        expectEqual(pushed.filter { !isolated.contains(".environment(\\.\($0), outer.\($0))") }, [], "换句重排(契约): 设置窗口根上推的环境值都转交给隔开的预览")
+
+        let overlay = src("lyrimuse/UI/OverlayEditorStage.swift")
+        let stage = sourceBody("private func stage(stageWidth: CGFloat) -> some View {", in: overlay)
+        expectEqual([overlay.contains("@State private var measurements = OverlayStageMeasurements()"),
+                     sourceHas(stage, "let live = liveView\nreturn ZStack {"),
+                     sourceHas(stage, "OverlayMeasuredLayers(measurements: measurements) {\ninCardSlot { canvas(live, visibleWidth: visibleWidth) }"),
+                     overlay.components(separatedBy: "@ObservedObject var measurements: OverlayStageMeasurements").count == 2],
+                    Array(repeating: true, count: 4), "换句重算(契约): 悬浮歌词量回来的高度和各行矩形只让舞台上那几层重算,真视图在闭包外面建好")
+    }
+
+    do {
         print("\n== 设置排法: 分段小点 ==")
         expectEqual([SettingsTabMark.resolve(needsAttention: true, isOn: true), .resolve(needsAttention: true, isOn: false),
                      .resolve(needsAttention: false, isOn: true), .resolve(needsAttention: false, isOn: false)],
@@ -152,8 +179,8 @@ func runSettingsLayoutTests() {
 
         let window = src("lyrimuse/UI/LyricsWindowView.swift")
         expectEqual(sourceCount(window, "WindowPlayback(samplesWhenIdle: previewMode)"), 1, "示例歌(契约): 只有预览那份填示例歌,真窗口停播照旧是停播页")
-        // 示例值只许填进预览那份 WindowPlayback:别处一引用,就可能漏进播放状态、缓存、打卡或别的展示面。
-        let allowed: Set<String> = ["LyricsWindowView.swift", "LyricsWindowSample.swift", "LyricsWindowPreviewStage.swift"]
+        // 示例值只许填进预览那份 WindowPlayback 和实时活动的设置预览:别处一引用,就可能漏进播放状态、缓存、打卡或别的展示面。
+        let allowed: Set<String> = ["LyricsWindowView.swift", "LyricsWindowSample.swift", "LyricsWindowPreviewStage.swift", "LiveActivityPreviewStage.swift"]
         var strays: [String] = [], scanned = 0
         let app = sources.appendingPathComponent("lyrimuse")
         for case let url as URL in FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil) ?? .init()
@@ -165,7 +192,7 @@ func runSettingsLayoutTests() {
             }
         }
         expectEqual(scanned > 100, true, "示例歌(契约): 扫得到 App 源码(守卫没跑空)")
-        expectEqual(strays, [], "示例歌(契约): 示例歌只给歌词窗口预览用")
+        expectEqual(strays, [], "示例歌(契约): 示例歌只给设置里的预览用")
         let sample = src("lyrimuse/UI/LyricsWindowSample.swift")
         expectEqual(["PlaybackCoordinator.shared.", "UserDefaults", "FileManager", "EnrichCache"].filter { sample.contains($0) }, [],
                     "示例歌(契约): 造示例歌不碰播放状态、偏好和磁盘")
@@ -197,7 +224,7 @@ func runSettingsLayoutTests() {
             expectEqual(sourceHas(body, "subtitle: rows.showsAddress ? server.localURL.absoluteString : L10n.t(\"开启后可用\"))"), true,
                         "网页歌词设置(契约): \(name) 没开时地址写「开启后可用」")
             expectEqual(sourceHas(body, "} } WebLyricsProblemRow(server: server)"), true, "网页歌词设置(契约): \(name) 错误那一行不套在条件里")
-            expectEqual(sourceHas(body, "Toggle(\"\", isOn: $settings.\(lan)) }"), true, "网页歌词设置(契约): \(name) 局域网开关一直在")
+            expectEqual(sourceHas(body, "SettingsSwitch(isOn: $settings.\(lan)) }"), true, "网页歌词设置(契约): \(name) 局域网开关一直在")
         }
         expectEqual(sourceHas(sourceBody("struct OverlayObsSettingsRows: View {", in: card), "if rows.offersCopy { CopyLinkButton(url: server.localURL) }"), true,
                     "网页歌词设置(契约): OBS 地址的拷贝看 offersCopy")

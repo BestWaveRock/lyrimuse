@@ -38,6 +38,14 @@ func runFoobarTests() {
         let playing = MC.PlayingAnchor(track: "Lyrimuse格式测试|稻香 AAC", elapsed: 8.5, timestamp: micros(startTS),
                                        instant: Date(timeIntervalSince1970: startTS))
         expectEqual(stale(0.083117, at: 1_793_281_213.883, last: playing), false, "foobar 重报: 上一份不是开播锚点时不认")
+        // 自然连播:第一份锚点的位置就不是 0(实测 0.151972,0.543 秒后重报 0.163789)。
+        let advanced = MC.PlayingAnchor(track: "Lyrimuse格式测试|稻香 AAC", elapsed: 0.151972, timestamp: micros(startTS),
+                                        instant: Date(timeIntervalSince1970: startTS))
+        expectEqual([stale(0.163789, at: startTS + 0.543, last: advanced), stale(0.151972, at: startTS + 0.543, last: advanced)], [true, true],
+                    "foobar 重报: 自然连播第一份位置 0.15 秒,后一份同样不采信")
+        expectEqual([stale(0.05, at: startTS + 0.543, last: advanced), stale(0.2, at: startTS + 0.04, last: advanced),
+                     stale(0.2, at: startTS + 1.6, last: advanced)], [false, false, false],
+                    "foobar 重报: 自然连播之后位置往回走、起播点没往后挪、晚过 1.5 秒的是真锚点")
         expectEqual(stale(0.083117, at: 1_793_281_213.883, track: "Lyrimuse格式测试|稻香 FLAC"), false, "foobar 重报: 换了歌不认")
         expectEqual(MC.isFoobarArtworkRepublish(last: start, elapsed: 0, timestamp: micros(1_793_281_213.792), bundleID: foobar),
                     false, "foobar 重报: 位置为 0 的不归这条(归 republishesZeroAnchor 那条)")
@@ -129,7 +137,7 @@ func runFoobarTests() {
                     "foobar 音量: 四舍五入、越界夹住")
         expectEqual(MusicPlaybackController.supportsExtendedControls(.foobar2000), true, "foobar 顺序: 歌词窗口出随机、循环、音量")
         expectEqual(MusicPlaybackController.supportsRepeatOne(.foobar2000), true, "foobar 顺序: 有单曲循环")
-        expectEqual(PlaybackPlayer.foobar2000.accessibilityUse == .pressesPlayMode, true, "foobar 权限: 跟 reAMP 同一条说明")
+        expectEqual(PlaybackPlayer.foobar2000.accessibilityUse == .pressesPlayMode, true, "foobar 权限: 跟 Reamp 同一条说明")
         expectEqual(["Pause", "Play", "Next", "Previous", "Stop", "Random"].map { PMC.command(forMenuTitle: $0, player: .foobar2000)?.rawValue ?? "nil" },
                     ["toggle-play-pause", "nil", "next-track", "previous-track", "nil", "nil"],
                     "foobar 菜单: 播放 / 暂停只按 Pause(暂停着按也是接着放),Play 不认")

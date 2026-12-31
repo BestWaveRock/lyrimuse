@@ -24,6 +24,12 @@ import LyrimuseCoreBase
 /// 由 `slotWidth`(占位槽按下一句定宽)和调用方的落定窗管。实测与统计见 06 章决策 22、
 /// 06 章「宽度模式与占位」。
 public enum MenuBarSlotPolicy {
+    /// 状态项按钮要不要重新赋值。`contentChanged`:叠在按钮上的图层内容(或按钮自己要画的字)变了;后三个是按钮此刻的样子
+    /// 跟要画的是不是一回事(图是同一张、图文摆法对、不该有的标题还在不在)。全都没变才跳过。
+    public static func redrawsButton(contentChanged: Bool, sameImage: Bool, imageOnly: Bool, hasTitle: Bool) -> Bool {
+        contentChanged || !sameImage || !imageOnly || hasTitle
+    }
+
     /// 值得为它重建一次的最小收缩量。两句长度都接近上限的长句之间,亚像素级的差是常态(实测 0.31pt
     /// 的差也触发过一次整项重建),照样花掉一次配额、把下一句的几何推进静默窗。
     ///
@@ -151,6 +157,18 @@ public enum MenuBarSlotPolicy {
     ) -> CGFloat {
         guard twoRows else { return mainWidth }
         return min(maxWidth, secondaryKind != .nextLine ? max(mainWidth, secondaryWidth) : mainWidth)
+    }
+
+    /// 「菜单栏正中」那一格要多宽(不含图标与边距)。菜单栏本体和设置页预览共用。
+    ///
+    /// 双排时两行取宽,副行是「下一句」也算:那几扇窗口只盖住菜单栏中间的空地、不挪邻居,省宽度换不来什么,
+    /// 短句却会把下一句切掉一半。`fitsHoverControls`(「悬停显示播放控制」开着):至少放得下那三个键,
+    /// 不然短句上悬停没有反应。都不超过 `maxWidth`。见 06 章决策 148。
+    public static func centerWidth(
+        mainWidth: CGFloat, secondaryWidth: CGFloat, twoRows: Bool, fitsHoverControls: Bool, maxWidth: CGFloat
+    ) -> CGFloat {
+        let content = twoRows ? max(mainWidth, secondaryWidth) : mainWidth
+        return min(maxWidth, max(content, fitsHoverControls ? MenuBarHoverControls.minimumWidth : 0).rounded(.up))
     }
 
     /// 自适应槽位从整首的起步宽度起:`max(这一句, min(最大宽度, 起步宽度))`,比起步宽度宽的句子照旧撑宽。

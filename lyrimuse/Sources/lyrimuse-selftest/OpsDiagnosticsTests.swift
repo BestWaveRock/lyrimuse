@@ -640,6 +640,15 @@ func runOpsDiagnosticsTests() {
         expectEqual(ownName.count > 15, true, "引擎探针: 用来对照的进程名要比 pbi_comm 的 15 个字符长")
         expectEqual(EngineDaemonProbe.processName(pid: getpid()), ownName, "引擎探针: 读到的是完整进程名、没截成 15 个字符")
         expectEqual(EngineDaemonProbe.daemonPID(names: [ownName]) == nil, true, "引擎探针: 父进程不是 launchd 的同名进程不算")
+        var scans = 0
+        let resolve = { (last: Int32?, alive: Int32?) in
+            EngineDaemonProbe.resolve(last: last, stillDaemon: { $0 == alive }, scan: { scans += 1; return 77 })
+        }
+        expectEqual(resolve(42, 42), 42, "引擎探针: 上次认出的还在就用它")
+        expectEqual(scans, 0, "引擎探针: 上次认出的还在时不扫全机")
+        expectEqual(resolve(42, nil), 77, "引擎探针: 上次那个不是引擎了要重扫")
+        expectEqual(resolve(nil, nil), 77, "引擎探针: 没认出过要扫")
+        expectEqual(scans, 2, "引擎探针: 重扫的次数")
         let engineNames = LyrimuseIdentity.engineProcessNames
         expectEqual(EngineDaemonProbe.isDaemon(ppid: 1, name: "lyrimuse-engine", names: engineNames), true, "引擎探针: launchd 起的引擎认得出")
         expectEqual(EngineDaemonProbe.isDaemon(ppid: 1, name: "collector", names: engineNames), true, "引擎探针: 旧名的引擎也认得出")
@@ -1723,8 +1732,8 @@ func runOpsDiagnosticsTests() {
                     "常驻内存(契约): 冷启动那次整份解析按映射读 —— 读进堆的话每解一次多一份几十 MB 的拷贝")
         expectEqual(sourceBytes(reader, contain: "FileIO.read(url, options: .mappedIfSafe)"), true,
                     "常驻内存(契约): 后台整份解析按映射读")
-        expectEqual(sourceHas(build, "<key>LSEnvironment</key>\n    <dict>\n        <key>MallocLargeCache</key>\n        <string>0</string>"), true,
-                    "常驻内存(契约): Info.plist 关掉 malloc 的大块缓存 —— 不关的话解完索引释放的大块攒着算进占用")
+        expectEqual(sourceHas(build, "<key>LSEnvironment</key>\n    <dict>\n        <key>MallocLargeCache</key>\n        <string>0</string>\n        <key>MallocSpaceEfficient</key>\n        <string>1</string>"), true,
+                    "常驻内存(契约): Info.plist 让 malloc 按省内存的方式分配,并关掉 malloc 的大块缓存 —— 不关的话解完索引释放的大块攒着算进占用")
     }
 
     // ---- 缓存索引整份重解的节奏(15 章决策 23)----
@@ -1775,6 +1784,21 @@ func runOpsDiagnosticsTests() {
         expectEqual(EnrichCacheReader.betterEntry(leanWith, leanWithout, "b", "a"), true,
                     "主歌词不常驻: 精简条目没解主歌词,宽松胜者照样是有词的那条(同引擎 betterEnrichEntry)")
 
+        // 稀有字段拆在按需建的小对象里(15 章决策 222):单独出现时也要读得出来,名单跟解码那几行一个不差。
+        let lone = entry(#"{"cover_url":"https://a/b.jpg","motion_cover_for":"https://a/b.jpg","soda_url":"https://s/1"}"#)
+        expectEqual([lone.sodaURL, lone.motionCoverFor, lone.kkboxURL], ["https://s/1", "https://a/b.jpg", nil],
+                    "稀有字段: 条目里只有一个稀有字段也读得出来,没有的照旧是 nil")
+        expectEqual([entry(#"{"motion_cover_for":"x"}"#).motionCoverFor, entry(#"{"cover_url":"y"}"#).motionCoverFor], ["x", nil],
+                    "稀有字段: 动态封面的归属地址跟封面不同或没有时照原样")
+        let core = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("LyrimuseCore")
+        if let reader = try? String(contentsOf: core.appendingPathComponent("Local/EnrichCacheReader.swift"), encoding: .utf8) {
+            let rare = sourceBody("private final class Rare: Sendable", in: reader).components(separatedBy: "init(_ c:")
+            let decoded = Set((rare.last ?? "").matches(of: #/forKey: \.(\w+)\)/#).map { String($0.output.1) })
+            let listed = Set((rare.first?.components(separatedBy: "static let keys").last ?? "").matches(of: #/\.(\w+)/#).map { String($0.output.1) })
+            expectEqual(decoded.isEmpty, false, "稀有字段(契约): 找得到解码那几行")
+            expectEqual(decoded.symmetricDifference(listed).sorted(), [], "稀有字段(契约): keys 跟解码的字段一个不差")
+        }
+
         let lrcHans = """
         [00:00.50]作词 : 方大同
         [00:12.10]我在黑洞里 找不到出口
@@ -1806,17 +1830,21 @@ func runOpsDiagnosticsTests() {
                     "主歌词不常驻: E2 从正文引用取正文,推出的别名跟直接给原文一样")
         expectEqual(Set(asked), Set(refs[0...1]), "主歌词不常驻: E2 只读真进入比对的那几份正文")
         asked.removeAll()
-        var second = A.StoredBodies(remembered: first.used) { ref in asked.append(ref); return texts[ref] }
+        var second = A.StoredBodies(remembered: first.settled()) { ref in asked.append(ref); return texts[ref] }
         expectEqual(A.derive(inputs, storedBody: { second.body(for: $0) }), ["方大同": ["blackhole": "黑洞里"]],
                     "主歌词不常驻: 带着上一轮剥好的正文再推一次,结果不变")
         expectEqual(asked.isEmpty && second.loads == 0 && first.loads == 2, true,
                     "主歌词不常驻: 上一轮剥好的正文这一轮直接用,不再读盘")
-        expectEqual(Set(second.used.keys), Set(refs[0...1]), "主歌词不常驻: 带到下一轮的只有这一轮用到的那几份")
-        var third = A.StoredBodies(remembered: second.used) { _ in lrcHant }
+        expectEqual(second.settled(), first.settled(), "主歌词不常驻: 这一轮用到的跟上一轮一样,带到下一轮的也一样")
+        var part = A.StoredBodies(remembered: first.settled()) { texts[$0] }
+        _ = [part.body(for: refs[1]), part.body(for: refs[2])]
+        expectEqual(Set(part.settled().dictionary.keys), ["2|方大同|黑洞里|", "3|陶喆|Melody|"],
+                    "主歌词不常驻: 带到下一轮的只有这一轮用到的那几份")
+        var third = A.StoredBodies(remembered: second.settled()) { _ in lrcHant }
         _ = third.body(for: A.LyricsRef(key: refs[1].key, crc: 9))
         expectEqual(third.loads, 1, "主歌词不常驻: 正文变了(body_crc 不同)就重新读")
         var missing = A.StoredBodies(remembered: [:]) { _ in nil }
-        expectEqual(missing.body(for: refs[0]) == nil && missing.used.isEmpty, true,
+        expectEqual(missing.body(for: refs[0]) == nil && missing.settled().count == 0, true,
                     "主歌词不常驻: 正文小文件读不到,那一份不参与比对")
 
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -1848,22 +1876,36 @@ func runOpsDiagnosticsTests() {
         let a = #"{"x|1|a":{"lyrics":"l","body_crc":5,"cover_url":"c1","duration_secs":100},"x|2|a":{"cover_url":"c2","spotify_url":"s"},"# +
             #""x|3|a":{"duration_secs":200},"y\u0026z|4|":{"ts":1}}"#
         let base = EnrichIndexDiff.full(data(a))
-        expectEqual(base?.fingerprints != nil, true, "增量采纳: 基线整份解码并算出校验值表")
-        if let base, let baseFP = base.fingerprints {
+        expectEqual(base?.entries.hasSums, true, "增量采纳: 基线整份解码并算出校验值表")
+        if let base {
         let b = #"{"x|1|a":{"body_crc":5,"cover_url":"c1","duration_secs":100},"x|2|a":{"cover_url":"c2","spotify_url":"s2"},"# +
             #""y\u0026z|4|":{"ts":1},"x|5|a":{"ts":3}}"#
-        let inc = EnrichIndexDiff.incremental(data(b), entries: base.entries, fingerprints: baseFP)
+        let inc = EnrichIndexDiff.incremental(data(b), entries: base.entries)
         let full = EnrichIndexDiff.full(data(b))
+        // 每条一批跟全部一批结果一样;哪条解不开、有重名的 key 就整个不给,由调用方整份解。
+        for size in [1, 90, 1 << 19] {
+            let parts = EnrichIndexDiff.decodeInBatches(data(b), batchBytes: size)
+            expectEqual(parts.map { Set($0.keys) }, ["x|1|a", "x|2|a", "y&z|4|", "x|5|a"], "分批解码: 每批 \(size) 字节,条目一条不少")
+            expectEqual(parts?.fingerprints != nil && parts?.fingerprints == EnrichIndexDiff.fingerprints(of: data(b)), true,
+                        "分批解码: 每批 \(size) 字节,校验值表跟单独算的一样")
+            expectEqual(parts?["x|2|a"]?.coverURL, "c2", "分批解码: 每批 \(size) 字节,内容对得上")
+        }
+        for bad in [#"{"a":{"ts":1},"b":{"ts":"x"}}"#, #"{"a":{"ts":1},"a":{"ts":2}}"#, #"{"a":{"ts":1}"#] {
+            expectEqual(EnrichIndexDiff.decodeInBatches(data(bad), batchBytes: 1) == nil, true, "分批解码: \(bad) 整个不给")
+        }
+        expectEqual(EnrichIndexDiff.decodeInBatches(data("{}"))?.count, 0, "分批解码: 空库给空的一份")
         expectEqual(inc?.changedKeys, ["x|1|a", "x|2|a", "x|3|a", "x|5|a"], "增量采纳: 改了 / 新增 / 删掉的 key 都认出来")
-        expectEqual(inc?.fingerprints != nil && inc?.fingerprints == full?.fingerprints, true,
+        expectEqual(inc?.entries.fingerprints != nil && inc?.entries.fingerprints == full?.entries.fingerprints, true,
                     "增量采纳: 校验值表跟整份解码算出来的一样")
         expectEqual(inc.map { Set($0.entries.keys) }, full.map { Set($0.entries.keys) }, "增量采纳: 条目集合跟整份解码一样")
-        expectEqual(inc?.entries["y&z|4|"] === base.entries["y&z|4|"], true, "增量采纳: 没变的条目沿用原来那个实例,不重新解")
+        expectEqual(inc?.entries.deltaCount, 3, "增量采纳: 只重新解了改的和新增的那几条,没变的沿用原来那张表")
+        expectEqual(inc?.entries["y&z|4|"] != nil, true, "增量采纳: 没变的条目读得到")
+        expectEqual(inc?.entries["x|3|a"] == nil, true, "增量采纳: 删掉的条目查不到")
         expectEqual(inc?.entries["x|1|a"]?.hasLyrics, false, "增量采纳: 变了的条目按新的一版解")
         expectEqual(inc.map { [$0.derivedInputsChanged, $0.aliasInputsChanged] }, [true, true], "增量采纳: 有增删时派生索引和别名表都要重建")
 
         func onlyChange(_ from: String, _ to: String) -> EnrichIndexDiff.Refresh? {
-            EnrichIndexDiff.incremental(data(a.replacingOccurrences(of: from, with: to)), entries: base.entries, fingerprints: baseFP)
+            EnrichIndexDiff.incremental(data(a.replacingOccurrences(of: from, with: to)), entries: base.entries)
         }
         let spotify = onlyChange(#""spotify_url":"s""#, #""spotify_url":"s9""#)
         expectEqual(spotify.map { [$0.derivedInputsChanged, $0.aliasInputsChanged] }, [false, false],
@@ -1880,16 +1922,16 @@ func runOpsDiagnosticsTests() {
         let apple = onlyChange(#""spotify_url":"s""#, #""spotify_url":"s","apple_music_url":"https://music.apple.com/cn/album/x/1?i=2""#)
         expectEqual(apple.map { [$0.derivedInputsChanged, $0.aliasInputsChanged] }, [false, true],
                     "增量采纳: Apple 链接变了,只作废别名表(同专辑不同歌曲 id 的否决看它)")
-        expectEqual(EnrichIndexDiff.refresh(data(#"{"a":"#), entries: base.entries, fingerprints: baseFP) == nil, true,
+        expectEqual(EnrichIndexDiff.refresh(data(#"{"a":"#), entries: base.entries) == nil, true,
                     "增量采纳: 新的一版切不开、整份也解不开 → nil,保留旧缓存")
-        expectEqual(EnrichIndexDiff.refresh(data(b), entries: nil, fingerprints: nil).map { $0.changedKeys == nil }, true,
+        expectEqual(EnrichIndexDiff.refresh(data(b), entries: nil).map { $0.changedKeys == nil }, true,
                     "增量采纳: 没有上一版就整份解")
         }
 
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let reader = (try? String(contentsOf: sources.appendingPathComponent("LyrimuseCore/Local/EnrichCacheReader.swift"),
                                   encoding: .utf8)) ?? ""
-        expectEqual(sourceBytes(reader, contain: "EnrichIndexDiff.refresh($0, entries: base.entries, fingerprints: base.fingerprints)"),
+        expectEqual(sourceBytes(reader, contain: "EnrichIndexDiff.refresh($0, entries: base.entries)"),
                     true, "增量采纳(契约): 后台刷新先试增量")
         expectEqual(sourceBytes(reader, contain: "if refresh.changedKeys != nil, contentGeneration != base.generation { return }"), true,
                     "增量采纳(契约): 增量结果回主线程时换过代就作废")

@@ -4,7 +4,7 @@
 
 [English](feature-list.md) · [简体中文](feature-list.zh-CN.md) · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · [Español](feature-list.es.md) · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · [Italiano](feature-list.it.md) · [Português (Brasil)](feature-list.pt-BR.md) · [Tiếng Việt](feature-list.vi.md) · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · Türkçe · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse, kelime kelime eşzamanlı şarkı sözleri için açık kaynaklı (GPL-3.0) bir Mac uygulamasıdır; Apple Silicon ve Intel işlemcili Mac’lerde macOS 14 veya sonraki sürümlerde çalışır. Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC ile tarayıcıda çalan YouTube Music veya Spotify Web için şarkı sözlerini gösterir: masaüstünde yüzen, çentiğin yanında, menü çubuğunda, Touch Bar’da veya tam sayfa bir şarkı sözü penceresinde; çeviri ve telaffuzla birlikte (pinyin, Kantonca Jyutping, Güney Min Tâi-lô, Japonca romaji, Korece Latin harfleriyle yazım). Last.fm ve ListenBrainz’e skroplar, çaldığınız parçayı Discord’da gösterebilir. Arayüz dilleri: İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Japonca, Korece, İspanyolca, Fransızca, Almanca, İtalyanca, Brezilya Portekizcesi, Vietnamca, Rusça, Ukraynaca, Tayca, Türkçe ve Hintçe.
+Lyrimuse, kelime kelime eşzamanlı şarkı sözleri için açık kaynaklı (GPL-3.0) bir Mac uygulamasıdır; Apple Silicon ve Intel işlemcili Mac’lerde macOS 14 veya sonraki sürümlerde çalışır. Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC ile tarayıcıda çalan YouTube Music veya Spotify Web için şarkı sözlerini gösterir: masaüstünde yüzen, çentiğin yanında, menü çubuğunda, Touch Bar’da veya tam sayfa bir şarkı sözü penceresinde; çeviri ve telaffuzla birlikte (pinyin, Kantonca Jyutping, Güney Min Tâi-lô, Japonca romaji, Korece Latin harfleriyle yazım). Last.fm ve ListenBrainz’e skroplar, çaldığınız parçayı Discord’da gösterebilir. Arayüz dilleri: İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Japonca, Korece, İspanyolca, Fransızca, Almanca, İtalyanca, Brezilya Portekizcesi, Vietnamca, Rusça, Ukraynaca, Tayca, Türkçe ve Hintçe.
 
 Lyrimuse’un tüm özellikleri burada: her birinin ne yaptığı, ayarlarda nerede olduğu ve yüklendikten sonra açık olup olmadığı; sonda Ayarlar penceresindeki tüm ayarlar listelenir. Liste kaynak kodla birlikte tutulur ve her değişiklikte güncellenir.
 
@@ -42,6 +42,7 @@ Bu özellikler yüklendikten sonra kapalıdır. Önce ayarlardan açın (bazıla
 | [Menü çubuğu sözleri](#feature-menu-bar-lyrics) | Ayarlar › Şarkı Sözü Görünümü › Menü Çubuğu › Menü Çubuğu Sözleri |
 | [Touch Bar sözleri](#feature-touch-bar-lyrics) | Ayarlar › Şarkı Sözü Görünümü › Touch Bar › Touch Bar Sözleri |
 | [Yazarken Touch Bar kenara çekilir](#feature-touch-bar-collapse-while-typing) | Ayarlar › Şarkı Sözü Görünümü › Touch Bar › Davranış › Yazarken Daralt |
+| [Seçili uygulamalarda Touch Bar kenara çekilir](#feature-touch-bar-collapse-in-apps) | Ayarlar › Şarkı Sözü Görünümü › Touch Bar › Davranış › Seçili Uygulamalarda Daralt |
 | [Şarkı sözü penceresinde HDR vurgusu](#feature-lyrics-window-hdr) | Ayarlar › Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Renk › HDR Vurgusu |
 | [Mini pencere duraklatıldığında veya tam ekranda gizlenir](#feature-mini-window-auto-hide) | Ayarlar › Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Davranış › Duraklatınca Gizle |
 | [Spotify Canvas arka planı](#feature-spotify-canvas) | Ayarlar › Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Arka Plan › Spotify Canvas |
@@ -143,7 +144,7 @@ Bir ses dosyası koca bir albüm veya derleme içerdiğinde Lyrimuse önce Apple
 
 ### Çalarınızın kaydettiği şarkı sözlerini kullanma
 
-Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music ve Any Listen’in bu Mac’e zaten kaydettiği şarkı sözleri doğrudan kullanılabilir: çaların gösterdiği sürümün aynısı, üstelik daha hızlı (Apple Music ve Spotify’da yalnızca çaların sözlerini gösterdiği parçalar için). QQ Music, QQ istemcisinin yerel önbelleğindeki sözcük sözcük şarkı sözlerini okur. NetEase Cloud Music’te parça, çaların yerel arşivinden tanınır; böylece tam o sürüm arama yapılmadan alınır. reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA ve VLC’de, ayrıca Apple Music, LX Music, Any Listen veya Spotube arşivinizden ya da yerel listenizden yerel bir dosya çaldığında, çalan dosyanın içindeki şarkı sözleri veya aynı adlı .lrc dosyası kullanılır. QQ Music, Kuwo, NetEase Cloud Music ve Kugou için Sistem Ayarları’nda Lyrimuse’a Tam Disk Erişimi verilmesi gerekir; verilmezse şarkı sözleri yine çevrimiçi bulunur.
+Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music ve Any Listen’in bu Mac’e zaten kaydettiği şarkı sözleri doğrudan kullanılabilir: çaların gösterdiği sürümün aynısı, üstelik daha hızlı (Apple Music ve Spotify’da yalnızca çaların sözlerini gösterdiği parçalar için). QQ Music, QQ istemcisinin yerel önbelleğindeki sözcük sözcük şarkı sözlerini okur. NetEase Cloud Music’te parça, çaların yerel arşivinden tanınır; böylece tam o sürüm arama yapılmadan alınır. Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA ve VLC’de, ayrıca Apple Music, LX Music, Any Listen veya Spotube arşivinizden ya da yerel listenizden yerel bir dosya çaldığında, çalan dosyanın içindeki şarkı sözleri veya aynı adlı .lrc dosyası kullanılır. QQ Music, Kuwo, NetEase Cloud Music ve Kugou için Sistem Ayarları’nda Lyrimuse’a Tam Disk Erişimi verilmesi gerekir; verilmezse şarkı sözleri yine çevrimiçi bulunur.
 
 - Saptanmış olarak kapalı
 - Ayarlar: Çalar › İzinler ve Hizmetler › Tam Disk Erişimi
@@ -359,10 +360,23 @@ Ekranın üstünde, çentiğin yanında Dynamic Island tarzında bir kapsül; ç
 
 ### Canlı Etkinlikler
 
-Kapak ve geçerli satır, macOS Canlı Etkinliği olarak görünür: Dynamic Island’ı olan MacBook Pro modellerinde Dynamic Island’da, diğer Mac’lerde menü çubuğundaki bir kapsülde. Sözcükler söylendikçe aydınlanır. Tıklayınca parça adını, sanatçıyı, geçerli satırı ve ilerlemeyi gösteren bir kart açılır. 30 saniye duraklatılınca kaybolur. macOS 27.3 veya sonrası ve Apple Silicon işlemcili bir Mac gerekir.
+Kapak ve geçerli satır, macOS Canlı Etkinliği olarak görünür: Dynamic Island’ı olan MacBook Pro modellerinde Dynamic Island’da, diğer Mac’lerde menü çubuğundaki bir kapsülde. Sözcükler söylendikçe aydınlanır. Tıklayınca parça adını, sanatçıyı, geçerli satırı ve ilerlemeyi gösteren bir kart açılır. Kartın üç stili vardır ve nelerin görüneceğini siz seçersiniz. Kapsülün her iki yanında kapak, hareketli ses dalgası, sözler, parça adı ve sanatçı ya da süre gösterilebilir. 30 saniye duraklatılınca kaybolur. macOS 27.3 veya sonrası ve Apple Silicon işlemcili bir Mac gerekir.
 
 - Saptanmış olarak kapalı
 - Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Canlı Etkinlikler
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Stil
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Satır Sayısı
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › İkinci Satır
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Kapak
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Parça Adı ve Sanatçı
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Şarkı Sözleri
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Kapak Renkleri
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › İlerleme Çubuğu
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği › Süre
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Menü Çubuğu Kapsülü
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Menü Çubuğu Kapsülü › Sol
+- Ayarlar: Şarkı Sözü Görünümü › Canlı Etkinlikler › Menü Çubuğu Kapsülü › Sağ
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ Touch Bar’lı bir MacBook Pro’da geçerli satır söylendikçe kayar; isters
 
 - Saptanmış olarak kapalı
 - Ayarlar: Şarkı Sözü Görünümü › Touch Bar › Davranış › Yazarken Daralt
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### Seçili uygulamalarda Touch Bar kenara çekilir
+
+Video oynatıcı gibi uygulamaları seçin; bunlardan birine geçince Touch Bar sözleri daralır ve uygulamanın kendi Touch Bar’ı görünür, başka uygulamaya geçince yeniden genişler.
+
+- Saptanmış olarak kapalı
+- Ayarlar: Şarkı Sözü Görünümü › Touch Bar › Davranış › Seçili Uygulamalarda Daralt
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Yüzen sözleri yerine kilitleyin ya da sürüklemeden önce uzun basmayı zorun
 
 ### Üzerine gelince denetimler
 
-Yüzen sözlerin üzerine gelince bir sıra hızlı düğme belirir. Menü çubuğu sözleri de üzerine gelince oynatma denetimlerini gösterebilir. Yüzen sözlerin denetimleri temanın renklerini kullanabilir.
+Yüzen sözlerin üzerine gelince bir sıra hızlı düğme belirir. Menü çubuğu sözleri de üzerine gelince oynatma denetimlerini gösterebilir. Yüzen sözlerin denetimleri temanın renklerini kullanabilir. Yüzen sözlerde yalnızca düğmelerin üzerine gelince de görünebilir.
 
 - Saptanmış olarak açık
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Davranış › Üzerine Gelince Denetimleri Göster
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Davranış › Denetim Tetikleme Alanı
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Renk › Denetimleri Temaya Uydur
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Davranış › Üzerine Gelince Denetimleri Göster
 - Ayarlar: Şarkı Sözü Görünümü › Menü Çubuğu › Davranış › Üzerine Gelince Denetimleri Göster
@@ -719,7 +743,7 @@ Web tarayıcısında şarkı sözleri. “Tarayıcıda Şarkı Sözleri” şark
 
 ### 31 çalar; birkaçını seçin veya otomatik algılayın
 
-Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, Winamp tarzı reAMP, kayıpsız ve yüksek çözünürlüklü yerel çalar VOX, neredeyse her biçimi çalan ücretsiz yerel çalar Pine Player, Windows’tan taşınan klasik yerel çalar foobar2000, chiptune ve tracker biçimlerini de çalan açık kaynaklı yerel çalar Cog, büyük arşivler için yapılmış yerel çalar Swinsian, Plex’in kendi sunucunuz için müzik çaları Plexamp, yerel dosyaları çalan ve eklentilerle başka kaynaklar ekleyen açık kaynaklı MyGo Music, odyofillere yönelik yüksek çözünürlüklü çalar Audirvana, profesyonel DJ’lerin sık kullandığı DJ yazılımı Serato DJ, mpv tabanlı açık kaynaklı medya oynatıcı IINA, VideoLAN’ın açık kaynaklı medya oynatıcısı VLC, YouTube Music uygulaması Kaset, açık kaynaklı YouTube Music masaüstü uygulaması Pear Desktop, Rust ile yazılmış yerel YouTube Music istemcisi Aeri (eski adıyla ytm-rs), kataloğunu eklentilerden alan açık kaynaklı müzik istemcisi Spotube, sesli kitaplar için WeRead ve macOS’te yerleşik Apple Podcasts (bölümler şarkı sayılmaz, ama Podcasts bir bölümün dökümünü önbelleğe almışsa kelime kelime gösterilir). Aynı anda birkaçını seçin ya da macOS’in Şu An Çalınan olarak gösterdiğini izlemesi için otomatikte bırakın. Apple Music radyosu da çalışır; program sunucusu konuşurken istasyon adını ve logosunu gösterir. Spotify podcast bölümlerinde bölüm adı, program adı ve kapak gösterilir; Spotify’da eşzamanlı döküm varsa kelime kelime gösterilir.
+Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, Winamp tarzı Reamp, kayıpsız ve yüksek çözünürlüklü yerel çalar VOX, neredeyse her biçimi çalan ücretsiz yerel çalar Pine Player, Windows’tan taşınan klasik yerel çalar foobar2000, chiptune ve tracker biçimlerini de çalan açık kaynaklı yerel çalar Cog, büyük arşivler için yapılmış yerel çalar Swinsian, Plex’in kendi sunucunuz için müzik çaları Plexamp, yerel dosyaları çalan ve eklentilerle başka kaynaklar ekleyen açık kaynaklı MyGo Music, odyofillere yönelik yüksek çözünürlüklü çalar Audirvana, profesyonel DJ’lerin sık kullandığı DJ yazılımı Serato DJ, mpv tabanlı açık kaynaklı medya oynatıcı IINA, VideoLAN’ın açık kaynaklı medya oynatıcısı VLC, YouTube Music uygulaması Kaset, açık kaynaklı YouTube Music masaüstü uygulaması Pear Desktop, Rust ile yazılmış yerel YouTube Music istemcisi Aeri (eski adıyla ytm-rs), kataloğunu eklentilerden alan açık kaynaklı müzik istemcisi Spotube, sesli kitaplar için WeRead ve macOS’te yerleşik Apple Podcasts (bölümler şarkı sayılmaz, ama Podcasts bir bölümün dökümünü önbelleğe almışsa kelime kelime gösterilir). Aynı anda birkaçını seçin ya da macOS’in Şu An Çalınan olarak gösterdiğini izlemesi için otomatikte bırakın. Apple Music radyosu da çalışır; program sunucusu konuşurken istasyon adını ve logosunu gösterir. Spotify podcast bölümlerinde bölüm adı, program adı ve kapak gösterilir; Spotify’da eşzamanlı döküm varsa kelime kelime gösterilir.
 
 - Ayarlar: Çalar › Müzik Uygulamaları
 - Ayarlar: Çalar › Müzik Uygulamaları › Algılanacak sürümleri seç
@@ -757,7 +781,7 @@ Listede olmayan çalarlar Uygulamalar klasöründen eklenebilir; Lyrimuse tanım
 
 ### İzinler, yalnızca gerektiği yerde
 
-Apple Music, Spotify, Kaset, VOX, Swinsian ve Audirvana’da çalanı okumak için Otomasyon izni gerekir. QQ Music, Kuwo, NetEase Cloud Music ve Kugou’da kaydedilmiş şarkı sözleri ve çalma sıraları için, Soda Music, VOX ve Cog’da ise çalma sıraları için Tam Disk Erişimi gerekir; Kuwo bu izni favorileri ve yerel kapakları için de kullanır. Apple Podcasts bu izni bölüm dökümlerini kelime kelime göstermek için kullanır. StreetVoice bu izni şarkı süreleri, şarkı sözleri ve şarkı sayfaları için kullanır. Amazon Music, Pine Player, Cog ve IINA’da ilerleme kalibrasyonu, Pine Player’ın çalma listesi; QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, reAMP, Pine Player, foobar2000, Cog, Any Listen ve IINA’da karıştırma, yineleme ve beğenme düğmeleri; foobar2000 ve Cog’da ses yüksekliği ve başka bir uygulama Şu An Çalınan’ı tutarken QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen ve IINA’da çalma düğmeleri için Erişilebilirlik gerekir. Web çalarlar için tarayıcıda Otomasyon izni ve tarayıcının “Apple Olayları’ndan JavaScript’e izin ver” seçeneği gerekir. Firefox ve Firefox tabanlı tarayıcılarda bunların ikisi de gerekmez, Lyrimuse uzantısı yeterlidir. Serato DJ ilk kullanımda Yerel Ağ erişimi ister. Pear Desktop’ta API sunucusunu açıp İzin Ver’e tıkladığınızda Lyrimuse müzik videolarını ve podcast’leri ayırt eder, sıradaki birkaç şarkının sözlerini önceden hazırlar. Aeri ayarlarında Bağlantılar altında Stream Deck’i açtığınızda Lyrimuse karıştırma, yineleme, beğenme ve ses yüksekliğini okur ve değiştirir, zamanlama da daha doğru olur. Diğer çalarlar hiçbir şey gerektirmez. Ayarlar her birinin güncel durumunu gösterir. VLC, Otomasyon iznini yalnızca ses düzeyi ve Şu An Çalınan başka bir uygulamadayken oynatma düğmeleri için kullanır. VLC’nin karıştırma ve yineleme düğmeleri ile sonraki sözleri hazırlamak için çalma listesinin okunması yalnızca Lyrimuse’un Erişilebilirlik izni zaten varsa çalışır.
+Apple Music, Spotify, Kaset, VOX, Swinsian ve Audirvana’da çalanı okumak için Otomasyon izni gerekir. QQ Music, Kuwo, NetEase Cloud Music ve Kugou’da kaydedilmiş şarkı sözleri ve çalma sıraları için, Soda Music, VOX ve Cog’da ise çalma sıraları için Tam Disk Erişimi gerekir; Kuwo bu izni favorileri ve yerel kapakları için de kullanır. Apple Podcasts bu izni bölüm dökümlerini kelime kelime göstermek için kullanır. StreetVoice bu izni şarkı süreleri, şarkı sözleri ve şarkı sayfaları için kullanır. Amazon Music, Pine Player, Cog ve IINA’da ilerleme kalibrasyonu, Pine Player’ın çalma listesi; QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, Reamp, Pine Player, foobar2000, Cog, Any Listen ve IINA’da karıştırma, yineleme ve beğenme düğmeleri; foobar2000 ve Cog’da ses yüksekliği ve başka bir uygulama Şu An Çalınan’ı tutarken QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen ve IINA’da çalma düğmeleri için Erişilebilirlik gerekir. Web çalarlar için tarayıcıda Otomasyon izni ve tarayıcının “Apple Olayları’ndan JavaScript’e izin ver” seçeneği gerekir. Firefox ve Firefox tabanlı tarayıcılarda bunların ikisi de gerekmez, Lyrimuse uzantısı yeterlidir. Serato DJ ilk kullanımda Yerel Ağ erişimi ister. Pear Desktop’ta API sunucusunu açıp İzin Ver’e tıkladığınızda Lyrimuse müzik videolarını ve podcast’leri ayırt eder, sıradaki birkaç şarkının sözlerini önceden hazırlar. Aeri ayarlarında Bağlantılar altında Stream Deck’i açtığınızda Lyrimuse karıştırma, yineleme, beğenme ve ses yüksekliğini okur ve değiştirir, zamanlama da daha doğru olur. Diğer çalarlar hiçbir şey gerektirmez. Ayarlar her birinin güncel durumunu gösterir. VLC, Otomasyon iznini yalnızca ses düzeyi ve Şu An Çalınan başka bir uygulamadayken oynatma düğmeleri için kullanır. VLC’nin karıştırma ve yineleme düğmeleri ile sonraki sözleri hazırlamak için çalma listesinin okunması yalnızca Lyrimuse’un Erişilebilirlik izni zaten varsa çalışır.
 
 - Ayarlar: Çalar › İzinler ve Hizmetler › Otomasyon İzni
 - Ayarlar: Çalar › İzinler ve Hizmetler › Tam Disk Erişimi
@@ -769,7 +793,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian ve Audirvana’da çalanı okumak iç
 
 ### Oynatma denetimleri ve sarma
 
-Şarkı sözü penceresinden veya genişletilmiş çentikten çalın, duraklatın, parça atlayın ve ilerleme çubuğunu sürükleyin. Karıştırma, yineleme, beğenme ve ses yüksekliği çalara bağlıdır: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC ve tarayıcıdaki YouTube Music bunların bir kısmını ya da tümünü destekler; NetEase Cloud Music, Kugou Music, Soda Music, LX Music ve MyGo Music’te beğenme vardır, LX Music’te ayrıca kendi ayarlarında Open API açılınca ses yüksekliği de vardır. Çalma, duraklatma, parça atlama ve beğenmeye sistem genelinde klavye kestirmeleri atanabilir. Tarayıcıdaki bir video gibi başka bir şey Şu An Çalınan’ı tutarken QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen ve IINA’da çalma, duraklatma ve parça atlama bu çalarların kendi menüleri veya çalma çubuğu üzerinden yapılır ve sarma kullanılamaz. VLC’de bunlar onun AppleScript’i üzerinden gider.
+Şarkı sözü penceresinden veya genişletilmiş çentikten çalın, duraklatın, parça atlayın ve ilerleme çubuğunu sürükleyin. Karıştırma, yineleme, beğenme ve ses yüksekliği çalara bağlıdır: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC ve tarayıcıdaki YouTube Music bunların bir kısmını ya da tümünü destekler; NetEase Cloud Music, Kugou Music, Soda Music, LX Music ve MyGo Music’te beğenme vardır, LX Music’te ayrıca kendi ayarlarında Open API açılınca ses yüksekliği de vardır. Çalma, duraklatma, parça atlama ve beğenmeye sistem genelinde klavye kestirmeleri atanabilir. Tarayıcıdaki bir video gibi başka bir şey Şu An Çalınan’ı tutarken QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen ve IINA’da çalma, duraklatma ve parça atlama bu çalarların kendi menüleri veya çalma çubuğu üzerinden yapılır ve sarma kullanılamaz. VLC’de bunlar onun AppleScript’i üzerinden gider.
 
 - Ayarlar: Şarkı Sözü Görünümü › Çentik › Genişletildiğinde › Denetimleri Göster
 - Ayarlar: Klavye Kestirmeleri › Çal/Duraklat
@@ -1095,7 +1119,7 @@ Neyin önce düzeltileceğine karar vermek için günde en fazla bir kez sürüm
 
 ## Tüm Ayarlar
 
-Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 408. Bir ayara hemen gitmek için adını kenar çubuğunun üstündeki arama alanına yazın.
+Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 424. Bir ayara hemen gitmek için adını kenar çubuğunun üstündeki arama alanına yazın.
 
 ### Şarkı Sözleri › Kaynak
 
@@ -1245,6 +1269,7 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 408. Bir ayara 
 - **Üzerine Gelince Soldur**
 - **Üzerine Gelince Opaklık**
 - **Üzerine Gelince Denetimleri Göster**
+- **Denetim Tetikleme Alanı**
 - **Ekran Resimlerinde Gizle**
 - **Duraklatınca Gizle**
 - **Söz Yoksa Gizle**
@@ -1380,6 +1405,26 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 408. Bir ayara 
 ### Şarkı Sözü Görünümü › Canlı Etkinlikler
 
 - **Canlı Etkinlikler**: Sözler Dynamic Island’da, Dynamic Island olmayan Mac’lerde menü çubuğunda görünür
+- **Stil**
+- **Kart İçeriği**
+- **Menü Çubuğu Kapsülü**
+
+### Şarkı Sözü Görünümü › Canlı Etkinlikler › Kart İçeriği
+
+- **Satır Sayısı**
+- **İkinci Satır**
+- **Kapak**
+- **Parça Adı ve Sanatçı**
+- **Şarkı Sözleri**
+- **Kapak Renkleri**
+- **İlerleme Çubuğu**
+- **Süre**
+
+### Şarkı Sözü Görünümü › Canlı Etkinlikler › Menü Çubuğu Kapsülü
+
+- **Sol**
+- **Sağ**
+- **Genişlik**
 
 ### Şarkı Sözü Görünümü › Touch Bar
 
@@ -1396,14 +1441,14 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 408. Bir ayara 
 ### Şarkı Sözü Görünümü › Touch Bar › Yerleşim
 
 - **Hizalama**
+- **Sistem Control Strip’i**: Touch Bar’ın sağındaki parlaklık, ses ve diğer sistem düğmelerini “Sistem Ayarları › Klavye › Touch Bar Ayarları…” bölümünden ekleyin, kaldırın veya yeniden sıralayın
 - **Kapağı Göster**
 - **Kapak Konumu**
 - **Denetimleri Göster**: Önceki, Çal/Duraklat ve Sonraki, ayrıca ayarlar düğmesi
 - **Denetimlerin Konumu**
 - **“Daha Fazla” Düğmesini Göster**: Dokununca çalma konumu, şarkı sözü kalibrasyonu, Favori, Karıştır/Yinele ve Ses Yüksekliği arasında geçiş yapar. Geçerli çaların desteklemediği öğeler gizlenir
-- **Genişletilmişken Control Strip’i Gizle**: Şarkı sözleri tüm Touch Bar’ı kaplar. Parlaklık, ses ve diğer sistem düğmelerine ulaşmak için önce soldaki ✕ simgesine dokunarak sözleri daraltın
+- **Genişletilmişken Control Strip’i Gizle**: Şarkı sözleri tüm Touch Bar’ı kaplar. Parlaklık, ses ve diğer sistem düğmelerine ulaşmak için önce sözleri daraltın
 - **Daralt Düğmesini Gizle**: Sözlerin solunda Daralt düğmesi gösterilmez. “Daha Fazla” sayfasının sol ucundan veya kestirmeyle daraltabilirsiniz
-- **Sistem Control Strip’i**: Touch Bar’ın sağındaki parlaklık, ses ve diğer sistem düğmelerini “Sistem Ayarları › Klavye › Touch Bar Ayarları…” bölümünden ekleyin, kaldırın veya yeniden sıralayın
 
 ### Şarkı Sözü Görünümü › Touch Bar › Renk
 
@@ -1418,6 +1463,7 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 408. Bir ayara 
 - **Daraltma Gecikmesi**
 - **Söz Yoksa Daralt**: Yalnızca şarkı sözü olmadığı doğrulandıktan sonra daralır, sözler bulununca yeniden genişler. Arama sırasında gösterilmeye devam eder
 - **Yazarken Daralt**: İmleç bir metin alanındayken daralır, böylece giriş yöntemi adayları ve yazma önerileri görünür; alandan çıkınca yeniden genişler. Erişilebilirlik izni gerekir
+- **Seçili Uygulamalarda Daralt**: Bu uygulamalardan birine geçince daralır, böylece uygulamanın kendi Touch Bar’ı görünür; başka uygulamaya geçince yeniden genişler
 
 ### Şarkı Sözü Görünümü › Şarkı Sözü Penceresi
 

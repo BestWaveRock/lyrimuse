@@ -430,10 +430,10 @@ public enum MusicPlaybackController {
     ///
     /// Apple Music 和 Spotify 有可写的 AppleScript 属性,Kaset 有切换随机 / 循环、设音量的命令,VOX 有可写的循环和音量(没有随机);QQ 音乐只有模式,走它菜单栏
     /// 「播放模式」那三项(`QQMusicMenuControl`,要辅助功能权限),没有音量;Amazon Music 只有模式,按它播放条上的键、读它的日志
-    /// (`AmazonMusicModeControl`);reAMP 只有随机和列表循环,按它菜单栏 Play 里的两个开关(`ReampMenuControl`);Pine Player 只有循环,
+    /// (`AmazonMusicModeControl`);Reamp 只有随机和列表循环,按它菜单栏 Play 里的两个开关(`ReampMenuControl`);Pine Player 只有循环,
     /// 按它菜单栏「重复模式」子菜单(`PineMenuControl`);foobar2000 有随机和两种循环,按它菜单栏「Order」子菜单(`FoobarMenuControl`),
     /// 音量读写它窗口里的滑块(`FoobarVolume`);Pear Desktop 开着本机接口时有随机、循环和音量(`PearDesktopAPI`);Swinsian 的随机、
-    /// 两种循环和音量都是可写的脚本属性;Plexamp 的两种循环和音量走它的本机播放器接口(`PlexampPlayerAPI`,随机写不进);Audirvana 的
+    /// 两种循环和音量都是可写的脚本属性;Plexamp 的两种循环和音量走它的本机播放器接口(`PlexampPlayerAPI`,随机没接);Audirvana 的
     /// 随机、两种循环和音量读写它主窗口播放条上的控件(`AudirvanaControls`);酷我只有模式,按它窗口播放条上那颗四档轮转的模式键
     /// (`KuwoModeControl`),音量读不出来、不接;Cog 的随机、两种循环按它菜单栏「Playlist」里的两个子菜单(`CogMenuControl`),
     /// 音量读它窗口里的滑块、按它「Control」菜单里的 Volume Up / Down 逐下调(`CogVolume`);IINA 只有两种循环,读菜单的勾、按它音乐模式
@@ -659,7 +659,7 @@ public enum MusicPlaybackController {
             """#) else { return nil }
         let parts = out.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
         guard parts.count == 2, let repeatState = Int(parts[0]) else { return nil }
-        return (repeatState, Double(parts[1].replacingOccurrences(of: ",", with: ".")).map { Int($0.rounded()) })
+        return (repeatState, Double(parts[1].replacingOccurrences(of: ",", with: ".")).flatMap { Int(exactly: $0.rounded()) })
     }
 
     /// Swinsian 的随机、单曲循环、列表循环、音量一次读回。没在跑、读不出为 nil。
@@ -681,7 +681,7 @@ public enum MusicPlaybackController {
            ["none", "track shuffle", "album shuffle"].contains(shuffle) {
             mode = single == "true" ? .repeatOne : shuffle != "none" ? .shuffle : queue == "true" ? .repeatAll : .list
         }
-        let volume = Double(parts[3].replacingOccurrences(of: ",", with: ".")).map { Int($0.rounded()) }
+        let volume = Double(parts[3].replacingOccurrences(of: ",", with: ".")).flatMap { Int(exactly: $0.rounded()) }
         return (mode, volume)
     }
 
@@ -1542,6 +1542,13 @@ public enum MusicPlaybackController {
         return String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), clamped)
     }
 
+    /// 交给 media-control 的整条参数。跳转换成整数微秒:它先去掉数字开头的零再校验,`0.200` 成了 `.200`、不当数字拒收,
+    /// 按秒给的话跳到第一秒以内一律发不出去。纯函数,selftest 覆盖。见 02 章决策 457。
+    public nonisolated static func mediaControlCall(_ command: String, arguments: [String]) -> [String] {
+        guard command == "seek", let first = arguments.first, let seconds = Double(first), seconds.isFinite else { return [command] + arguments }
+        return [command, "--micros", String(Int(saturating: max(0, seconds) * 1_000_000))]
+    }
+
     /// 播放控制发给谁。
     public enum ControlRoute: Equatable, Sendable {
         case appleMusicScript
@@ -1549,7 +1556,7 @@ public enum MusicPlaybackController {
         case kasetScript
         case voxScript
         case mediaControl
-        /// QQ / 网易云 / 酷狗 / Pine Player / reAMP / foobar2000 / MyGo Music 失焦时只按目标进程的播放菜单,汽水按它播放条上的键,
+        /// QQ / 网易云 / 酷狗 / Pine Player / Reamp / foobar2000 / MyGo Music 失焦时只按目标进程的播放菜单,汽水按它播放条上的键,
         /// IINA 按它音乐模式窗口上的键,any-listen 按它网页播放条上的键;跳转不走这条。
         case menuAccessibility(PlaybackPlayer, PlaybackMenuControl.Command)
         /// 跳转定向发给 Kaset 本体那份会话(`NowPlayingClientsProbe.sendSeek`),不发给系统当前会话。只有跳转走这条,见 `seekRoute`。
@@ -1572,7 +1579,7 @@ public enum MusicPlaybackController {
         case withheld
     }
 
-    /// 按实际回退目标决定控制通路。QQ / 网易云 / 酷狗 / 汽水 / Pine Player / reAMP / foobar2000 / MyGo Music 直查回退只允许三个已验证的 AX 动作,
+    /// 按实际回退目标决定控制通路。QQ / 网易云 / 酷狗 / 汽水 / Pine Player / Reamp / foobar2000 / MyGo Music 直查回退只允许三个已验证的 AX 动作,
     /// Swinsian、VLC 同样三个动作改发它自己的脚本,Plexamp 发到它的本机播放器接口;
     /// 其它无定向通路的命令仍不发。选择列表和前台窗口不能充当回退目标。`menuTargetMissing`:回退目标那几颗键此刻不在
     /// (IINA 只开着视频窗口、没有音乐模式窗口;any-listen 的网页树从没建好过、窗口又被盖住),跟没有通路一样不发、画灰。
@@ -1825,7 +1832,7 @@ public enum MusicPlaybackController {
             // 自己发的跳转(见 KugouIPadNowPlaying.seekLead)。
             KugouLiteNowPlaying.noteCommandSent(command, arguments: arguments)
             KugouIPadNowPlaying.noteCommandSent(command, arguments: arguments)
-            _ = ProcessRunner.run(binaryPath, [command] + arguments, timeout: appleScriptTimeout)
+            _ = ProcessRunner.run(binaryPath, mediaControlCall(command, arguments: arguments), timeout: appleScriptTimeout)
         }
     }
 
@@ -1838,7 +1845,7 @@ public enum MusicPlaybackController {
             guard NowPlayingClientsProbe.sendSeek(toBundleID: PlaybackPlayer.kaset.bundleIdentifier, seconds: seek.seconds) else {
                 logger.notice("seek: direct send to Kaset failed, sending through media-control")
                 if let binaryPath = MediaControlClient.binaryPath() {
-                    _ = ProcessRunner.run(binaryPath, [fallbackCommand] + fallbackArguments, timeout: appleScriptTimeout)
+                    _ = ProcessRunner.run(binaryPath, mediaControlCall(fallbackCommand, arguments: fallbackArguments), timeout: appleScriptTimeout)
                 }
                 return
             }

@@ -909,6 +909,15 @@ func runLyricsWindowTests() {
         expectEqual(stack.built.first == 0 && stack.built.count < 40, true, "预览长内容: 6000 行不会一次建满(建了 \(stack.built.count))")
         expectEqual(stack.show(scrolls: [0], viewport: viewport, trims: true), false, "预览长内容: 没滚动不重复建")
 
+        // 门槛由用它的一方判(Intel 从 80 行起),给了它就只建视口附近的,行数不到 300 也一样。
+        for rows in [80, 120, 299] {
+            var short = LyricsPreviewRowStack(estimates: Array(repeating: 40, count: rows), spacing: 10, top: 24, bottom: 60)
+            _ = short.show(scrolls: [0], viewport: viewport, trims: true)
+            expectEqual(short.built.first == 0 && short.built.count < 30, true, "预览长内容: \(rows) 行也只建视口附近的(建了 \(short.built.count))")
+        }
+        expectEqual([LyricsLayerRowWindow.previewPartialRows(isIntel: true), LyricsLayerRowWindow.previewPartialRows(isIntel: false)], [80, 300],
+                    "预览长内容: Intel 从 80 行起只建一部分,Apple 芯片仍是 300 行")
+
         // 视口顶上那一行上面的行换上真高,那一行在屏上的位置不变。
         let scroll: CGFloat = 100_013
         _ = stack.show(scrolls: [scroll], viewport: viewport, trims: true)
@@ -1716,7 +1725,7 @@ func runLyricsWindowTests() {
                     && plain.contains("lyricFontWeight.lighter(by: OverlayFontWeight.lyricsWindowPlainLyricsSteps)")
                     && plain.contains("lyricTextColor.opacity(") && plain.contains(".multilineTextAlignment(side.textAlignment)")
                     && plain.contains("let side = lyricForcedSide ?? .leading")
-                    && sourceHas(plain, "Text(playback.currentTrackPlainLyrics)\n                    .font(.overlayFont("),
+                    && sourceHas(plain, "Text(LyricTextDirection.directed(playback.currentTrackPlainLyrics))\n                    .font(.overlayFont("),
                     true, "纯文本歌词: 字体、粗细、文字颜色、对齐跟这一尺寸的设置走")
     }
 
@@ -1982,7 +1991,7 @@ func runLyricsWindowTests() {
                     true, "歌词窗口预览: 投影和边线按窗口内容的不透明度调淡")
         // 悬浮歌词编辑台:背景开着时挂无边框面板那一套,外形是背景那块圆角卡片(真视图报的 .card,不含透明的按钮槽位);
         // 深浅跟真窗口一样按系统走(挂在 followsSystemAppearance 里面)。
-        let canvas = sourceBody("private func canvas(visibleWidth: CGFloat) -> some View {", in: overlayStage)
+        let canvas = sourceBody("private func canvas(_ live: LyricsOverlayView<OverlayPreviewChrome>, visibleWidth: CGFloat) -> some View {", in: overlayStage)
         let clipped = canvas.range(of: ".clipped()")
         let chromed = canvas.range(of: ".systemWindowChrome(.borderless,")
         let follows = canvas.range(of: ".followsSystemAppearance()")

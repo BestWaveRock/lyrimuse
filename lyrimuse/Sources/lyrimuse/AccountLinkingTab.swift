@@ -144,6 +144,7 @@ private struct SecretFieldRow: View {
                     }
                 }
                 .labelsHidden()
+                .namedForAccessibility(label)
                 .settingsGlassTextField()
                 if !value.isEmpty {
                     Button(L10n.t("完成")) { isEditing = false }
@@ -209,6 +210,7 @@ enum AccountDestination: Hashable, CaseIterable, Identifiable {
 // 账号图标徽标:Last.fm、ListenBrainz、Discord 用品牌图,网页推送 / 推送提醒用 iconBadge(SF Symbol 白色
 // 剪影 + 纯色圆角方块背景)。放在这里而不是 SettingsView.swift 的 iconBadge 旁边——只有 AccountDestination
 // 需要"某个 case 换成自定义图片"这个分支,不该让通用的 iconBadge 也认识 AccountDestination。
+// 徽标一律对读屏隐藏:旁边写着平台名;单独当按钮标签的,名字挂在按钮上。
 @ViewBuilder
 func accountIconBadge(_ destination: AccountDestination, size: CGFloat = 20, cornerRadius: CGFloat = 5) -> some View {
     switch destination {
@@ -217,6 +219,7 @@ func accountIconBadge(_ destination: AccountDestination, size: CGFloat = 20, cor
             .resizable()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .accessibilityHidden(true)
     case .lastfm:
         lastfmBadge(size: size, cornerRadius: cornerRadius)
     case .stateRelay:
@@ -228,6 +231,7 @@ func accountIconBadge(_ destination: AccountDestination, size: CGFloat = 20, cor
             .resizable()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .accessibilityHidden(true)
     }
 }
 
@@ -298,6 +302,7 @@ func lastfmBadge(size: CGFloat, cornerRadius: CGFloat? = nil) -> some View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? size * 0.22,
                                     style: .continuous))
+        .accessibilityHidden(true)
 }
 
 // 真实的 Last.fm 品牌图标(红底+白色"scrobble"符号)。素材取自 Simple Icons(CC0 授权、专门收录给第三方集成
@@ -612,6 +617,7 @@ struct AccountLinkingTab: View {
                 // 账号名、主页、账号动作、提交开关和待补交也在胶囊这一块(accountHeaderStatus)。见 12 章决策 156、159、169。
                 VStack(spacing: 6) {
                     accountIconBadge(destination, size: 52, cornerRadius: 12)
+                        .accessibilityHidden(true)
                         .padding(.bottom, 2)
                     Text(destination.title)
                         .font(.system(size: 22, weight: .bold))
@@ -1100,7 +1106,7 @@ struct AccountLinkingTab: View {
             title: L10n.t("提交短于 30 秒的曲目"),
             subtitle: L10n.t("开启后播放过半即记录")
         ) {
-            Toggle("", isOn: Binding(
+            SettingsSwitch(isOn: Binding(
                 get: { features.listenBrainzShortTracks },
                 set: { features.listenBrainzShortTracks = $0; Task { await features.save() } }
             ))
@@ -1370,6 +1376,7 @@ struct AccountLinkingTab: View {
             SecureField(L10n.t("账号 Token"), text: $lbTokenEdit.draft)
                 .labelsHidden()
                 .background(SecureFieldSelectAll(pending: $lbTokenSelectAllPending, probe: .listenBrainzToken))
+                .namedForAccessibility(L10n.t("账号 Token"))
                 .onSubmit {
                     if lbTokenEdit.draftUnchanged(savedToken: listenBrainzSavedToken) { lbTokenEdit.cancel() }
                 }
@@ -1478,6 +1485,7 @@ struct AccountLinkingTab: View {
                     TextField(L10n.t("同步服务地址"), text: $config.stateRelayURL,
                               prompt: Text(L10n.t("例如 https://yourdomain.com/api/state")))
                         .labelsHidden()
+                        .namedForAccessibility(L10n.t("同步服务地址"))
                         .settingsGlassTextField()
                 }
             }
@@ -1592,6 +1600,7 @@ struct AccountLinkingTab: View {
             } else {
                 Image(systemName: "tray.and.arrow.up")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             Text(text)
                 .monospacedDigit()
@@ -2247,7 +2256,7 @@ struct AccountLinkingTab: View {
                     title: L10n.t("Scrobble 短于 30 秒的曲目"),
                     subtitle: L10n.t("开启后播放过半即记录")
                 ) {
-                    Toggle("", isOn: Binding(
+                    SettingsSwitch(isOn: Binding(
                         get: { features.scrobbleShortTracks },
                         set: { features.scrobbleShortTracks = $0; Task { await features.save() } }
                     ))
@@ -2505,6 +2514,7 @@ struct AccountLinkingTab: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 18)
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 12.5))
                 .lineLimit(1)
@@ -2732,7 +2742,7 @@ struct AccountLinkingTab: View {
                 .buttonStyle(SettingsGlassHoverButtonStyle(pressScale: 0.9))
                 .settingsCardBackground(cornerRadius: 12)
                 .keyboardShortcut(.cancelAction)
-                .help(L10n.t("取消"))
+                .iconButtonName(L10n.t("取消"))
             }
             .padding(.bottom, 4)
             if !lastfmWizardBuiltin {
@@ -2822,6 +2832,15 @@ struct AccountLinkingTab: View {
         .overlay(shape.strokeBorder(state == .active ? Color.accentColor.opacity(0.3) : .clear, lineWidth: 1))
     }
 
+    /// 向导里接回车的按钮(每一步画面上只有一颗,就是那一步的主按钮)的动作都经这里:一直按着回车时系统连发的按键不算,
+    /// 不然授权页会反复打开、一步接一步自己往下走。
+    private func lastfmWizardReturnAction(_ action: @escaping () -> Void) -> () -> Void {
+        {
+            if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+            action()
+        }
+    }
+
     @ViewBuilder
     private var lastfmKeyStepHeaderTrailing: some View {
         if lastfmKeyStepState == .done {
@@ -2841,10 +2860,11 @@ struct AccountLinkingTab: View {
             }
             .buttonStyle(.link)
             if lastfmKeysReady {
-                Button(L10n.t("完成")) {
+                Button(L10n.t("完成"), action: lastfmWizardReturnAction {
                     _ = trimmedLastfmKeys()
                     lastfmKeysEditing = false
-                }
+                })
+                .keyboardShortcut(.defaultAction)
                 .buttonStyle(.link)
             }
         }
@@ -2885,6 +2905,7 @@ struct AccountLinkingTab: View {
                 .frame(width: 56, alignment: .leading)
             SecureField(label, text: text, prompt: Text(prompt))
                 .labelsHidden()
+                .namedForAccessibility(label)
                 .settingsGlassTextField()
         }
     }
@@ -2910,20 +2931,26 @@ struct AccountLinkingTab: View {
             Text(L10n.t("已在浏览器中打开 Last.fm 授权页面。请点按「Yes, allow access」完成授权，完成后将自动返回 Lyrimuse；如浏览器未自动跳转，也可返回此处点按下方按钮"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Button(L10n.t("我已完成授权，继续")) { lastfmConnect.confirmBrowserAuth() }
+            // 三颗排不下一行时后面的整颗换行,不压折按钮里的字。
+            SettingsFlowRow(spacing: 12, centersRowItems: true) {
+                Button(L10n.t("我已完成授权，继续"), action: lastfmWizardReturnAction { lastfmConnect.confirmBrowserAuth() })
+                    .keyboardShortcut(.defaultAction)
                     .settingsProminentGlassButton(tint: .accentColor)
                     .buttonBorderShape(.capsule)
+                    .fixedSize()
                 Button(L10n.t("重新打开授权页面")) { lastfmConnect.reopenBrowserAuth() }
                     .buttonStyle(.link)
+                    .fixedSize()
                 Button(L10n.t("取消")) { lastfmConnect.reset() }
                     .buttonStyle(.link).foregroundStyle(.secondary)
+                    .fixedSize()
             }
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.caption).foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(L10n.t("重试")) { lastfmConnect.reset() }
+            Button(L10n.t("重试"), action: lastfmWizardReturnAction { lastfmConnect.reset() })
+                .keyboardShortcut(.defaultAction)
                 .buttonStyle(.link)
         default:
             Text(L10n.t("将打开 Last.fm 授权页，点按「Yes, allow access」后自动返回此处"))
@@ -2931,14 +2958,15 @@ struct AccountLinkingTab: View {
                 .fixedSize(horizontal: false, vertical: true)
             // 已连着账号(从「授权已失效 · 重新连接…」进来)也直接重走授权:换到同一个账号的新 session 不清统计,
             // 见 LastfmConnectController.confirmBrowserAuth。
-            Button(lastfmConnected ? L10n.t("重新授权") : L10n.t("打开授权页")) {
+            Button(lastfmConnected ? L10n.t("重新授权") : L10n.t("打开授权页"), action: lastfmWizardReturnAction {
                 if lastfmWizardBuiltin {
                     lastfmConnect.startBuiltin()
                 } else {
                     let keys = trimmedLastfmKeys()
                     lastfmConnect.start(apiKey: keys.key, secret: keys.secret)
                 }
-            }
+            })
+            .keyboardShortcut(.defaultAction)
             .settingsProminentGlassButton(tint: .accentColor)
             .buttonBorderShape(.capsule)
         }
@@ -3272,7 +3300,7 @@ struct AccountLinkingTab: View {
                 CardDivider()
                 SettingsRow(icon: "character.textbox", title: L10n.t("为歌手和专辑添加前缀"),
                             help: L10n.t("在歌手前添加「演唱：」，在专辑前添加「专辑：」。歌名和歌手位于同一行时不添加")) {
-                    Toggle("", isOn: $appSettings.discordLabelArtistAlbum)
+                    SettingsSwitch(isOn: $appSettings.discordLabelArtistAlbum)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
@@ -3353,7 +3381,7 @@ struct AccountLinkingTab: View {
                 CardDivider()
                 SettingsRow(icon: "slider.horizontal.below.rectangle", title: L10n.t("显示进度条"),
                             help: L10n.t("关闭后不显示进度条，Discord 将改为显示已播放时长，该计时无法关闭")) {
-                    Toggle("", isOn: $appSettings.discordShowProgress)
+                    SettingsSwitch(isOn: $appSettings.discordShowProgress)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
@@ -3378,7 +3406,7 @@ struct AccountLinkingTab: View {
     private var discordButtonsCard: some View {
         SettingsCard(cornerRadius: 18) {
             SettingsRow(icon: "hand.tap", title: L10n.t("自定义按钮")) {
-                Toggle("", isOn: $appSettings.discordCustomButtonEnabled)
+                SettingsSwitch(isOn: $appSettings.discordCustomButtonEnabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
@@ -3393,6 +3421,7 @@ struct AccountLinkingTab: View {
                                 TextField(L10n.t("按钮文字"), text: $appSettings.discordCustomButtonLabel,
                                           prompt: Text(L10n.t("最多 32 个字")))
                                     .labelsHidden()
+                                    .namedForAccessibility(L10n.t("按钮文字"))
                                     .settingsGlassTextField()
                             }
                             GridRow {
@@ -3400,6 +3429,7 @@ struct AccountLinkingTab: View {
                                 TextField(L10n.t("链接"), text: $appSettings.discordCustomButtonURL,
                                           prompt: Text(verbatim: "https://"))
                                     .labelsHidden()
+                                    .namedForAccessibility(L10n.t("链接"))
                                     .settingsGlassTextField()
                             }
                         }
@@ -3416,7 +3446,7 @@ struct AccountLinkingTab: View {
             SettingsRow(icon: "play.circle", title: L10n.t("「在播放器上收听」"),
                         subtitle: appSettings.discordHideSongInfo ? L10n.t("已开启「隐藏歌曲信息」") : nil,
                         help: L10n.t("打开这首歌曲在当前播放器网站上的页面，与点按歌名效果相同。无对应页面时不显示")) {
-                Toggle("", isOn: $appSettings.discordButtonListen)
+                SettingsSwitch(isOn: $appSettings.discordButtonListen)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
@@ -3424,7 +3454,7 @@ struct AccountLinkingTab: View {
             CardDivider()
             SettingsRow(icon: "arrow.down.app", title: L10n.t("「获取 Lyrimuse」"),
                         subtitle: L10n.t("另外两项均开启时不显示")) {
-                Toggle("", isOn: $appSettings.discordButtonGetLyrimuse)
+                SettingsSwitch(isOn: $appSettings.discordButtonGetLyrimuse)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
@@ -3436,7 +3466,7 @@ struct AccountLinkingTab: View {
         SettingsCard(cornerRadius: 18) {
             SettingsRow(icon: "theatermasks", title: L10n.t("隐藏歌曲信息"),
                         help: L10n.t("仅显示所用播放器和播放进度，不发送歌名、歌手、专辑、歌词、链接和「在播放器上收听」按钮")) {
-                Toggle("", isOn: $appSettings.discordHideSongInfo)
+                SettingsSwitch(isOn: $appSettings.discordHideSongInfo)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
@@ -3508,7 +3538,7 @@ struct AccountLinkingTab: View {
                                 .foregroundStyle(.secondary)
                         case .saved:
                             if let lastSavedAt {
-                                Text(String(format: L10n.t("上次保存：%@"), lastSavedAt.formatted(date: .omitted, time: .shortened)))
+                                Text(String(format: L10n.t("上次保存：%@"), lastSavedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: L10n.locale))))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -3748,6 +3778,8 @@ private struct PendingListenPopover<Content: View>: View {
             }
             content
         }
+        // 浮层继承它挂着的那颗胶囊的环境,胶囊写了只排一行(`accountHeaderPendingStyle`),这里放开,不然长句被截。
+        .lineLimit(nil)
         .padding(14)
         .frame(width: 380, alignment: .leading)
     }
@@ -3795,7 +3827,8 @@ private struct LastfmPendingList: View {
             // (backfill.go 的 backfillMaxAge = 13 天,留了一天余量)。
             Text(L10n.t("Last.fm 仅接受两周内的收听记录"))
                 .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
         }
     }
@@ -3881,7 +3914,7 @@ private struct ListenBrainzBackfillListRow: View {
             Spacer(minLength: 8)
             Text(AccountLinkingTab.listenTimeText(item.uts))
                 .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .monospacedDigit()
             PendingListenDeleteButton(rowHovered: isHovered, busy: busy, help: L10n.t("不再补交到 ListenBrainz"), action: onDelete)
         }
@@ -3915,7 +3948,7 @@ private struct PendingListenDeleteButton: View {
         // 藏起来的时候必须同时不接受点击 —— 否则清单右侧会有一条看不见却挡手
         // 的区域。
         .allowsHitTesting(shown && !busy)
-        .help(help)
+        .iconButtonName(help)
     }
 }
 
@@ -3930,8 +3963,8 @@ private extension View {
 
     /// 待补交清单一行的右键菜单:「删除」,跟行末的删除按钮同一个动作。
     func pendingListenDeleteMenu(busy: Bool, action: @escaping () -> Void) -> some View {
-        contextMenu {
-            Button(L10n.t("删除"), role: .destructive, action: action)
+        actionContextMenu {
+            Button(L10n.t("删除"), systemImage: "trash", role: .destructive, action: action)
                 .disabled(busy)
         }
     }
@@ -3989,7 +4022,7 @@ private struct PendingListenRow: View {
             Spacer(minLength: 8)
             Text(AccountLinkingTab.listenTimeText(item.uts))
                 .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .monospacedDigit()
             PendingListenDeleteButton(rowHovered: isHovered, busy: busy, help: L10n.t("不再补交到 Last.fm"), action: onDelete)
         }

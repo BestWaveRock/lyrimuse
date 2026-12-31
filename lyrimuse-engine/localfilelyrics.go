@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -16,12 +15,12 @@ import (
 )
 
 // 放本地文件的播放器正在放的那首,同目录同名的 .lrc —— 用户自己给这个文件配的歌词。App 找到正在放的文件
-// (reAMP 和放本机文件的 QQ 音乐、网易云、酷狗、Spotify 按进程号找开着的文件,VOX 由脚本接口直接给,Pine 读界面,Apple Music 换歌时
+// (Reamp 和放本机文件的 QQ 音乐、网易云、酷狗、Spotify 按进程号找开着的文件,VOX 由脚本接口直接给,Pine 读界面,Apple Music 换歌时
 // 问一次脚本的 location,any-listen 按它的库认出队列里这一条),把路径写进播放状态(local_file);洛雪由引擎读它的库,any-listen 的
 // App 没报时引擎同样读它的库兜底(poller.go 每拍记当前文件那里)。
 // 只在正用它放这首时读。
 //
-// 不是歌词源:不进源清单,同 KKBOX 本地歌词(16 章 4.3)。players.json 里 reAMP、VOX、Pine 的 nativeLyricSource 填它
+// 不是歌词源:不进源清单,同 KKBOX 本地歌词(16 章 4.3)。players.json 里 Reamp、VOX、Pine 的 nativeLyricSource 填它
 // (`playsLocalFiles` 按它认);Apple Music 自家源是 applemusic,另外记在 `playsLocalFiles` 和同源加权的目标里
 // (setNativeLyricSourcesForPlayer)。按文件认这首、不靠搜,置 identityFromLocalClient 享受同源加权。见 02 章决策 126、178。
 
@@ -37,7 +36,7 @@ var (
 	localFileCurrent struct{ bundle, artist, title, path string }
 )
 
-// playsLocalFiles:这个播放器会放用户自己的文件:players.json 里 nativeLyricSource 填 localfile 的(reAMP、VOX、Pine),
+// playsLocalFiles:这个播放器会放用户自己的文件:players.json 里 nativeLyricSource 填 localfile 的(Reamp、VOX、Pine),
 // 加上 playsLocalFilesBesidesStreaming 那几家。
 func playsLocalFiles(bundleID string) bool {
 	player := playerForBundleID(bundleID)
@@ -99,7 +98,7 @@ func localFileLyricsName(audioName string, entries []string) string {
 }
 
 // localFileLRCTimestamp:LRC 的时间标签 [mm:ss] / [mm:ss.xx]。
-var localFileLRCTimestamp = regexp.MustCompile(`\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]`)
+var localFileLRCTimestamp = lazyRE(`\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]`)
 
 // decodeLocalLyricsFile:.lrc 的字节转成文本。UTF-16 按 BOM 认;UTF-8 去掉 BOM;别的交给 decodeLyricBytes(不是 UTF-8 的行按
 // GB18030 转,中文 .lrc 常是 GBK)。没有时间标签的不要:纯文本歌词对不上时间。
@@ -307,7 +306,7 @@ func readLocalLyricsFile(path string) (string, bool) {
 	return decodeLocalLyricsFile(data)
 }
 
-// localFileLyricsFor 给歌词检索用:reAMP 是当前播放器的同源(见 setNativeLyricSourcesForPlayer)、这首有同名 .lrc 时,
+// localFileLyricsFor 给歌词检索用:Reamp 是当前播放器的同源(见 setNativeLyricSourcesForPlayer)、这首有同名 .lrc 时,
 // 换成一份跟各歌词源同形的原始应答。身份就是正在放的这首,时长用它的;不是正在放的这首时读 upcoming(待播那一首的文件,
 // upcomingLocalFilePath),为空就没有。
 func localFileLyricsFor(artist, title string, durationSecs float64, upcoming string) (lyricSourceResult, bool) {
@@ -472,7 +471,7 @@ func localFileLyricsFollowPending() bool {
 	}
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	e, ok := enrichCache[*cur]
+	e, ok := enrichCache.get(*cur)
 	return ok && localFileLyricsFollowWanted(e) && localFileLyricsFollowed[*cur] != path && !enrichInflight[*cur]
 }
 

@@ -1,5 +1,4 @@
 import AppKit
-import CoreImage
 import LyrimuseCore
 import SwiftUI
 
@@ -28,7 +27,7 @@ import SwiftUI
 // 从右往左的行(`LyricTextDirection`):排版、填色、滚动都照从左往右算,长图里每个词、每段读音在自己的格子里
 // 镜像着画,再由 mirrorLayer 把整行翻回来 —— 两次镜像抵消,字是正的,词序、填色、滚动方向一起变成从右往左。
 // 尾部渐隐和对齐方式按视觉位置跟着镜像(见 `place`)。
-// 描边必须跟换行模式(`OptionalTextStroke`)同一个算法、同一组参数(`LyricsTextStrokeMetrics`、同一档
+// 描边必须跟换行模式(`LyricTextStroke`)同一个算法、同一组参数(`LyricsTextStrokeMetrics`、同一档
 // `OverlayTextStrokeWidth`):剪影高斯模糊 σ = 这一档的 points,再按 alphaRamp 拉成实心轮廓。别换成 AppKit 的 `.strokeWidth` ——
 // 那是沿轮廓居中描的细线,粗细和形状都跟换行模式对不上。
 @MainActor
@@ -107,7 +106,7 @@ final class OverlayLyricScrollView: NSView {
     private var imageWidth: CGFloat = 0
     /// 长图位图按哪个倍率画的,0 = 还没画过。
     private var imageScale: CGFloat = 0
-    /// 长图四周的预留 = 描边预留(开着 = 这一档的 `OverlayTextStrokeWidth.inset`,同 `OptionalTextStroke` 的
+    /// 长图四周的预留 = 描边预留(开着 = 这一档的 `OverlayTextStrokeWidth.inset`,同 `LyricTextStroke` 的
     /// padding)+ 阴影出血 `bleed`。
     private var inset: CGFloat = 0
     /// 阴影出血:长图四周多留的这一圈只为了装下阴影,**不参与排版** —— 摆位时整张图往外挪
@@ -651,16 +650,6 @@ enum OverlayRowRaster {
     /// 位图一律按 sRGB 画、按 sRGB 标记 —— 跟 SwiftUI 那条路同一套色彩管理,两种模式同一个
     /// 颜色值在屏幕上才是同一个颜色(用 DeviceRGB 的话宽色域屏上会偏色)。
     static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    /// 描边模糊用的 CoreImage 上下文。头一次建要问 GPU 设备,可能等好几秒:开着描边时由 `prewarmStrokeContext()` 先在后台建好,
-    /// 别让第一句带描边的歌词(换行模式第一次出现、单行模式换句都在主线程上画)去建它。见 04 章决策 112。
-    static let ciContext = CIContext(options: [.cacheIntermediates: false])
-    private static let prewarmQueue = DispatchQueue(label: "me.yudaotor.lyrimuse.stroke-context", qos: .utility)
-
-    /// 开着描边时调(启动时、打开描边时)。上下文只建一次,建好之后再调什么都不做。
-    static func prewarmStrokeContext() {
-        prewarmQueue.async { _ = ciContext }
-    }
-
     static func render(_ g: OverlayRowGeometry, spec: OverlayScrollingLyricRow.Spec) -> OverlayRowImages {
         OverlayRowImages(
             base: drawText(g, spec: spec, main: spec.baseColor, roma: spec.romaBaseColor),
@@ -796,45 +785,27 @@ enum OverlayRowRaster {
     }
 
     /// 描边:剪影高斯模糊 σ = 这一档的 points,透明度按 `LyricsTextStrokeMetrics.alphaRamp` 拉成实心轮廓、
-    /// 再乘描边色 —— 跟 `OptionalTextStroke`(Canvas `.colorMatrix` + `.blur(radius:)`)同一个算法、
-    /// 同一组参数。模糊结果裁回长图范围,对应那边 Canvas 裁在"内容 + inset"之内。
+    /// 再乘描边色,跟 SwiftUI 文字那条(`LyricTextStroke`)同一段 `LyricStrokeMask.expand`。模糊结果裁回长图范围。
     private static func drawStroke(_ g: OverlayRowGeometry, spec: OverlayScrollingLyricRow.Spec,
                                    stroke: LyricLayerStroke) -> CGImage? {
         let scale = g.scale
         let width = stroke.width.points
         guard let silhouette = drawText(g, spec: spec, main: .black, roma: .black, withShadow: false),
               let rgb = stroke.color.usingColorSpace(.sRGB) else { return nil }
-        let source = CIImage(cgImage: silhouette)
-        // 拉伸在 CoreImage 的浮点中间结果上做:外沿那段透明度只有百分之几,先落成 8 位就只剩几级。
-        let ramp = LyricsTextStrokeMetrics.alphaRamp(width: width, scale: scale)
-        let k = CGFloat(1 / (ramp.hi - ramp.lo))
-        let zero = CIVector(x: 0, y: 0, z: 0, w: 0)
-        let mask = source.clampedToExtent()
-            .applyingGaussianBlur(sigma: width * scale)
-            .cropped(to: source.extent)
-            .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": zero, "inputGVector": zero, "inputBVector": zero,
-                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: k),
-                "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: -CGFloat(ramp.lo) * k),
-            ])
-            .applyingFilter("CIColorClamp")
-        guard let soft = ciContext.createCGImage(mask, from: source.extent, format: .RGBA8,
-                                                 colorSpace: colorSpace),
-              let ctx = CGContext(data: nil, width: soft.width, height: soft.height, bitsPerComponent: 8,
-                                  bytesPerRow: soft.width * 4, space: colorSpace,
+        let (w, h) = (silhouette.width, silhouette.height)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: colorSpace,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let data = ctx.data
-        else { return nil }
-        ctx.draw(soft, in: CGRect(x: 0, y: 0, width: soft.width, height: soft.height))
+              let data = ctx.data else { return nil }
+        ctx.draw(silhouette, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let count = w * h
+        let px = data.bindMemory(to: UInt8.self, capacity: count * 4)
+        let mask = LyricStrokeMask.expand(px + 3, stride: 4, width: w, height: h, sigma: width, scale: scale)
         // 预乘 alpha:每个分量 = 描边色(已预乘)× mask。
         let alpha = rgb.alphaComponent
         let fill = [rgb.redComponent * alpha, rgb.greenComponent * alpha, rgb.blueComponent * alpha, alpha]
-            .map { Float(min(max($0, 0), 1)) }
-        let count = soft.width * soft.height * 4
-        let px = data.bindMemory(to: UInt8.self, capacity: count)
-        for i in stride(from: 0, to: count, by: 4) {
-            let m = Float(px[i + 3])
-            for c in 0..<4 { px[i + c] = UInt8((fill[c] * m).rounded()) }
+            .map { Float(min(max($0, 0), 1)) * 255 }
+        for i in 0..<count {
+            for c in 0..<4 { px[i * 4 + c] = UInt8((fill[c] * mask[i]).rounded()) }
         }
         return ctx.makeImage()
     }

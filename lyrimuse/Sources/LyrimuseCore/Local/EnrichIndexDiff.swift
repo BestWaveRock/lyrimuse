@@ -20,9 +20,8 @@ public enum EnrichIndexDiff {
 
     /// 刷新一次的结果。
     public struct Refresh: Sendable {
-        public let entries: [String: EnrichCacheEntry]
-        /// nil = 这一版切不开(结构跟切分对不上),下一版只能再整份解。
-        public let fingerprints: Fingerprints?
+        /// 不带校验值(`hasSums`)= 这一版切不开(结构跟切分对不上),下一版只能再整份解。
+        public let entries: EnrichEntries
         /// 相对已解码那一版改了、新增、删掉的 key;nil = 整份解码的。
         public let changedKeys: Set<String>?
         /// 派生索引(宽松匹配、两份封面索引)的输入变了没有,见 `sameDerivedInputs`。
@@ -34,17 +33,53 @@ public enum EnrichIndexDiff {
     /// 改了的条数超过 max(这个数, 总条数的四分之一) 就整份解。
     static let maxChangedFloor = 2000
 
-    /// 拿新的一版刷新:有已解码的那一版(条目 + 校验值表)就先试增量,不行再整份解;整份也解不开给 nil。
-    public static func refresh(_ data: Data, entries: [String: EnrichCacheEntry]?, fingerprints: Fingerprints?) -> Refresh? {
-        if let entries, let fingerprints, let r = incremental(data, entries: entries, fingerprints: fingerprints) { return r }
+    /// 拿新的一版刷新:有已解码的那一版就先试增量,不行再整份解;整份也解不开给 nil。
+    public static func refresh(_ data: Data, entries: EnrichEntries?) -> Refresh? {
+        if let entries, let r = incremental(data, entries: entries) { return r }
         return full(data)
     }
 
-    /// 整份解码,顺带算出校验值表。
+    /// 整份解码。
     public static func full(_ data: Data) -> Refresh? {
-        guard let all = try? JSONDecoder().decode([String: EnrichCacheEntry].self, from: data) else { return nil }
-        return Refresh(entries: all, fingerprints: fingerprints(of: data), changedKeys: nil,
-                       derivedInputsChanged: true, aliasInputsChanged: true)
+        guard let all = decodeInBatches(data)
+            ?? (try? JSONDecoder().decode([String: EnrichCacheEntry].self, from: data)).map({ EnrichEntries($0) }) else { return nil }
+        return Refresh(entries: all, changedKeys: nil, derivedInputsChanged: true, aliasInputsChanged: true)
+    }
+
+    /// 整份解码,但每次只交给 JSONDecoder 约 `batchBytes` 字节:它给整段 JSON 建的中间表比原文还大,几万条的库一次解完
+    /// 会多占上百 MB(15 章决策 222)。解一批编一批,解出来的对象不攒着。切不开、有重名的 key、哪一段解不开时给 nil,由调用方
+    /// 整份交给它解。
+    public static func decodeInBatches(_ data: Data, batchBytes: Int = 1 << 19) -> EnrichEntries? {
+        data.withUnsafeBytes { raw -> EnrichEntries? in
+            guard let slots = slots(raw) else { return nil }
+            var sums = Set<Sum>()
+            sums.reserveCapacity(slots.count)
+            for s in slots where !sums.insert(s.keySum).inserted { return nil }
+            sums = []
+            let builder = MappedTableBuilder(expected: slots.count, indexesSums: true)
+            var w = RecordWriter()
+            var start = 0
+            while start < slots.count {
+                var end = start + 1
+                while end < slots.count, slots[end].value.upperBound - slots[start].key.lowerBound <= batchBytes { end += 1 }
+                let batch = slots[start..<end]
+                let decoded = autoreleasepool { () -> Bool in
+                    var text = Data(capacity: batch.last!.value.upperBound - batch.first!.key.lowerBound + 2)
+                    text.append(0x7B)
+                    text.append(contentsOf: UnsafeRawBufferPointer(rebasing: raw[batch.first!.key.lowerBound..<batch.last!.value.upperBound]))
+                    text.append(0x7D)
+                    guard let part = try? JSONDecoder().decode([String: EnrichCacheEntry].self, from: text) else { return false }
+                    for s in batch {
+                        guard let key = decodeKey(raw, s.key), let entry = part[key],
+                              builder.append(key, entry, &w, keySum: s.keySum, valueSum: s.valueSum) else { return false }
+                    }
+                    return true
+                }
+                guard decoded else { return nil }
+                start = end
+            }
+            return builder.finish().map { EnrichEntries(table: $0, hasSums: true) }
+        }
     }
 
     /// 一版文件的校验值表;切不开、或者有两条 key 解码后相同时给 nil。
@@ -66,47 +101,45 @@ public enum EnrichIndexDiff {
         }
     }
 
-    /// 增量刷新;做不了(切不开、key 撞了、改得太多、哪一条解不开)给 nil,由调用方整份解。
-    public static func incremental(_ data: Data, entries: [String: EnrichCacheEntry], fingerprints old: Fingerprints) -> Refresh? {
-        data.withUnsafeBytes { raw -> Refresh? in
+    /// 增量刷新;做不了(旧的那份不带校验值、切不开、key 撞了、改得太多、哪一条解不开)给 nil,由调用方整份解。
+    public static func incremental(_ data: Data, entries old: EnrichEntries) -> Refresh? {
+        guard old.hasSums else { return nil }
+        return data.withUnsafeBytes { raw -> Refresh? in
             guard let slots = slots(raw) else { return nil }
-            var values: [Sum: Sum] = [:]
-            values.reserveCapacity(slots.count)
+            var seen = EnrichEntries.Seen(old)
+            var added = Set<Sum>()
             var changed: [Slot] = []
             for s in slots {
-                guard values.updateValue(s.valueSum, forKey: s.keySum) == nil else { return nil }
-                if old.values[s.keySum] != s.valueSum { changed.append(s) }
+                if let at = old.locate(keySum: s.keySum) {
+                    guard seen.mark(at) else { return nil }
+                    if at.valueSum != s.valueSum { changed.append(s) }
+                } else {
+                    guard added.insert(s.keySum).inserted else { return nil }
+                    changed.append(s)
+                }
             }
             guard changed.count <= max(maxChangedFloor, slots.count / 4) else { return nil }
-            var next = entries
-            var keys = old.keys
-            var changedKeys = Set<String>()
-            var derived = false, alias = false
+            let removed = old.keys(notIn: seen)
+            var changes: [EnrichEntries.Change] = []
+            var derived = !removed.isEmpty, alias = !removed.isEmpty
             for s in changed {
-                let isNew = old.values[s.keySum] == nil
-                guard let key = decodeKey(raw, s.key), !(isNew && entries[key] != nil),
+                guard let key = decodeKey(raw, s.key),
                       let entry = try? JSONDecoder().decode(EnrichCacheEntry.self,
                                                             from: Data(UnsafeRawBufferPointer(rebasing: raw[s.value])))
                 else { return nil }
-                if let prev = next[key] {
+                let prev = old[key]
+                guard !(added.contains(s.keySum) && prev != nil) else { return nil }
+                if let prev {
                     derived = derived || !sameDerivedInputs(prev, entry)
                     alias = alias || !sameAliasInputs(prev, entry)
                 } else {
                     derived = true
                     alias = true
                 }
-                next[key] = entry
-                keys[s.keySum] = key
-                changedKeys.insert(key)
+                changes.append(.init(key: key, entry: entry, keySum: s.keySum, valueSum: s.valueSum))
             }
-            for sum in old.values.keys where values[sum] == nil {
-                guard let key = keys.removeValue(forKey: sum) else { return nil }
-                next.removeValue(forKey: key)
-                changedKeys.insert(key)
-                derived = true
-                alias = true
-            }
-            return Refresh(entries: next, fingerprints: Fingerprints(values: values, keys: keys), changedKeys: changedKeys,
+            guard let next = changes.isEmpty && removed.isEmpty ? old : old.updating(changes, removed: removed) else { return nil }
+            return Refresh(entries: next, changedKeys: Set(changes.map(\.key)).union(removed),
                            derivedInputsChanged: derived, aliasInputsChanged: alias)
         }
     }

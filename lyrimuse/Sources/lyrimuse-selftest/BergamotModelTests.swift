@@ -42,6 +42,12 @@ func runBergamotModelTests() {
         let sources = BergamotModelCatalog.sources(for: "zh-Hans")
         expectEqual([sources.contains("en"), sources.contains("ja"), sources.contains("zh-Hans"), sources.contains("zh-Hant")],
                     [true, true, false, false], "源语言: 列得出英日,不列中文自己")
+        let onDisk: Set<String> = ["en-zh-Hans", "ja-en", "ko-en", "en-ja"]
+        expectEqual([BergamotModelCatalog.sourcesLost(removing: "en", to: "zh-Hans", installed: onDisk),
+                     BergamotModelCatalog.sourcesLost(removing: "ja", to: "zh-Hans", installed: onDisk),
+                     BergamotModelCatalog.sourcesLost(removing: "en", to: "zh-Hans", installed: ["en-zh-Hans"]),
+                     BergamotModelCatalog.sourcesLost(removing: "xx", to: "zh-Hans", installed: onDisk)],
+                    [["ja", "ko"], [], [], []], "删除: 英 → 中没了,下载好的日、韩跟着翻不了;没下载的不算,删日语不影响别的")
         // 设置里能选的每种译文语言都有模型。取值名单跟设置枚举的逐字对账在 telemetry 组。
         let choices = TelemetrySettingChoices.values.first { $0.setting == "lyricsTranslationLanguage" }?.values ?? []
         let targets = choices.filter { $0 != "auto" }
@@ -122,6 +128,20 @@ func runBergamotModelTests() {
     try? Data("x".utf8).write(to: root.appendingPathComponent(".staging/ja-en-1"))
     BergamotModelInstaller.sweepStaging(in: root)
     expectEqual(leftovers(), [], "启动: 清掉上次没下完的")
+
+    // 校验按 1 MiB 一块读:跨好几块、最后一块不满的,后面的块坏了的,一个字节都没有的。
+    let big = Data(repeating: 1, count: 1 << 20) + Data(repeating: 2, count: 1 << 20) + Data(repeating: 3, count: 1000)
+    func bigInstall(_ plain: Data, damage: Int? = nil) -> String {
+        let one = BergamotModelPack.File(names: ["model.bin"], url: URL(string: "https://example.invalid/big")!, downloadSize: Int64(plain.count),
+                                         downloadSHA256: sha(plain), unpackedSize: Int64(plain.count), unpackedSHA256: sha(plain))
+        var served = plain
+        if let damage { served[damage] ^= 1 }
+        let body = served
+        return install(BergamotModelPack(source: "en", target: "ja", version: "9", files: [one]),
+                       fetch: { _, destination, _ in try body.write(to: destination) }, unpack: { try fm.copyItem(at: $0, to: $1) })
+    }
+    expectEqual([bigInstall(big), bigInstall(big, damage: big.count - 1), bigInstall(big, damage: 1 << 20), bigInstall(Data())],
+                ["ok", "corrupted", "corrupted", "ok"], "校验: 跨块的文件对得上,后面的块坏一个字节就不过,空文件照样算")
 
     do {
         let engine = source("lyrimuse-engine/translate_bergamot.go")

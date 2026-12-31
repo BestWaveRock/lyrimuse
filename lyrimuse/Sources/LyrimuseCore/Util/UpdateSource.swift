@@ -6,7 +6,7 @@ import Foundation
 /// 镜像是 Cloudflare R2 上的一份拷贝,release.yml 在 GitHub Release 发布之后上传:
 ///   - `latest/appcast.xml`:最新正式版,跟 GitHub `releases/latest/download/appcast.xml` 同一份内容,只把 enclosure 换成镜像地址;
 ///   - `beta/appcast.xml`:版本最高的那一版(含预发布),跟测试版开关在 GitHub 上挑的那一份(`UpdateChannel.betaFeedURL`)对应;
-///   - `v<版本>/Lyrimuse-v<版本>-macos[-intel].tar.xz`:更新包,字节跟 GitHub 上的一样,EdDSA 签名和长度原样沿用。
+///   - `v<版本>/Lyrimuse-v<版本>-macos-apple-silicon|-intel.tar.xz`:更新包,字节跟 GitHub 上的一样,EdDSA 签名和长度原样沿用。
 /// 换源只换下载地址,验签用的仍是 App 里嵌的公钥,镜像被人换了包也装不上。见 15 章决策 167。
 public enum UpdateSource {
     /// 设置里的三档。原始值落盘(`np:updateSource`),别改。
@@ -233,8 +233,16 @@ public enum UpdateSource {
             return nil
         }
 
+        /// 这个错误在这一轮里算哪种失败。
+        public func failure(for error: NSError, sparkleDomain: String) -> SoftwareUpdateFailure {
+            SoftwareUpdateFailure.classify(error, sparkleDomain: sparkleDomain, appcastLoaded: appcastLoaded)
+        }
+
         /// 换源重查前:取 appcast 失败换到另一个源;下载失败 appcast 照旧、记下换过下载源。重查是新的一轮,这一轮的记录清掉。
-        public mutating func prepare(_ retry: Retry) {
+        /// 交回这一轮的错误归好的类,重查没发出去时页面用它:清掉之后就分不出是没查成还是没下成。
+        @discardableResult
+        public mutating func prepare(_ retry: Retry, after error: NSError? = nil, sparkleDomain: String = "") -> SoftwareUpdateFailure? {
+            let failure = error.map { self.failure(for: $0, sparkleDomain: sparkleDomain) }
             switch retry {
             case .appcast:
                 // fork 只有一个源:防御式落回 GitHub,不切到镜像。
@@ -246,6 +254,7 @@ public enum UpdateSource {
             appcastLoaded = false
             found = false
             downloadFailed = false
+            return failure
         }
 
         /// 一轮结束时记下的结果(`TelemetryUpdateStatus.checkResult`),这一轮读没读到 appcast、找没找到新版一起带上。

@@ -288,6 +288,7 @@ final class AppSettings: ObservableObject {
     /// `debug/checkpoint` 连存没存过一起记下的键:各条调试深链会写的悬浮歌词设置(配色主题那一组整组都在)和各处开关。
     static let debugCheckpointKeys = [
         Keys.classicOverlayEnabled, Keys.overlayFadeOnHover, Keys.overlayHoverOpacity, Keys.overlayToolbarFollowsTheme,
+        Keys.overlayHoverControlsTrigger,
         Keys.foregroundColorHex, Keys.karaokeUnsungColorHex, Keys.overlayTranslationColorHex, Keys.backgroundColorHex,
         Keys.overlayBackgroundGlass, Keys.overlayGlassIntensity, Keys.textStrokeEnabled, Keys.textStrokeColorHex,
         Keys.followsCoverArt, Keys.karaokeUnsungFollowsCoverArt, Keys.overlayRainbow,
@@ -379,6 +380,12 @@ final class AppSettings: ObservableObject {
         static let showLyricsInMenuBar = "np:showLyricsInMenuBar"
         static let showLyricsInTouchBar = "np:showLyricsInTouchBar"
         static let showLiveActivity = "np:showLiveActivity"
+        static let liveActivityCardStyle = "np:liveActivityCardStyle"
+        static let liveActivityCardItems = "np:liveActivityCardItems"
+        static let liveActivityCardLines = "np:liveActivityCardLines"
+        static let liveActivityPillStyle = "np:liveActivityPillStyle"
+        static let liveActivityPillWidths = "np:liveActivityPillWidths"
+        static let liveActivityPillSides = "np:liveActivityPillSides"
         static let touchBarLyricsKaraoke = "np:touchBarLyricsKaraoke"
         /// 旧的「跟随封面」开关,只在 `touchBarLyricsColorMode` 没存过时读一次来落档。
         static let touchBarLyricsFollowsCover = "np:touchBarLyricsFollowsCover"
@@ -401,6 +408,7 @@ final class AppSettings: ObservableObject {
         static let touchBarPauseCollapseDelaySecs = "np:touchBarPauseCollapseDelaySecs"
         static let touchBarCollapseWhenNoLyrics = "np:touchBarCollapseWhenNoLyrics"
         static let touchBarCollapseWhileTyping = "np:touchBarCollapseWhileTyping"
+        static let touchBarCollapseInApps = "np:touchBarCollapseInApps"
         static let menuBarLyricsMaxChars = "np:menuBarLyricsMaxChars"
         static let menuBarLyricsWidth = "np:menuBarLyricsMaxWidth"
         static let menuBarLyricsWidthMode = "np:menuBarLyricsWidthMode"
@@ -502,6 +510,8 @@ final class AppSettings: ObservableObject {
         static let overlayFollowsActiveScreen = "np:overlayFollowsActiveScreen"
         // 悬停时露不露出那排播放控制按钮。默认 true = 改动前的行为。
         static let overlayShowHoverControls = "np:overlayShowHoverControls"
+        // 「播放控制触发区域」,取值见 OverlayHoverControlsTrigger。
+        static let overlayHoverControlsTrigger = "np:overlayHoverControlsTrigger"
         // 悬浮歌词位置预设,取值见 OverlayPlacementMode。
         static let overlayPlacementMode = "np:overlayPlacementMode"
         // 跟 L10n.swift 里的 languageOverrideKey 必须是同一个字符串——那边只读、这里
@@ -878,6 +888,7 @@ final class AppSettings: ObservableObject {
     static let defaultTouchBarPauseCollapseDelaySecs = TouchBarAutoPresent.defaultPauseCollapseDelaySecs
     static let defaultTouchBarCollapseWhenNoLyrics = false
     static let defaultTouchBarCollapseWhileTyping = false
+    static let defaultTouchBarCollapseInApps: Set<String> = []
 
     /// 存取偏好都经它。别把 `defaults` 改成能赋值的存储属性:`init` 里几百处存取跟着变慢,优化编译单这一个函数就要十几分钟
     /// (15 章决策 208)。
@@ -1307,6 +1318,59 @@ final class AppSettings: ObservableObject {
     @Published var showLiveActivity: Bool {
         didSet { defaults.set(showLiveActivity, forKey: Keys.showLiveActivity) }
     }
+    private static func liveActivityCardLines(stored: Int?) -> Int {
+        stored.flatMap { LiveActivityCardMetrics.listLineChoices.contains($0) ? $0 : nil } ?? LiveActivityCardMetrics.defaultListLines
+    }
+    // 实时活动点开后的卡片用哪套样式、每套开着哪些内容、歌词列表几行,和胶囊的样式、每种样式多宽。
+    @Published var liveActivityCardStyle: LiveActivityCardStyle {
+        didSet { defaults.set(liveActivityCardStyle.rawValue, forKey: Keys.liveActivityCardStyle) }
+    }
+    @Published var liveActivityCardOptions: LiveActivityCardOptionStore {
+        didSet {
+            if let json = liveActivityCardOptions.json {
+                defaults.set(json, forKey: Keys.liveActivityCardItems)
+            } else {
+                defaults.removeObject(forKey: Keys.liveActivityCardItems)
+            }
+        }
+    }
+    @Published var liveActivityCardLines: Int {
+        didSet { defaults.set(liveActivityCardLines, forKey: Keys.liveActivityCardLines) }
+    }
+    @Published var liveActivityPillStyle: LiveActivityPillStyle {
+        didSet { defaults.set(liveActivityPillStyle.rawValue, forKey: Keys.liveActivityPillStyle) }
+    }
+    /// 自选的左右内容。nil = 用三种样式之一(`liveActivityPillStyle`),那三种一直存在老的键里。读写都走 `liveActivityPill`。
+    @Published var liveActivityPillSides: LiveActivityPillSides? {
+        didSet {
+            if let name = liveActivityPillSides?.name {
+                defaults.set(name, forKey: Keys.liveActivityPillSides)
+            } else {
+                defaults.removeObject(forKey: Keys.liveActivityPillSides)
+            }
+        }
+    }
+    /// 菜单栏胶囊此刻左右各放什么。
+    var liveActivityPill: LiveActivityPillSides {
+        get { liveActivityPillSides ?? .init(style: liveActivityPillStyle) }
+        set {
+            if let style = newValue.style {
+                if liveActivityPillStyle != style { liveActivityPillStyle = style }
+                if liveActivityPillSides != nil { liveActivityPillSides = nil }
+            } else if liveActivityPillSides != newValue {
+                liveActivityPillSides = newValue
+            }
+        }
+    }
+    @Published var liveActivityPillWidths: LiveActivityPillWidthStore {
+        didSet {
+            if let json = liveActivityPillWidths.json {
+                defaults.set(json, forKey: Keys.liveActivityPillWidths)
+            } else {
+                defaults.removeObject(forKey: Keys.liveActivityPillWidths)
+            }
+        }
+    }
     // 触控栏歌词那一段的外观与布局:卡拉OK效果、歌词颜色(连同自选色)、暗部亮度、字号、显示封面 / 播放控制(连同各自的位置)、对齐方式、
     // 副行、展开时隐藏功能栏(TouchBarLyricsController 订阅,改了当场生效)。字号存原值,越界由用的地方夹回 `TouchBarLyricsStyle.fontSizeRange`。
     @Published var touchBarLyricsKaraoke: Bool {
@@ -1382,6 +1446,10 @@ final class AppSettings: ObservableObject {
     /// 触控栏歌词在键盘焦点进了输入框时收起、离开时展开回来;要「辅助功能」权限(`FocusedTextInputMonitor`)。
     @Published var touchBarCollapseWhileTyping: Bool {
         didSet { defaults.set(touchBarCollapseWhileTyping, forKey: Keys.touchBarCollapseWhileTyping) }
+    }
+    /// 触控栏歌词在这些 App(bundle id)到前台时收起、切走时展开回来;空 = 不用这一项,也不盯前台 App(`FrontAppMonitor`)。
+    @Published var touchBarCollapseInApps: Set<String> {
+        didSet { defaults.set(touchBarCollapseInApps.sorted(), forKey: Keys.touchBarCollapseInApps) }
     }
     // 状态栏歌词行超过这个字数就截断+悬停 tooltip 补全,不超过就整行显示——做成可调的
     // 上限而不是写死一个数字。
@@ -1568,8 +1636,7 @@ final class AppSettings: ObservableObject {
     // 加个描边提高辨识度。纯展示开关,LyricsOverlayView 每次渲染都直接读这个值,不需要
     // 像 lockPosition/hideDuringScreenCapture 那样额外调用某个单例的方法"生效"。
     //
-    // 描边(非模糊阴影)效果参考了 katagaki/DJDX 仓库的 Canvas+alphaThreshold+blur
-    // 技术(见 LyricsOverlayView.swift 的 OptionalTextStroke)。UserDefaults key 没有
+    // 效果是实心描边,不是模糊阴影(见 LyricTextStroke.swift)。UserDefaults key 没有
     // 保留旧名做迁移——本机单用户的本地设置,旧值语义已经对不上新的渲染方式,不如直接
     // 改名、重新走一遍默认值。
     @Published var textStrokeEnabled: Bool {
@@ -1768,6 +1835,11 @@ final class AppSettings: ObservableObject {
     /// 默认 true。
     @Published var overlayShowHoverControls: Bool {
         didSet { defaults.set(overlayShowHoverControls, forKey: Keys.overlayShowHoverControls) }
+    }
+    /// 「播放控制触发区域」:指针移到歌词上就露出那排按钮,还是移到按钮那一排才露。只负责持久化,
+    /// `LyricsOverlayWindowController` 订阅它。不进 `ColorTheme`。见 04 章决策 149。
+    @Published var overlayHoverControlsTrigger: OverlayHoverControlsTrigger {
+        didSet { defaults.set(overlayHoverControlsTrigger.rawValue, forKey: Keys.overlayHoverControlsTrigger) }
     }
     /// 悬浮歌词「所在屏幕」:false = 固定(待在拖到的那块屏,改动前的行为),true = 跟随当前窗口(有键盘焦点的窗口
     /// 换到另一块屏时跟过去)。只负责持久化,`LyricsOverlayWindowController` 订阅它自己落位。默认 false。
@@ -3187,6 +3259,13 @@ final class AppSettings: ObservableObject {
         showLyricsInMenuBar = (defaults.object(forKey: Keys.showLyricsInMenuBar) as? Bool) ?? false
         showLyricsInTouchBar = (defaults.object(forKey: Keys.showLyricsInTouchBar) as? Bool) ?? false
         showLiveActivity = (defaults.object(forKey: Keys.showLiveActivity) as? Bool) ?? false
+        liveActivityCardStyle = defaults.string(forKey: Keys.liveActivityCardStyle).flatMap(LiveActivityCardStyle.init(rawValue:)) ?? .classic
+        liveActivityCardOptions = LiveActivityCardOptionStore(json: defaults.string(forKey: Keys.liveActivityCardItems))
+        liveActivityCardLines = Self.liveActivityCardLines(stored: defaults.object(forKey: Keys.liveActivityCardLines) as? Int)
+        liveActivityPillStyle = defaults.string(forKey: Keys.liveActivityPillStyle).flatMap(LiveActivityPillStyle.init(rawValue:)) ?? .coverAndLyrics
+        liveActivityPillSides = defaults.string(forKey: Keys.liveActivityPillSides).flatMap(LiveActivityPillSides.init(name:))
+            .flatMap { $0.style == nil ? $0 : nil }
+        liveActivityPillWidths = LiveActivityPillWidthStore(json: defaults.string(forKey: Keys.liveActivityPillWidths))
         touchBarLyricsKaraoke = (defaults.object(forKey: Keys.touchBarLyricsKaraoke) as? Bool) ?? Self.defaultTouchBarLyricsKaraoke
         touchBarLyricsColorMode = TouchBarLyricsColorMode.resolved(
             stored: defaults.string(forKey: Keys.touchBarLyricsColorMode),
@@ -3225,6 +3304,8 @@ final class AppSettings: ObservableObject {
             ?? Self.defaultTouchBarCollapseWhenNoLyrics
         touchBarCollapseWhileTyping = (defaults.object(forKey: Keys.touchBarCollapseWhileTyping) as? Bool)
             ?? Self.defaultTouchBarCollapseWhileTyping
+        touchBarCollapseInApps = (defaults.array(forKey: Keys.touchBarCollapseInApps) as? [String]).map(Set.init)
+            ?? Self.defaultTouchBarCollapseInApps
         menuBarLyricsMaxChars = (defaults.object(forKey: Keys.menuBarLyricsMaxChars) as? Int) ?? 60
         // 默认 250pt:大约中文 19 个字、英文 37 个字,菜单栏上占一小条,不至于把右边
         // 其它 App 的图标挤走。从 200 改上来 —— 用户把自己在用的这一版菜单栏
@@ -3303,6 +3384,7 @@ final class AppSettings: ObservableObject {
             (defaults.object(forKey: Keys.overlayDragNeedsLongPress) as? Bool) ?? false
         overlayShowHoverControls =
             (defaults.object(forKey: Keys.overlayShowHoverControls) as? Bool) ?? true
+        overlayHoverControlsTrigger = .stored(defaults.string(forKey: Keys.overlayHoverControlsTrigger))
         overlayFollowsActiveScreen = defaults.bool(forKey: Keys.overlayFollowsActiveScreen)
         // 默认自由拖动:这是改动前唯一的行为,老用户的窗口不能因为升级自己跑去居中。
         overlayPlacementMode = defaults.string(forKey: Keys.overlayPlacementMode)
@@ -3769,6 +3851,9 @@ final class AppSettings: ObservableObject {
         if text.hasSuffix(".") { text += "0" }
         return text
     }
+
+    /// 「提前 / 延后」那两颗键的提示里的步长("0.2s"),单位写法跟它们旁边的读数一致。
+    static func stepSeconds(ms: Int) -> String { formattedSeconds(ms: ms) + "s" }
 
     /// 带符号的秒数文案("+0.5" / "-0.2" / "0.0")。给"这个值是提前还是延后"这类双向
     /// 调整的地方用 —— formattedSeconds 只管把数字格式干净,正负号由调用方决定要不要带。

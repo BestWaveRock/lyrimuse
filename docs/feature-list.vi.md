@@ -4,7 +4,7 @@
 
 [English](feature-list.md) · [简体中文](feature-list.zh-CN.md) · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · [Español](feature-list.es.md) · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · [Italiano](feature-list.it.md) · [Português (Brasil)](feature-list.pt-BR.md) · Tiếng Việt · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · [Türkçe](feature-list.tr.md) · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse là ứng dụng mã nguồn mở (GPL-3.0) cho máy Mac, hiển thị lời bài hát đồng bộ theo từng chữ, dành cho macOS 14 trở lên trên Apple Silicon và Intel. Ứng dụng hiển thị lời cho Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, cùng YouTube Music hoặc Spotify Web phát trong trình duyệt: nổi trên màn hình nền, cạnh notch, trên thanh menu, trên Touch Bar hoặc trong cửa sổ lời đầy đủ, kèm bản dịch và phát âm (bính âm, Jyutping tiếng Quảng Đông, Tâi-lô tiếng Mân Nam, romaji tiếng Nhật, Latinh hóa tiếng Hàn). Lyrimuse scrobble lên Last.fm và ListenBrainz, và có thể hiển thị bài bạn đang phát trên Discord. Giao diện có tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp, tiếng Đức, tiếng Ý, tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Nga, tiếng Ukraina, tiếng Thái, tiếng Thổ Nhĩ Kỳ và tiếng Hindi.
+Lyrimuse là ứng dụng mã nguồn mở (GPL-3.0) cho máy Mac, hiển thị lời bài hát đồng bộ theo từng chữ, dành cho macOS 14 trở lên trên Apple Silicon và Intel. Ứng dụng hiển thị lời cho Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, cùng YouTube Music hoặc Spotify Web phát trong trình duyệt: nổi trên màn hình nền, cạnh notch, trên thanh menu, trên Touch Bar hoặc trong cửa sổ lời đầy đủ, kèm bản dịch và phát âm (bính âm, Jyutping tiếng Quảng Đông, Tâi-lô tiếng Mân Nam, romaji tiếng Nhật, Latinh hóa tiếng Hàn). Lyrimuse scrobble lên Last.fm và ListenBrainz, và có thể hiển thị bài bạn đang phát trên Discord. Giao diện có tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp, tiếng Đức, tiếng Ý, tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Nga, tiếng Ukraina, tiếng Thái, tiếng Thổ Nhĩ Kỳ và tiếng Hindi.
 
 Danh sách này tập hợp mọi tính năng của Lyrimuse: mỗi tính năng làm gì, nằm ở đâu trong cài đặt và có bật sẵn sau khi cài hay không; cuối trang là toàn bộ mục trong cửa sổ Cài đặt. Danh sách được duy trì cùng mã nguồn và cập nhật theo mỗi thay đổi.
 
@@ -42,6 +42,7 @@ Các tính năng này tắt sau khi cài. Hãy bật chúng trong cài đặt tr
 | [Lời trên thanh menu](#feature-menu-bar-lyrics) | Cài đặt › Hiển thị lời › Thanh menu › Lời trên thanh menu |
 | [Lời trên Touch Bar](#feature-touch-bar-lyrics) | Cài đặt › Hiển thị lời › Touch Bar › Lời trên Touch Bar |
 | [Touch Bar nhường chỗ khi nhập](#feature-touch-bar-collapse-while-typing) | Cài đặt › Hiển thị lời › Touch Bar › Hành vi › Thu gọn khi nhập |
+| [Touch Bar nhường chỗ trong ứng dụng đã chọn](#feature-touch-bar-collapse-in-apps) | Cài đặt › Hiển thị lời › Touch Bar › Hành vi › Thu gọn trong ứng dụng đã chọn |
 | [Tô sáng HDR cho cửa sổ lời](#feature-lyrics-window-hdr) | Cài đặt › Hiển thị lời › Cửa sổ lời › Màu › Tô sáng HDR |
 | [Cửa sổ mini ẩn khi tạm dừng hoặc toàn màn hình](#feature-mini-window-auto-hide) | Cài đặt › Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi tạm dừng |
 | [Nền Spotify Canvas](#feature-spotify-canvas) | Cài đặt › Hiển thị lời › Cửa sổ lời › Nền › Spotify Canvas |
@@ -143,7 +144,7 @@ Khi một tệp âm thanh chứa cả album hoặc tuyển tập, Lyrimuse tra c
 
 ### Dùng lời mà trình phát đã lưu sẵn
 
-Lời bài hát mà Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music và Any Listen đã lưu trên máy Mac này có thể dùng trực tiếp: đúng phiên bản trình phát hiển thị, lại nhanh hơn (với Apple Music và Spotify, chỉ có ở những bài mà trình phát đã từng hiển thị lời). QQ Music đọc lời từng chữ trong bộ nhớ đệm cục bộ của ứng dụng QQ. Với NetEase Cloud Music, bài hát được nhận diện qua thư viện cục bộ của trình phát, nên Lyrimuse lấy đúng phiên bản đó mà không cần tìm kiếm. Với reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA và VLC, cũng như khi Apple Music, LX Music, Any Listen hoặc Spotube phát một tệp cục bộ trong thư viện hoặc danh sách cục bộ, Lyrimuse dùng lời nhúng trong tệp đang phát hoặc tệp .lrc cùng tên. QQ Music, Kuwo, NetEase Cloud Music và Kugou cần bật Quyền truy cập đầy đủ vào ổ đĩa cho Lyrimuse trong Cài đặt hệ thống; nếu không, lời vẫn được tìm trên mạng.
+Lời bài hát mà Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music và Any Listen đã lưu trên máy Mac này có thể dùng trực tiếp: đúng phiên bản trình phát hiển thị, lại nhanh hơn (với Apple Music và Spotify, chỉ có ở những bài mà trình phát đã từng hiển thị lời). QQ Music đọc lời từng chữ trong bộ nhớ đệm cục bộ của ứng dụng QQ. Với NetEase Cloud Music, bài hát được nhận diện qua thư viện cục bộ của trình phát, nên Lyrimuse lấy đúng phiên bản đó mà không cần tìm kiếm. Với Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA và VLC, cũng như khi Apple Music, LX Music, Any Listen hoặc Spotube phát một tệp cục bộ trong thư viện hoặc danh sách cục bộ, Lyrimuse dùng lời nhúng trong tệp đang phát hoặc tệp .lrc cùng tên. QQ Music, Kuwo, NetEase Cloud Music và Kugou cần bật Quyền truy cập đầy đủ vào ổ đĩa cho Lyrimuse trong Cài đặt hệ thống; nếu không, lời vẫn được tìm trên mạng.
 
 - Tắt theo mặc định
 - Cài đặt: Trình phát › Quyền & dịch vụ › Quyền truy cập đầy đủ vào ổ đĩa
@@ -359,10 +360,23 @@ Một khung kiểu Dynamic Island cạnh notch ở đầu màn hình; máy Mac k
 
 ### Hoạt động trực tiếp
 
-Ảnh bìa và dòng lời hiện tại hiển thị dưới dạng Hoạt động trực tiếp của macOS: trong Dynamic Island trên các mẫu MacBook Pro có Dynamic Island, hoặc trong một khung nhỏ trên thanh menu với các máy Mac khác. Từng chữ sáng lên theo tiếng hát. Bấm vào để mở thẻ có tên bài hát, nghệ sĩ, dòng hiện tại và tiến trình phát. Khung tự biến mất sau khi tạm dừng 30 giây. Cần macOS 27.3 trở lên và máy Mac dùng Apple Silicon.
+Ảnh bìa và dòng lời hiện tại hiển thị dưới dạng Hoạt động trực tiếp của macOS: trong Dynamic Island trên các mẫu MacBook Pro có Dynamic Island, hoặc trong một khung nhỏ trên thanh menu với các máy Mac khác. Từng chữ sáng lên theo tiếng hát. Bấm vào để mở thẻ có tên bài hát, nghệ sĩ, dòng hiện tại và tiến trình phát. Thẻ có ba kiểu, và bạn chọn được những gì hiển thị trên đó. Mỗi bên của khung nhỏ có thể hiện ảnh bìa, sóng âm chuyển động, lời bài hát, tên bài và nghệ sĩ hoặc thời gian. Khung tự biến mất sau khi tạm dừng 30 giây. Cần macOS 27.3 trở lên và máy Mac dùng Apple Silicon.
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Hoạt động trực tiếp
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Kiểu
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Số dòng
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Dòng phụ
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Ảnh bìa
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Tên bài và nghệ sĩ
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Lời bài hát
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Màu theo ảnh bìa
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Thanh tiến trình
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ › Thời gian
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Khung trên thanh menu
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Khung trên thanh menu › Bên trái
+- Cài đặt: Hiển thị lời › Hoạt động trực tiếp › Khung trên thanh menu › Bên phải
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ Khi con trỏ ở trong ô nhập, lời trên Touch Bar có thể tự thu gọ
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Touch Bar › Hành vi › Thu gọn khi nhập
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### Touch Bar nhường chỗ trong ứng dụng đã chọn
+
+Chọn các ứng dụng, chẳng hạn trình phát video: lời trên Touch Bar tự thu gọn khi chuyển sang các ứng dụng đó để hiện Touch Bar của chính ứng dụng, rồi mở rộng lại khi chuyển đi.
+
+- Tắt theo mặc định
+- Cài đặt: Hiển thị lời › Touch Bar › Hành vi › Thu gọn trong ứng dụng đã chọn
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Khóa lời nổi tại chỗ, hoặc yêu cầu nhấn giữ rồi mới kéo �
 
 ### Nút điều khiển khi di chuột
 
-Trỏ vào lời nổi sẽ hiện một hàng nút nhanh. Lời trên thanh menu cũng có thể hiện nút điều khiển phát khi di chuột lên. Nút điều khiển của lời nổi có thể dùng màu của chủ đề.
+Trỏ vào lời nổi sẽ hiện một hàng nút nhanh. Lời trên thanh menu cũng có thể hiện nút điều khiển phát khi di chuột lên. Nút điều khiển của lời nổi có thể dùng màu của chủ đề. Với lời nổi, cũng có thể chỉ hiện khi trỏ vào các nút.
 
 - Bật theo mặc định
 - Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Hiện điều khiển khi di chuột
+- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Vùng hiện điều khiển
 - Cài đặt: Hiển thị lời › Lời nổi › Màu › Điều khiển hợp với chủ đề
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Hiện điều khiển khi di chuột
 - Cài đặt: Hiển thị lời › Thanh menu › Hành vi › Hiện điều khiển khi di chuột
@@ -719,7 +743,7 @@ Lời bài hát trong trình duyệt web. “Lời trên web” hiển thị đ�
 
 ### 31 trình phát, chọn nhiều hoặc tự động nhận diện
 
-Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, reAMP (theo phong cách Winamp), VOX (trình phát cục bộ cho nhạc lossless và hi-res), Pine Player (trình phát cục bộ miễn phí, phát được gần như mọi định dạng), foobar2000 (trình phát cục bộ kinh điển chuyển từ Windows sang), Cog (trình phát cục bộ mã nguồn mở, phát được cả định dạng chiptune và tracker), Swinsian (trình phát cục bộ dành cho thư viện nhạc lớn), Plexamp (trình phát nhạc của Plex cho máy chủ riêng), MyGo Music (trình phát mã nguồn mở, phát tệp cục bộ và thêm nguồn khác qua plugin), Audirvana (trình phát hi-res dành cho người mê âm thanh), Serato DJ (phần mềm DJ được các DJ chuyên nghiệp dùng nhiều), IINA (trình phát đa phương tiện mã nguồn mở dựa trên mpv), VLC (trình phát đa phương tiện mã nguồn mở của VideoLAN), Kaset (ứng dụng YouTube Music), Pear Desktop (ứng dụng YouTube Music mã nguồn mở cho máy tính), Aeri (tên cũ là ytm-rs, ứng dụng YouTube Music gốc viết bằng Rust), Spotube (ứng dụng nghe nhạc mã nguồn mở, lấy danh mục bài hát qua plugin), WeRead để nghe sách nói và Apple Podcasts có sẵn trong macOS (các tập podcast không được coi là bài hát, nhưng nếu Podcasts đã lưu sẵn bản ghi lời của một tập, bản đó hiện theo từng từ). Chọn nhiều trình phát cùng lúc, hoặc để tự động theo trình phát mà macOS hiển thị trong Đang phát. Radio Apple Music cũng được hỗ trợ, hiển thị tên và logo đài khi người dẫn chương trình nói. Các tập podcast trên Spotify hiện tên tập, tên chương trình và ảnh bìa, và nếu Spotify có bản ghi lời đồng bộ, bản đó hiện theo từng từ.
+Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, Reamp (theo phong cách Winamp), VOX (trình phát cục bộ cho nhạc lossless và hi-res), Pine Player (trình phát cục bộ miễn phí, phát được gần như mọi định dạng), foobar2000 (trình phát cục bộ kinh điển chuyển từ Windows sang), Cog (trình phát cục bộ mã nguồn mở, phát được cả định dạng chiptune và tracker), Swinsian (trình phát cục bộ dành cho thư viện nhạc lớn), Plexamp (trình phát nhạc của Plex cho máy chủ riêng), MyGo Music (trình phát mã nguồn mở, phát tệp cục bộ và thêm nguồn khác qua plugin), Audirvana (trình phát hi-res dành cho người mê âm thanh), Serato DJ (phần mềm DJ được các DJ chuyên nghiệp dùng nhiều), IINA (trình phát đa phương tiện mã nguồn mở dựa trên mpv), VLC (trình phát đa phương tiện mã nguồn mở của VideoLAN), Kaset (ứng dụng YouTube Music), Pear Desktop (ứng dụng YouTube Music mã nguồn mở cho máy tính), Aeri (tên cũ là ytm-rs, ứng dụng YouTube Music gốc viết bằng Rust), Spotube (ứng dụng nghe nhạc mã nguồn mở, lấy danh mục bài hát qua plugin), WeRead để nghe sách nói và Apple Podcasts có sẵn trong macOS (các tập podcast không được coi là bài hát, nhưng nếu Podcasts đã lưu sẵn bản ghi lời của một tập, bản đó hiện theo từng từ). Chọn nhiều trình phát cùng lúc, hoặc để tự động theo trình phát mà macOS hiển thị trong Đang phát. Radio Apple Music cũng được hỗ trợ, hiển thị tên và logo đài khi người dẫn chương trình nói. Các tập podcast trên Spotify hiện tên tập, tên chương trình và ảnh bìa, và nếu Spotify có bản ghi lời đồng bộ, bản đó hiện theo từng từ.
 
 - Cài đặt: Trình phát › Ứng dụng nhạc
 - Cài đặt: Trình phát › Ứng dụng nhạc › Chọn các phiên bản cần nhận diện
@@ -757,7 +781,7 @@ Trình phát không có trong danh sách có thể được thêm từ thư mụ
 
 ### Chỉ xin quyền khi cần
 
-Apple Music, Spotify, Kaset, VOX, Swinsian và Audirvana cần quyền Tự động hóa để đọc bài đang phát. QQ Music, Kuwo, NetEase Cloud Music và Kugou cần Quyền truy cập đầy đủ vào ổ đĩa cho lời đã lưu và hàng đợi, còn Soda Music, VOX và Cog cần quyền này cho hàng đợi; Kuwo còn dùng quyền này cho danh sách ưa thích và ảnh bìa trên máy. Apple Podcasts cần quyền này để hiện bản ghi lời của các tập theo từng từ. StreetVoice dùng quyền này để đọc thời lượng, lời và trang của bài hát. Những thứ sau cần quyền Trợ năng: hiệu chỉnh tiến độ của Amazon Music, Pine Player, Cog và IINA, danh sách phát của Pine Player, các nút xáo trộn, lặp lại và thích của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, reAMP, Pine Player, foobar2000, Cog, Any Listen và IINA, âm lượng của foobar2000 và Cog, và các nút phát của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen và IINA khi một ứng dụng khác đang giữ Đang phát. Trình phát web cần quyền Tự động hóa cho trình duyệt và tùy chọn “Cho phép JavaScript từ Sự kiện Apple” của trình duyệt. Firefox và các trình duyệt dựa trên Firefox không cần hai mục này, chỉ cần tiện ích Lyrimuse. Serato DJ cần quyền truy cập “Mạng cục bộ” trong lần dùng đầu. Sau khi bật máy chủ API của Pear Desktop và bấm “Cho phép” trong Pear Desktop, Lyrimuse nhận ra MV và podcast, và chuẩn bị sẵn lời cho vài bài tiếp theo. Sau khi bật Stream Deck trong mục “Kết nối” ở phần cài đặt của Aeri, Lyrimuse đọc và chỉnh được xáo trộn, lặp lại, thích và âm lượng, tiến trình cũng chính xác hơn. Các trình phát khác không cần gì. Cài đặt hiển thị trạng thái hiện tại của từng quyền. VLC chỉ dùng quyền Tự động hóa để chỉnh âm lượng và cho các nút điều khiển phát khi ứng dụng khác đang giữ Đang phát. Nút xáo trộn, lặp lại của VLC và việc đọc danh sách phát của nó để chuẩn bị lời các bài tiếp theo chỉ hoạt động khi Lyrimuse đã có quyền Trợ năng.
+Apple Music, Spotify, Kaset, VOX, Swinsian và Audirvana cần quyền Tự động hóa để đọc bài đang phát. QQ Music, Kuwo, NetEase Cloud Music và Kugou cần Quyền truy cập đầy đủ vào ổ đĩa cho lời đã lưu và hàng đợi, còn Soda Music, VOX và Cog cần quyền này cho hàng đợi; Kuwo còn dùng quyền này cho danh sách ưa thích và ảnh bìa trên máy. Apple Podcasts cần quyền này để hiện bản ghi lời của các tập theo từng từ. StreetVoice dùng quyền này để đọc thời lượng, lời và trang của bài hát. Những thứ sau cần quyền Trợ năng: hiệu chỉnh tiến độ của Amazon Music, Pine Player, Cog và IINA, danh sách phát của Pine Player, các nút xáo trộn, lặp lại và thích của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, Reamp, Pine Player, foobar2000, Cog, Any Listen và IINA, âm lượng của foobar2000 và Cog, và các nút phát của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen và IINA khi một ứng dụng khác đang giữ Đang phát. Trình phát web cần quyền Tự động hóa cho trình duyệt và tùy chọn “Cho phép JavaScript từ Sự kiện Apple” của trình duyệt. Firefox và các trình duyệt dựa trên Firefox không cần hai mục này, chỉ cần tiện ích Lyrimuse. Serato DJ cần quyền truy cập “Mạng cục bộ” trong lần dùng đầu. Sau khi bật máy chủ API của Pear Desktop và bấm “Cho phép” trong Pear Desktop, Lyrimuse nhận ra MV và podcast, và chuẩn bị sẵn lời cho vài bài tiếp theo. Sau khi bật Stream Deck trong mục “Kết nối” ở phần cài đặt của Aeri, Lyrimuse đọc và chỉnh được xáo trộn, lặp lại, thích và âm lượng, tiến trình cũng chính xác hơn. Các trình phát khác không cần gì. Cài đặt hiển thị trạng thái hiện tại của từng quyền. VLC chỉ dùng quyền Tự động hóa để chỉnh âm lượng và cho các nút điều khiển phát khi ứng dụng khác đang giữ Đang phát. Nút xáo trộn, lặp lại của VLC và việc đọc danh sách phát của nó để chuẩn bị lời các bài tiếp theo chỉ hoạt động khi Lyrimuse đã có quyền Trợ năng.
 
 - Cài đặt: Trình phát › Quyền & dịch vụ › Quyền Tự động hóa
 - Cài đặt: Trình phát › Quyền & dịch vụ › Quyền truy cập đầy đủ vào ổ đĩa
@@ -769,7 +793,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian và Audirvana cần quyền Tự đ�
 
 ### Điều khiển phát và tua
 
-Phát, tạm dừng, chuyển bài và kéo thanh tiến trình từ cửa sổ lời hoặc Notch khi mở rộng. Xáo trộn, lặp lại, thích và âm lượng tùy theo trình phát: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC và YouTube Music trong trình duyệt hỗ trợ một phần hoặc tất cả; NetEase Cloud Music, Kugou Music, Soda Music, LX Music và MyGo Music có nút thích, LX Music còn có âm lượng khi bật Open API trong cài đặt của nó. Phát, tạm dừng, chuyển bài và thích có thể gán phím tắt toàn cục. Khi một thứ như video trong trình duyệt đang giữ Đang phát, việc phát, tạm dừng và chuyển bài của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen và IINA đi qua menu hoặc thanh phát của chính chúng, và không tua được. Với VLC, các thao tác này đi qua AppleScript của nó.
+Phát, tạm dừng, chuyển bài và kéo thanh tiến trình từ cửa sổ lời hoặc Notch khi mở rộng. Xáo trộn, lặp lại, thích và âm lượng tùy theo trình phát: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC và YouTube Music trong trình duyệt hỗ trợ một phần hoặc tất cả; NetEase Cloud Music, Kugou Music, Soda Music, LX Music và MyGo Music có nút thích, LX Music còn có âm lượng khi bật Open API trong cài đặt của nó. Phát, tạm dừng, chuyển bài và thích có thể gán phím tắt toàn cục. Khi một thứ như video trong trình duyệt đang giữ Đang phát, việc phát, tạm dừng và chuyển bài của QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen và IINA đi qua menu hoặc thanh phát của chính chúng, và không tua được. Với VLC, các thao tác này đi qua AppleScript của nó.
 
 - Cài đặt: Hiển thị lời › Notch › Khi mở rộng › Hiện điều khiển
 - Cài đặt: Phím tắt › Phát/Tạm dừng
@@ -1095,7 +1119,7 @@ Tối đa một lần mỗi ngày, Lyrimuse gửi phiên bản, macOS, các tín
 
 ## Toàn bộ cài đặt
 
-Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 408 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
+Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 424 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
 
 ### Lời bài hát › Nguồn
 
@@ -1245,6 +1269,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 408
 - **Làm mờ khi di chuột qua**
 - **Độ chắn sáng khi di chuột**
 - **Hiện điều khiển khi di chuột**
+- **Vùng hiện điều khiển**
 - **Ẩn khi chụp màn hình**
 - **Ẩn khi tạm dừng**
 - **Ẩn khi nhạc không lời/không có lời**
@@ -1380,6 +1405,26 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 408
 ### Hiển thị lời › Hoạt động trực tiếp
 
 - **Hoạt động trực tiếp**: Lời hiện trong Dynamic Island, hoặc trên thanh menu với máy Mac không có Dynamic Island
+- **Kiểu**
+- **Nội dung thẻ**
+- **Khung trên thanh menu**
+
+### Hiển thị lời › Hoạt động trực tiếp › Nội dung thẻ
+
+- **Số dòng**
+- **Dòng phụ**
+- **Ảnh bìa**
+- **Tên bài và nghệ sĩ**
+- **Lời bài hát**
+- **Màu theo ảnh bìa**
+- **Thanh tiến trình**
+- **Thời gian**
+
+### Hiển thị lời › Hoạt động trực tiếp › Khung trên thanh menu
+
+- **Bên trái**
+- **Bên phải**
+- **Chiều rộng**
 
 ### Hiển thị lời › Touch Bar
 
@@ -1396,14 +1441,14 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 408
 ### Hiển thị lời › Touch Bar › Bố cục
 
 - **Căn chỉnh**
+- **Control Strip hệ thống**: Các nút hệ thống như độ sáng, âm lượng ở bên phải Touch Bar; có thể thêm, bớt hoặc sắp xếp lại trong Cài đặt hệ thống › Bàn phím › Cài đặt Touch Bar…
 - **Hiện ảnh bìa**
 - **Vị trí ảnh bìa**
 - **Hiện điều khiển**: Nút Trước, Phát/Tạm dừng, Tiếp và nút cài đặt
 - **Vị trí nút điều khiển**
 - **Hiện nút “Thêm”**: Chạm để chuyển sang vị trí phát, hiệu chỉnh lời, Ưa thích, Xáo trộn/Lặp lại và Âm lượng. Mục nào trình phát hiện tại không hỗ trợ sẽ bị ẩn
-- **Ẩn Control Strip khi mở rộng**: Lời chiếm toàn bộ Touch Bar. Để chỉnh độ sáng, âm lượng và các nút hệ thống khác, hãy chạm vào ✕ ở đầu bên trái để thu gọn lời trước
+- **Ẩn Control Strip khi mở rộng**: Lời chiếm toàn bộ Touch Bar. Để chỉnh độ sáng, âm lượng và các nút hệ thống khác, hãy thu gọn lời trước
 - **Ẩn nút thu gọn**: Không hiện nút thu gọn ở đầu trái lời bài hát. Có thể thu gọn ở đầu trái trang “Thêm” hoặc bằng phím tắt
-- **Control Strip hệ thống**: Các nút hệ thống như độ sáng, âm lượng ở bên phải Touch Bar; có thể thêm, bớt hoặc sắp xếp lại trong Cài đặt hệ thống › Bàn phím › Cài đặt Touch Bar…
 
 ### Hiển thị lời › Touch Bar › Màu
 
@@ -1418,6 +1463,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 408
 - **Thời gian chờ trước khi thu gọn**
 - **Thu gọn khi nhạc không lời/không có lời**: Chỉ thu gọn khi đã xác nhận không có lời, tự mở rộng lại khi tìm thấy lời. Vẫn hiện bình thường trong lúc tìm
 - **Thu gọn khi nhập**: Thu gọn khi con trỏ ở trong ô nhập để hiện gợi ý của bộ gõ và gợi ý nhập, mở rộng lại khi rời ô nhập. Cần quyền “Trợ năng”
+- **Thu gọn trong ứng dụng đã chọn**: Thu gọn khi chuyển sang các ứng dụng này để hiện Touch Bar của chính ứng dụng, mở rộng lại khi chuyển đi
 
 ### Hiển thị lời › Cửa sổ lời
 

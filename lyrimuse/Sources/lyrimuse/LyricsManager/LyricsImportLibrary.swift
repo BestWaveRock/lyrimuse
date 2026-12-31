@@ -180,9 +180,7 @@ final class LyricsImportWatcher: ObservableObject {
 
     /// 选文件夹那一步跟歌词文件夹重叠时的提示。
     static func showOverlapAlert() {
-        let alert = NSAlert()
-        alert.messageText = L10n.t("监视文件夹不能是歌词文件夹，也不能包含它或在它里面")
-        alert.runModal()
+        NSAlert.notice(L10n.t("监视文件夹不能是歌词文件夹，也不能包含它或在它里面")).runModal()
     }
 
     private func startStream() {
@@ -427,6 +425,7 @@ struct LyricsImportLibrarySheet: View {
             }
             Spacer()
             TextField(L10n.t("搜索歌名或歌手"), text: $query)
+                .namedForAccessibility(L10n.t("搜索歌名或歌手"))
                 .settingsGlassTextField(inSheet: true)
                 .frame(maxWidth: 220)
             Button(L10n.t("完成")) { dismiss() }

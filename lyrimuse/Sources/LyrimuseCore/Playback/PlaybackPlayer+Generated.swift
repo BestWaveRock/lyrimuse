@@ -20,7 +20,7 @@ public enum PlaybackPlayer: String, CaseIterable, Identifiable, Codable, Hashabl
     case kuwo = "kuwo_music"
     /// 酷我旗下的官网版(Flutter + mpv,不带沙盒),没有 AppleScript 字典、没有 URL scheme,走 media-control。系统会话报歌名、歌手(每个字后面夹着 U+200B,BodianPlayerInfo 清掉)、整秒时长、速率、位置和封面,不报专辑和媒体类型,queueIndex / totalQueueCount 恒为 1 / 10。位置是下取整的整秒,放着时每 0.49~0.60 秒重报一次,换成 BodianPlayhead 那块表。曲目 id 就是酷我的,引擎从它的历史库(database/songDB.db)取 id、专辑和封面,从 cache/lyric 读它落盘的歌词(nativeLyricSource 填 kuwo)。焦点被占时的播放控制、播放模式和喜欢按它播放条上的键(BodianControls),要辅助功能权限;喜欢的状态读它的库(BodianFavorite),登录了才有。processName 是中文,UTF-8 12 字节。
     case bodian = "bodian_music"
-    /// Electron 应用,走 media-control。只在开播发一个 elapsed=0 锚点、播放中不再重发(实测 42 秒里 elapsedTime 恒 0、timestamp 冻在开播那一刻),位置全靠墙钟外推,所以归 cleanExtrapolated —— 这也正是它此前作为信任播放器走的那一档,内置化不改变位置行为。那个 0 锚点有概率被原样重发一次,由 zeroAnchorRepublishWindowSecs 的时间窗兜住。processName 是 UTF-8 12 字节,与酷狗同长,在内核 p_comm 16 字节上限内。「喜欢」读、按底部播放条那颗心,失焦时三项播放控制也按这条播放条上的键(SodaMusicControl),所以要辅助功能权限。
+    /// Electron 应用,走 media-control。只在开播发一个 elapsed=0 锚点、播放中不再重发(实测 42 秒里 elapsedTime 恒 0、timestamp 冻在开播那一刻),位置全靠墙钟外推,所以归 cleanExtrapolated —— 这也正是它此前作为信任播放器走的那一档,内置化不改变位置行为。换歌时先报一份只换了歌名的,约 0.53 秒后才报开播锚点,有概率再原样重发,由 SodaSessionAnchor 挪回真起点。processName 是 UTF-8 12 字节,与酷狗同长,在内核 p_comm 16 字节上限内。「喜欢」读、按底部播放条那颗心,失焦时三项播放控制也按这条播放条上的键(SodaMusicControl),所以要辅助功能权限。
     case soda = "soda_music"
     /// Electron 应用,走 media-control,没有 AppleScript 字典、没有沙盒。播放中约每 1.06 秒重发一次锚点,位置精确到微秒、跟墙钟一致(实测 92 秒累计偏差 0.8 毫秒),归 cleanExtrapolated —— 跟它此前作为信任播放器走的是同一档,内置化不改变位置行为。开播先发一帧只有歌名的(歌手空、时长 0、rate 0),约半秒后才补齐,所以 artistArrivesLate;开播那个 0 锚点没见过原样重发。切歌时会先撤掉 Now Playing(多数 4~5 秒,刚开播一张专辑后的第一次切歌实测有过 19 秒),暂停着点开新列表加载时也撤,所以 dropsSessionBetweenTracks。歌手名取每首歌自己的 artist_roles,同一个歌手也时有时无括号里的译名(`Taylor Swift` / `Taylor Swift (泰勒絲)`、`周杰倫` / `周杰倫 (Jay Chou)`)。nativeLyricSource 填 kkbox:不是歌词源(接入走不通,见 kkboxlyrics.go 头注),是用它放歌时读它自己缓存里的那份歌词,享受同源加权。processName 5 字节。
     case kkbox = "kkbox"
@@ -34,7 +34,7 @@ public enum PlaybackPlayer: String, CaseIterable, Identifiable, Codable, Hashabl
     case kaset = "kaset"
     /// YouTube Music 的开源桌面客户端(原名 th-ch/youtube-music,安装包和 bundle id 仍叫 YouTube Music):Electron 外壳跑 YouTube Music 网页版,没有 AppleScript 字典、没有沙盒,走 media-control。系统会话由 Chromium 的媒体会话发:歌名、歌手、时长、封面齐全,歌曲版带专辑,MV 的专辑为空;锚点只在开播、暂停、恢复、跳转时发,播放中不刷新,跟 Arc、汽水音乐同一类,归 cleanExtrapolated。换歌时先撤掉会话约 0.9 秒,再发一份在放、速率 0、时长 0、歌手为空的占位,约半秒后才发速率 1、带歌手和时长的开播锚点,后一份才是起播点;占位那一帧按 artistArrivesLate 不采纳。开播锚点之后常在 0.5~0.8 秒内再发一份位置为 0 的,第一份才对得上出声(第二份晚约 0.8 秒),按 republishesZeroAnchor 不采信重发的那份。网页播放器音量为 0 或静音时不申请音频焦点,整段不出现在系统会话里;从静音恢复时会话从那一刻按 0 秒报起,直到下一次暂停或跳转才对上。播客单集歌手一栏报节目名、专辑为空,系统会话分不出来。media-control 的播放、暂停、切歌、跳转它都响应。启动时会自己跳到前台。另有一个默认关着的本机 HTTP 接口插件(api-server,端口 26538),用户打开后当第二条腿用(PearDesktopAPI):videoId、MV / 播客 / 广告判别、队列、循环档和音量。nativeLyricSource 填 lyricfind:放的是 YouTube Music 曲库。processName 13 字节。
     case pearDesktop = "pear_desktop"
-    /// 仿 Winamp 的本地文件播放器,走 media-control,没有 AppleScript 字典、没有 URL scheme。系统会话里不报歌手和专辑:有歌手标签时标题是「歌手 - 歌名」,只有歌名时是歌名,没有标签时是带扩展名的文件名;App 侧按进程号找到它开着的当前文件读标签,读不到再按第一个「 - 」拆(PlayerTitleSplit)。nativeLyricSource 填 localfile:不是歌词源,是正在放的文件同目录同名的 .lrc(localfilelyrics.go)。时长只报整数秒。开播、自动连播、跳转的锚点对真实出声在 0.01 秒以内,归 cleanExtrapolated。暂停那一拍先报旧锚点、约 1 秒后才补上停住的位置,恢复那一拍先报进度 0 的锚点,暂停时 playbackRate 仍是 1。processName 5 字节。
+    /// 仿 Winamp 的本地文件播放器,走 media-control,没有 AppleScript 字典、没有 URL scheme。1.x 的 App 文件名是 reAMP.app,2.x 是 Reamp.app,bundle id 和可执行文件名没变。系统会话里不报歌手和专辑:有歌手标签时标题是「歌手 - 歌名」,只有歌名时是歌名,没有标签时是带扩展名的文件名;App 侧按进程号找到它开着的当前文件读标签,读不到再按第一个「 - 」拆(PlayerTitleSplit)。nativeLyricSource 填 localfile:不是歌词源,是正在放的文件同目录同名的 .lrc(localfilelyrics.go)。时长只报整数秒。开播、自动连播、跳转的锚点对真实出声在 0.01 秒以内,归 cleanExtrapolated。暂停那一拍先报旧锚点、约 1 秒后才补上停住的位置,恢复那一拍先报进度 0 的锚点,暂停时 playbackRate 仍是 1。processName 5 字节。
     case reamp = "reamp"
     /// 开源的 Electron 播放器(lx-music-desktop),走 media-control,没有 AppleScript 字典、没有沙盒。系统会话由网页的 MediaSession 填:歌名、歌手、专辑、封面齐全,进度在开播、恢复、跳转时按音频元素的 currentTime 写一次(带播放速度),之后不重发。换歌先发一帧新歌名、时长 0、不在放,约 0.6 秒后才补上时长和在放;上一首偶尔先发一帧新歌名配上一首的时长和位置。自然连播时先把会话撤掉约 0.5 秒,系统会落回别家暂停着的会话,所以 dropsSessionBetweenTracks。暂停那一拍报的是系统按上一个锚点外推的值,比停住的位置多出暂停事件那几十毫秒。nativeLyricSource 填 lxmusic:不是歌词源,是洛雪放过的歌它自己存下的原版歌词(按平台曲目 id,lxmusic.go)。按客户端单问时它报的 bundle id 是 Electron(ad-hoc 签名的标识),系统当选的那份是 cn.toside.music.desktop。processName 16 字节。
     case lxMusic = "lx_music"
@@ -248,12 +248,11 @@ public enum PlaybackPlayer: String, CaseIterable, Identifiable, Codable, Hashabl
 
     /// 开播那个 `elapsed == 0` 的锚点会不会被这个播放器原样重发一次。
     /// 只有**实测见过**的播放器为 true:真起播点是连发里的哪一个,各家相反
-    /// (汽水音乐/网易云是第一个,Apple Music 是最后一个),判反 = 整首歌恒定偏移。
+    /// (网易云是第一个,Apple Music 是最后一个),判反 = 整首歌恒定偏移。
     /// 判定本身在 `MediaControlClient.isStaleAnchorRepublish`。
     public var republishesZeroAnchor: Bool {
         switch self {
         case .netease: return true
-        case .soda: return true
         case .spotify: return true
         case .pearDesktop: return true
         case .foobar2000: return true

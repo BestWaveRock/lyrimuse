@@ -160,7 +160,7 @@ func runUpdateChannelTests() {
         expectEqual(R.startsCheck(flow: .readyToInstall, holdingReply: true, canCheck: true), false,
                     "发起检查: 下完待装时不再发")
         expectEqual(R.startsCheck(flow: .idle, holdingReply: false, canCheck: true), true, "发起检查: 没有会话照常发")
-        expectEqual(R.startsCheck(flow: .failed(message: "x"), holdingReply: false, canCheck: true), true, "发起检查: 失败后重试照常发")
+        expectEqual(R.startsCheck(flow: .failed(SoftwareUpdateFailure(stage: .update, reason: .system("x"))), holdingReply: false, canCheck: true), true, "发起检查: 失败后重试照常发")
         expectEqual(R.startsCheck(flow: .idle, holdingReply: false, canCheck: false), false, "发起检查: Sparkle 不接受时不发")
         for busy: F in [.checking, .downloading(received: 1, expected: 2), .extracting(progress: 0.5),
                         .installing(applicationTerminated: false)] {
@@ -170,9 +170,9 @@ func runUpdateChannelTests() {
         expectEqual([R.flowAfterFailedInstall(current: .installing(applicationTerminated: false), holdingReply: false),
                      R.flowAfterFailedInstall(current: .readyToInstall, holdingReply: false),
                      R.flowAfterFailedInstall(current: .readyToInstall, holdingReply: true),
-                     R.flowAfterFailedInstall(current: .failed(message: "x"), holdingReply: false),
+                     R.flowAfterFailedInstall(current: .failed(SoftwareUpdateFailure(stage: .update, reason: .system("x"))), holdingReply: false),
                      R.flowAfterFailedInstall(current: .downloading(received: 1, expected: 2), holdingReply: false)],
-                    [.idle, .idle, .readyToInstall, .failed(message: "x"), .downloading(received: 1, expected: 2)],
+                    [.idle, .idle, .readyToInstall, .failed(SoftwareUpdateFailure(stage: .update, reason: .system("x"))), .downloading(received: 1, expected: 2)],
                     "装了没成: 正在安装、答过 install 后停在「下完待装」而手里没有答复的回空闲;还攥着答复、失败、下载中的不动")
         let stuck = R.flowAfterFailedInstall(current: .readyToInstall, holdingReply: false)
         expectEqual(R.startsCheck(flow: stuck, holdingReply: false, canCheck: true), true,
@@ -229,7 +229,7 @@ func runUpdateChannelTests() {
                     "软件更新页(契约): 发起检查时记下之前的进行态")
 
         print("\n== 软件更新页:后台检查查成了,页面上的「更新失败」让位 ==")
-        let failed = F.failed(message: "x")
+        let failed = F.failed(SoftwareUpdateFailure(stage: .update, reason: .system("x")))
         let ok = [TelemetryUpdateStatus.upToDate, TelemetryUpdateStatus.osTooOld, TelemetryUpdateStatus.available]
         expectEqual(ok.map { R.flowAfterCheckResult(current: failed, result: $0) }, [.idle, .idle, .idle],
                     "失败让位: 已是最新、系统太旧、找到新版都把「更新失败」换成空闲(页面按待装项 / 上次检查时间显示)")
@@ -484,10 +484,10 @@ func runUpdateChannelTests() {
                         && sourceHas(sparkleSource, "case .appcastLoaded: sourceState.appcastLoaded = true")
                         && sourceHas(sourceBody("private func resetSourceForNextCheck()", in: sparkleSource),
                                      "sourceState.reset(preference: AppSettings.shared.updateSource, regionCode: regionCode)")
-                        && sourceHas(sourceBody("private func retryWithOtherSource(error: NSError?)", in: sparkleSource), "sourceState.prepare(reason)"),
+                        && sourceHas(sourceBody("private func retryWithOtherSource(error: NSError?)", in: sparkleSource), "let failure = sourceState.prepare(reason, after: error, sparkleDomain: SUSparkleErrorDomain)"),
                     true, "换源(契约): 读到 appcast 时记下,新一轮检查和换源重查前清掉(行为见下面 CheckState 几条)")
-        let sendCheck = sourceBody("private func sendCheck(_ intent: PageIntent, failure: NSError? = nil, refreshBeta: Bool = true)", in: sparkleSource)
-        expectEqual(sourceHas(sourceBody("private func retryWithOtherSource(error: NSError?)", in: sparkleSource), "sendCheck(intent, failure: error)")
+        let sendCheck = sourceBody("private func sendCheck(_ intent: PageIntent, failure: SoftwareUpdateFailure? = nil, refreshBeta: Bool = true)", in: sparkleSource)
+        expectEqual(sourceHas(sourceBody("private func retryWithOtherSource(error: NSError?)", in: sparkleSource), "sendCheck(intent, failure: failure)")
                         && sourceHas(sendCheck, "checkSender.send(.background, failure: failure, refreshBeta: refreshBeta)")
                         && sourceHas(sendCheck, "pendingPageIntent = intent checkSender.send(.page(generation: checkGeneration), failure: failure, refreshBeta: refreshBeta)")
                         && sourceHas(sourceBody("private func beginPageCheck(_ intent: PageIntent)", in: sparkleSource), "sendCheck(intent)")
@@ -513,9 +513,9 @@ func runUpdateChannelTests() {
         expectEqual(sourceHas(startBody, "guard recheckAfterStart else { return } recheckAfterStart = false")
                         && sourceHas(startBody, "guard reason == \"deferred\", automaticallyChecksForUpdates else { return }"),
                     true, "回调之外发的检查(契约): 补查只在装好重启、自动检查开着、延后 start 时调")
-        let pageDrop = sourceBody("private func dropCheck(_ request: UpdateCheckSender.Request, pageLive: Bool, failure: NSError?)", in: sparkleSource)
+        let pageDrop = sourceBody("private func dropCheck(_ request: UpdateCheckSender.Request, pageLive: Bool, failure: SoftwareUpdateFailure?)", in: sparkleSource)
         expectEqual(sourceHas(pageDrop, "guard pageLive else { return }")
-                        && sourceHas(pageDrop, "flow = failure.map { .failed(message: $0.localizedDescription) } ?? .idle")
+                        && sourceHas(pageDrop, "flow = failure.map { .failed($0) } ?? .idle")
                         && !sourceBytes(pageDrop, contain: "resetSourceForNextCheck"),
                     true, "换源(契约): 等不到会话清掉时还在等的页面退出「正在检查」,不 reset 源(会话还在跑,它那一轮结束时 reset)")
         let preferenceChanged = sourceBody("func updateSourcePreferenceChanged()", in: sparkleSource)
@@ -742,6 +742,9 @@ func runUpdateChannelTests() {
                      UpdateSource.downloadURL(mirrorPkg, on: .mirror), UpdateSource.downloadURL(URL(string: odd[0])!, on: .github)],
                     [githubPkg, githubPkg, githubPkg, nil],
                     "下载换源: 旧镜像包改写到 fork,tag 和文件名原样;改写目标写 mirror 也落 fork,永不回原作者镜像;认不出的不改")
+        let appleSilicon = "v1.17.0/Lyrimuse-v1.17.0-macos-apple-silicon.tar.xz"
+        expectEqual(UpdateSource.downloadURL(URL(string: "https://dl.yudaotor.me/lyrimuse/" + appleSilicon)!, on: .github),
+                    URL(string: "https://github.com/BestWaveRock/lyrimuse/releases/download/" + appleSilicon), "下载换源: 不认文件名,包改名不影响,改写到 fork")
         // fork 不发增量包;旧 appcast 若带镜像增量地址,同一条改写规则把它指到 fork(不存在则 Sparkle 退回整包)
         let mirrorDelta = URL(string: "https://dl.yudaotor.me/lyrimuse/v1.16.0/Lyrimuse-v1.16.0-macos-intel-from-v1.15.1.delta")!
         let githubDelta = URL(string: "https://github.com/BestWaveRock/lyrimuse/releases/download/v1.16.0/Lyrimuse-v1.16.0-macos-intel-from-v1.15.1.delta")!
@@ -891,7 +894,7 @@ func runUpdateChannelTests() {
 
         let stuckPage = SenderRig()
         stuckPage.busyFor = 1000
-        stuckPage.sender.send(.page(generation: 1), failure: NSError(domain: "d", code: 2001))
+        stuckPage.sender.send(.page(generation: 1), failure: SoftwareUpdateFailure(stage: .update, reason: .downloadFailed))
         stuckPage.drain()
         let stuckStale = SenderRig()
         stuckStale.busyFor = 1000
@@ -903,7 +906,7 @@ func runUpdateChannelTests() {
         stuckBg.sender.send(.background)
         stuckBg.drain()
         expectEqual([stuckPage.dropped, stuckStale.dropped, stuckBg.dropped, stuckPage.fired.map { "\($0)" }],
-                    [["page live=true err=2001"], ["page live=false err=0"], ["bg live=false err=0"], []],
+                    [["page live=true err=update"], ["page live=false err=-"], ["bg live=false err=-"], []],
                     "回调之外: 等满还没清掉就不发;只有代次没变、还在等的页面检查算还作数(带上换源重查的错误)")
 
         expectEqual([S.busy(.background, sessionInProgress: false, canCheck: false), S.busy(.page(generation: 0), sessionInProgress: false, canCheck: false),
@@ -1038,7 +1041,7 @@ private final class SenderRig {
         refreshBeta: { [unowned self] done in self.refreshes.append(done) },
         page: { [unowned self] in self.page },
         fire: { [unowned self] in self.fired.append($0) },
-        drop: { [unowned self] request, live, failure in self.dropped.append("\(request.isPage ? "page" : "bg") live=\(live) err=\(failure?.code ?? 0)") }))
+        drop: { [unowned self] request, live, failure in self.dropped.append("\(request.isPage ? "page" : "bg") live=\(live) err=\(failure.map { "\($0.stage)" } ?? "-")") }))
     func drain() { while !queue.isEmpty { queue.removeFirst()() } }
 }
 

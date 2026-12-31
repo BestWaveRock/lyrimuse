@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"hash/maphash"
 	"sync"
 	"time"
 )
@@ -22,6 +23,12 @@ func romaWorthGenerating(lyrics, songLanguage string) bool {
 	return songLanguage == songLanguageCantonese || songLanguage == songLanguageHokkien || e.shouldGenerateHelperRoma()
 }
 
+// romaWorthLoading:值不值得为判 romaWorthGenerating 读正文。粤语、闽南语不看文字、一律要算;别的语种正文里没有要注音的
+// 文字时一定判不值得,不读。
+func romaWorthLoading(m barrenRoma) bool {
+	return m.songLanguage == songLanguageCantonese || m.songLanguage == songLanguageHokkien || m.lyrics.may(bodyFactReading)
+}
+
 // missingRomaGenerator 是补算实际调用的;测试换成假实现。只交给它 romaWorthGenerating 判过的。没出读音回空串;
 // helper 出错、找不到要报出来,那一条下一遍再试。
 var missingRomaGenerator = func(lyrics, songLanguage, kana string) (string, error) {
@@ -39,7 +46,7 @@ var missingRomaGenerator = func(lyrics, songLanguage, kana string) (string, erro
 }
 
 // barrenRoma / missingRomaBarren 记本进程里判过「没什么可注音的」条目:正文、语种、借来的假名都没变就不再读正文、不再问。
-// 正文按 bodyText.Equal 比,不读小文件。
+// 正文按摘要和长度比,不读小文件。
 type barrenRoma struct {
 	lyrics       bodyText
 	songLanguage string
@@ -48,8 +55,24 @@ type barrenRoma struct {
 
 var (
 	missingRomaBarrenMu sync.Mutex
-	missingRomaBarren   = map[string]barrenRoma{}
+	missingRomaBarren   = map[string]uint64{} // 键 → barrenRoma.print
 )
+
+var barrenRomaSeed = maphash.MakeSeed()
+
+// print:这几样内容的摘要,只在本进程里比。整条留着的话几万条要占好几 MB,还让换下来的正文一直有人用。
+func (m barrenRoma) print() uint64 {
+	var h maphash.Hash
+	h.SetSeed(barrenRomaSeed)
+	if b := m.lyrics.b; b != nil {
+		maphash.WriteComparable(&h, b.sum)
+		maphash.WriteComparable(&h, b.n)
+	}
+	h.WriteString(m.songLanguage)
+	h.WriteByte(0)
+	h.WriteString(m.kana)
+	return h.Sum64()
+}
 
 // startMissingRomaBackfill:常驻进程启动后调。
 func startMissingRomaBackfill(ctx context.Context) {
@@ -79,12 +102,12 @@ func backfillMissingRoma(ctx context.Context) int {
 	var picked []pending
 	enrichMu.Lock()
 	missingRomaBarrenMu.Lock()
-	for k, e := range enrichCache {
+	for k, e := range enrichCache.brief() {
 		if !isMissingRomaCandidate(e) {
 			continue
 		}
 		mark := barrenRoma{lyrics: e.Lyrics, songLanguage: e.SongLanguage, kana: e.LyricsKana}
-		if b, ok := missingRomaBarren[k]; ok && b.lyrics.Equal(mark.lyrics) && b.songLanguage == mark.songLanguage && b.kana == mark.kana {
+		if p, ok := missingRomaBarren[k]; ok && p == mark.print() {
 			continue
 		}
 		picked = append(picked, pending{key: k, mark: mark})
@@ -97,6 +120,10 @@ func backfillMissingRoma(ctx context.Context) int {
 	for _, p := range picked {
 		if ctx.Err() != nil {
 			return 0
+		}
+		if !romaWorthLoading(p.mark) {
+			noteBarrenRoma(p.key, p.mark)
+			continue
 		}
 		lyrics, err := p.mark.lyrics.load()
 		if err != nil {
@@ -127,6 +154,6 @@ func backfillMissingRoma(ctx context.Context) int {
 
 func noteBarrenRoma(key string, mark barrenRoma) {
 	missingRomaBarrenMu.Lock()
-	missingRomaBarren[key] = mark
+	missingRomaBarren[key] = mark.print()
 	missingRomaBarrenMu.Unlock()
 }

@@ -23,9 +23,11 @@ import LyrimuseCoreLyrics
 ///   是哪一种(`noteBareStart`),之后哪条路整理到这个时间戳、进度 0 的锚点都补上那一种的提前量(`bareStartLead` / `fullStartLead`)。
 /// - 开播后头几秒逐句重报的进度报小了 0.1~0.5 秒,之后的才准:进度不到 `earlyReportMaxElapsed`、跟开播锚点推过来的差不出
 ///   `earlyReportMaxDrift` 的,按开播锚点推过来的报。
+/// - 放着歌跳转那一帧的进度就是目标位置(多是整秒),比真实从那里放起晚约 0.47 秒,跳转后头几秒的逐句重报也报小:媒体事件流认出这一行
+///   (`isSeek`)记下时间戳和进度(`noteSeek`),这个时间戳的锚点补 `seekLead`,之后头几秒的重报按它推。停着跳转、恢复播放的那一行是准的,不补。
 ///
 /// 轮询、媒体事件流、单问会话和封面几条路都过这里,状态共用一份;同一帧再过一次结果不变(事件流会把上一帧再整理一次来比)。
-/// 见 02 章决策 198、401、405。
+/// 见 02 章决策 198、401、405、467。
 public enum NetEaseIPadNowPlaying {
     public static let bundleID = "com.netease.cloudmusic"
 
@@ -58,16 +60,32 @@ public enum NetEaseIPadNowPlaying {
         public var bareStartTimestamp: String?
         /// 那一行是整帧带着进度 0 报的(自动连播)。
         public var fullStart: Bool
+        /// 媒体事件流最近一行合并之后的时间戳。
+        public var reportedTimestamp: String?
         /// 这份真名报过的最近一句歌词(歌词帧的 title);不为空 = 「锁屏歌词」开着。
         public var lyricTitle: String?
+        /// 最近一次放着歌跳转那一行(原样报的);之后开播、暂停、恢复过就清掉。
+        public var seek: Seek?
+
+        public struct Seek: Equatable, Sendable {
+            public var timestamp: String
+            public var elapsed: Double
+
+            public init(timestamp: String, elapsed: Double) {
+                self.timestamp = timestamp
+                self.elapsed = elapsed
+            }
+        }
 
         public init(real: Frame? = nil, last: Frame? = nil, bareStartTimestamp: String? = nil,
-                    fullStart: Bool = false, lyricTitle: String? = nil) {
+                    fullStart: Bool = false, reportedTimestamp: String? = nil, lyricTitle: String? = nil, seek: Seek? = nil) {
             self.real = real
             self.last = last
             self.bareStartTimestamp = bareStartTimestamp
             self.fullStart = fullStart
+            self.reportedTimestamp = reportedTimestamp
             self.lyricTitle = lyricTitle
+            self.seek = seek
         }
     }
 
@@ -90,6 +108,12 @@ public enum NetEaseIPadNowPlaying {
 
     /// 整帧带进度 0 的开播(自动连播)比真实起播晚多少秒,同上。
     public static let fullStartLead: Double = 0.3
+
+    /// 放着歌跳转那一帧比真实从那个位置放起晚多少秒(以带小数的暂停帧为准,4 次 0.45~0.50)。见 02 章决策 467。
+    public static let seekLead: Double = 0.47
+
+    /// 跳转之后这么多秒之内的重报不准。
+    static let earlyReportAfterSeekSecs: TimeInterval = 4
 
     /// 开播后进度不到这么多秒的重报不准。
     static let earlyReportMaxElapsed: Double = 4
@@ -155,7 +179,7 @@ public enum NetEaseIPadNowPlaying {
         }
         func write(_ key: String, _ value: Double) {
             if object[key + "Micros"] != nil {
-                object[key + "Micros"] = Int64((value * 1_000_000).rounded())
+                object[key + "Micros"] = Int64(saturating: value * 1_000_000)
             } else {
                 object[key] = value
             }
@@ -215,8 +239,68 @@ public enum NetEaseIPadNowPlaying {
         lock.lock()
         shared.bareStartTimestamp = timestamp
         shared.fullStart = full
+        shared.seek = nil
         lock.unlock()
     }
+
+    /// 媒体事件流这一行是不是放着歌跳转:同一首、上一行和这一行都在放,这一行自己带着进度和新时间戳。逐句重报也是这样,靠进度分开:
+    /// 重报的带小数;跳到带小数的位置时,这一行不带歌名,进度又离上一行推过来的差出 `earlyReportMaxDrift`。停着跳转那一行速率 0,恢复播放那一行不带进度。`payload` 是这一行(时间已换成秒),`before` / `merged` 是合并这一行前后的状态。
+    /// 纯函数,selftest 覆盖。
+    public static func isSeek(payload: [String: Any], before: [String: Any], merged: [String: Any]) -> Bool {
+        func plays(_ fields: [String: Any]) -> Bool {
+            fields["bundleIdentifier"] as? String == Self.bundleID && fields["playing"] as? Bool == true
+                && (fields["playbackRate"] as? NSNumber)?.doubleValue == 1
+        }
+        guard plays(before), plays(merged), let timestamp = payload["timestamp"] as? String, timestamp != before["timestamp"] as? String,
+              let elapsed = (payload["elapsedTime"] as? NSNumber)?.doubleValue, elapsed >= 1,
+              before["album"] as? String == merged["album"] as? String,
+              (before["duration"] as? NSNumber)?.doubleValue == (merged["duration"] as? NSNumber)?.doubleValue else { return false }
+        if abs(elapsed - elapsed.rounded()) < 0.000_5 { return true }
+        guard payload["title"] == nil, let was = (before["elapsedTime"] as? NSNumber)?.doubleValue,
+              let from = MediaControlClient.parseTimestamp(before["timestamp"] as? String),
+              let at = MediaControlClient.parseTimestamp(timestamp) else { return false }
+        return abs(was + at.timeIntervalSince(from) - elapsed) > earlyReportMaxDrift
+    }
+
+    /// 媒体事件流这一行:是放着歌跳转就记下来(见 `isSeek`);停下、恢复播放换了时间戳的,之后的进度跟那次跳转不再是一条时间线,清掉。
+    public static func noteSeek(payload: [String: Any], before: [String: Any], merged: [String: Any]) {
+        guard merged["bundleIdentifier"] as? String == Self.bundleID, let timestamp = payload["timestamp"] as? String else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if isSeek(payload: payload, before: before, merged: merged), let elapsed = (merged["elapsedTime"] as? NSNumber)?.doubleValue {
+            shared.seek = .init(timestamp: timestamp, elapsed: elapsed)
+        } else if payload["elapsedTime"] == nil || (merged["playbackRate"] as? NSNumber)?.doubleValue != 1 {
+            shared.seek = nil
+        }
+    }
+
+    /// 记下媒体事件流这一行的时间戳(见 `notePolledStart`)。
+    public static func noteReported(timestamp: String?) {
+        lock.lock()
+        shared.reportedTimestamp = timestamp
+        lock.unlock()
+    }
+
+    /// 轮询读到一份在放、进度 0 的锚点,事件流没报过它:漏了开播那一行,由轮询补记,按差量那一档(`bareStartLead`)补。事件流随后补到的话
+    /// 以它认的为准。事件流报过、没认成开播的(拖回开头)不补。锚点还没到 `polledStartMinAge` 的不认:事件流那一行可能正在路上。见 02 章决策 464。
+    public static func notePolledStart(elapsed: Double?, timestamp: String?, now: Date) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard isMissedStart(elapsed: elapsed, timestamp: timestamp, start: shared.bareStartTimestamp,
+                            reported: shared.reportedTimestamp, now: now) else { return }
+        shared.bareStartTimestamp = timestamp
+        shared.fullStart = false
+    }
+
+    /// 见 `notePolledStart`。纯函数,selftest 覆盖。
+    public static func isMissedStart(elapsed: Double?, timestamp: String?, start: String?, reported: String?, now: Date) -> Bool {
+        guard let elapsed, abs(elapsed) < 0.001, !isStartStamp(timestamp, start: start),
+              !isStartStamp(timestamp, start: reported),
+              let at = timestamp.flatMap({ MediaControlClient.parseTimestamp($0) }) else { return false }
+        return now.timeIntervalSince(at) >= polledStartMinAge
+    }
+
+    static let polledStartMinAge: TimeInterval = 0.3
 
     /// 这个时间戳是不是最近一次开播那一份的(进度补过提前量)。
     public static func isStartFrame(_ timestamp: String?) -> Bool {
@@ -248,6 +332,10 @@ public enum NetEaseIPadNowPlaying {
     /// 纯函数(状态由调用方给),selftest 覆盖。
     public static func normalized(_ raw: Frame, memory: inout Memory, current: () -> Current? = { nil }) -> Frame {
         var frame = normalizedNames(raw, memory: &memory, current: current)
+        if let elapsed = frame.elapsed, let sought = afterSeek(elapsed: elapsed, timestamp: raw.timestamp, seek: memory.seek) {
+            frame.elapsed = sought
+            return frame
+        }
         guard let timestamp = raw.timestamp, let start = memory.bareStartTimestamp, let elapsed = frame.elapsed else { return frame }
         let lead = memory.fullStart ? fullStartLead : bareStartLead
         if isStartStamp(timestamp, start: start) {
@@ -266,6 +354,20 @@ public enum NetEaseIPadNowPlaying {
             return false
         }
         return abs(at.timeIntervalSince(startAt)) <= startStampTolerance
+    }
+
+    /// 跳转那一帧补过 `seekLead` 的进度,或跳转后头几秒的重报按它推过来的进度;都不是的给 nil。
+    static func afterSeek(elapsed: Double, timestamp: String?, seek: Memory.Seek?) -> Double? {
+        guard let seek, let timestamp else { return nil }
+        if isStartStamp(timestamp, start: seek.timestamp) {
+            return abs(elapsed - seek.elapsed) < 0.001 ? seek.elapsed + seekLead : nil
+        }
+        guard let at = MediaControlClient.parseTimestamp(timestamp),
+              let soughtAt = MediaControlClient.parseTimestamp(seek.timestamp) else { return nil }
+        let since = at.timeIntervalSince(soughtAt)
+        guard since > 0, since <= earlyReportAfterSeekSecs else { return nil }
+        let carried = seek.elapsed + seekLead + since
+        return abs(carried - elapsed) <= earlyReportMaxDrift ? carried : nil
     }
 
     /// 开播后头几秒的重报按开播锚点推过来的进度;不是那种重报的给 nil。

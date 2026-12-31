@@ -460,10 +460,18 @@ func runMainThreadIOTests() {
                     && !sourceHas(sourceBody("struct OverlayDesktopSurface: View {", in: surface), "thumbnail(url:")
                     && !sourceHas(sourceBody("var desktopSurface: some View", in: app("UI/SectionPreviewBars.swift")), "render(url:"), true,
                     "壁纸样图(契约): 设置页预览垫的两张壁纸图连同取壁纸地址都在后台,body 只拿读好的")
-        let raster = app("UI/OverlayScrollingLyricRow.swift")
-        expectEqual(sourceHas(sourceBody("static func prewarmStrokeContext()", in: raster), "prewarmQueue.async { _ = ciContext }")
-                    && sourceHas(delegate, "settings.$textStrokeEnabled\n.first { $0 }\n.sink { _ in OverlayRowRaster.prewarmStrokeContext() }"), true,
-                    "描边上下文(契约): 开着描边时先在后台建 CoreImage 上下文,第一句带描边的歌词不在主线程上建")
+        // 建 CoreImage 上下文会在主线程上等 GPU,还把几十 MB 图形内存带进进程(03 章决策 77)。只有用户主动点开的分享图和二维码能用。
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        var coreImageUsers: Set<String> = []
+        for dir in ["lyrimuse", "LyrimuseCore"] {
+            let files = FileManager.default.enumerator(at: root.appendingPathComponent(dir), includingPropertiesForKeys: nil)
+            while let file = files?.nextObject() as? URL {
+                guard file.pathExtension == "swift", let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                if sourceBytes(text, contain: "CIContext(") { coreImageUsers.insert(file.lastPathComponent) }
+            }
+        }
+        expectEqual(coreImageUsers.sorted(), ["LyricShareWindow.swift", "WebLyricsSettingsCard.swift"],
+                    "CoreImage(契约): 平时跑着的路径(封面背景、均色、指纹、描边)都不建 CIContext")
 
         let didFinish = sourceBody("func applicationDidFinishLaunching(_ notification: Notification)", in: delegate)
         let watchdog = didFinish.range(of: "MainThreadWatchdog.shared.start()")?.lowerBound
@@ -824,6 +832,14 @@ func runMainThreadIOTests() {
                     [false, false, false], "起停通知(契约): 跟随退出、菜单栏居中歌词、Discord 不读通知里 NSRunningApplication 的属性")
         expectEqual(sourceHas(quitWatcher, "WorkspaceAppNote.bundleID(note)") && sourceHas(centerLyrics, "WorkspaceAppNote.pid(note)")
                         && sourceHas(discord, "WorkspaceAppNote.bundleID(notification)"), true, "起停通知(契约): 三处都走 WorkspaceAppNote")
+        // 换前台 App 的通知只带 App 对象,它的进程号要到后台读。
+        let focused = app("TouchBar/FocusedTextInputMonitor.swift")
+        expectEqual([sourceCount(focused, ".processIdentifier"), sourceCount(focused, "worker.watch(pid: app?.processIdentifier) }")], [2, 2],
+                    "换前台 App(契约): 「输入时收起」只在自己的线程上读进程号")
+        let dismiss = sourceBody("private func installDismissWatchers(for window: MenuBarPanelWindow)", in: app("MenuBar/MenuBarPanel.swift"))
+        expectEqual(sourceCount(dismiss, "rocessIdentifier") == 1
+                        && sourceHas(dismiss, "await Task.detached(priority: .userInitiated) { app?.processIdentifier == getpid() }.value\nguard !isSelf, let self, let window, self.panel === window else { return }"), true,
+                    "换前台 App(契约): 菜单栏面板在后台读进程号,读回来时面板换过一扇就不收")
         let discordController = app("Settings/DiscordPresenceController.swift")
         let discordProbe = sourceBody("private func probeDesktopWaiting()", in: discordController)
         expectEqual(sourceHas(discordController, "nonisolated private static func desktopWaiting() -> DiscordPresence.Waiting")

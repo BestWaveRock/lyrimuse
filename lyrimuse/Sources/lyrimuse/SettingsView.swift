@@ -175,6 +175,7 @@ private struct IconBadge: View {
                     y: size * (Self.opticalOffset[systemName]?.height ?? 0))
             .frame(width: size, height: size)
             .background { IconBadgeTile(tint: tint, top: top, size: size, cornerRadius: cornerRadius) }
+            .accessibilityHidden(true)
     }
 }
 
@@ -1395,7 +1396,7 @@ private struct LyricsSettingsTab: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.glassIcon())
-            .help(String(format: L10n.t("无法读取 %@ 的歌词缓存，点按查看处理方法"), source.displayName))
+            .iconButtonName(String(format: L10n.t("无法读取 %@ 的歌词缓存，点按查看处理方法"), source.displayName))
             .popover(
                 isPresented: Binding(
                     get: { localCacheHelpSource == source },
@@ -1435,7 +1436,7 @@ private struct LyricsSettingsTab: View {
                         .foregroundStyle(needsAttention ? Color.orange : Color.secondary)
                 }
                 .buttonStyle(.glassIcon())
-                .help(L10n.t("Apple Music 账号连接"))
+                .iconButtonName(L10n.t("Apple Music 账号连接"))
                 .frame(width: 16, height: 16)
                 .popover(isPresented: $showAppleMusicConnection, arrowEdge: .bottom) {
                     appleMusicConnectionPopover
@@ -1563,7 +1564,7 @@ private struct LyricsSettingsTab: View {
             title: L10n.t("优先用歌曲文件自带的歌词"),
             subtitle: L10n.t("播放本机文件时，先用同名 .lrc 或文件里内嵌的歌词")
         ) {
-            Toggle("", isOn: Binding(
+            SettingsSwitch(isOn: Binding(
                 get: { features.effectivePreferLocalFileLyrics },
                 set: { features.preferLocalFileLyrics = $0; Task { await features.save() } }
             ))
@@ -1581,7 +1582,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("算法更新后重新选择"),
                 subtitle: L10n.t("在后台重新评估，可能换用更合适的版本")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { features.lyricsAutoUpgrade },
                     set: { features.lyricsAutoUpgrade = $0; Task { await features.save() } }
                 ))
@@ -1594,7 +1595,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("同曲条目共用歌词"),
                 subtitle: L10n.t("同一录音在不同播放器和专辑版本下共用一份，手动修改一并同步")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { features.songEntityShareLyrics },
                     set: { features.songEntityShareLyrics = $0; Task { await features.save() } }
                 ))
@@ -1609,7 +1610,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("锁定手选歌词"),
                 subtitle: L10n.t("手动选定的歌词不会被自动匹配替换")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { settings.manualPickLocksLyrics },
                     set: { on in
                         // 开关**先**落地(以后新采纳的立刻按新规矩走),再去追溯处理存量 ——
@@ -1680,7 +1681,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("预解析待播曲目"),
                 subtitle: L10n.t("提前获取待播歌曲的歌词")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { features.albumPrefetch },
                     set: { features.albumPrefetch = $0; Task { await features.save() } }
                 ))
@@ -1691,7 +1692,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("专辑唱片单文件歌词识别"),
                 subtitle: L10n.t("先查 Apple 曲库，再用 MusicBrainz 识别单文件专辑或精选集的曲目与时长并切换歌词；均未命中时保持原曲目")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { features.lyricsSingleFileAlbum },
                     set: { features.lyricsSingleFileAlbum = $0; Task { await features.save() } }
                 ))
@@ -1910,6 +1911,8 @@ private struct LyricsSettingsTab: View {
                         .foregroundStyle(statusColor(status))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(source.displayName), \(L10n.t("测试"))")
+                .accessibilityValue(tooltip ?? "")
             case nil:
                 if isRowHovered || isAccessoryHovered {
                     Button { testSource(source) } label: {
@@ -1918,6 +1921,7 @@ private struct LyricsSettingsTab: View {
                             .foregroundStyle(isAccessoryHovered ? Color.accentColor : Color.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(source.displayName), \(L10n.t("测试"))")
                 }
             }
             }
@@ -2022,7 +2026,7 @@ private struct LyricsSettingsTab: View {
             } catch {
                 if generation == lyricSourceTestGeneration {
                     sourceTestStates[source] = .result(
-                        status: .fail, detail: error.localizedDescription)
+                        status: .fail, detail: ErrorText.describe(error))
                 }
             }
             if generation == lyricSourceTestGeneration {
@@ -2059,7 +2063,7 @@ private struct LyricsSettingsTab: View {
                 if generation == lyricSourceTestGeneration {
                     for source in LyricsSource.allCases where sourceTestStates[source] == .testing {
                         sourceTestStates[source] = .result(
-                            status: .fail, detail: error.localizedDescription)
+                            status: .fail, detail: ErrorText.describe(error))
                     }
                 }
             }
@@ -2109,7 +2113,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("无译文时自动翻译"),
                 subtitle: features.translationReach.settingsPageSubtitle
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { features.lyricsMachineTranslation },
                     set: { features.lyricsMachineTranslation = $0; Task { await features.save() } }
                 ))
@@ -2355,11 +2359,16 @@ private struct LyricsSettingsTab: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { showOtherScripts.toggle() }
-        }
+        .onTapGesture { toggleOtherScripts() }
+        .keyboardPressable { toggleOtherScripts() }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showOtherScripts.toggle() }
+        .accessibilityValue(showOtherScripts ? L10n.t("已展开") : L10n.t("已折叠"))
+        .accessibilityAction { toggleOtherScripts() }
+    }
+
+    private func toggleOtherScripts() {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { showOtherScripts.toggle() }
     }
 
     private func readingGroupBlock(_ group: ReadingGroup) -> some View {
@@ -2371,7 +2380,7 @@ private struct LyricsSettingsTab: View {
                     if let note = group.note {
                         Text(note)
                             .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
                     if group.languages.count > 1 {
@@ -2551,7 +2560,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("长句拆分"),
                 subtitle: L10n.t("单行无法完整显示时，拆分为多段依次显示")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { settings.splitLongLyricLines },
                     set: { settings.splitLongLyricLines = $0; local.splitsLongLyricLines = $0 }
                 ))
@@ -2562,7 +2571,7 @@ private struct LyricsSettingsTab: View {
                 title: L10n.t("短句合并"),
                 subtitle: L10n.t("相邻短句可容纳于一行时合并显示")
             ) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { settings.mergeShortLyricLines },
                     set: { settings.mergeShortLyricLines = $0; local.mergesShortLyricLines = $0 }
                 ))
@@ -2637,10 +2646,8 @@ private struct LyricsSettingsTab: View {
                     // 至少一首歌之后才会建这个目录,这里先兜底建一下。建不成(自选目录在一块没挂载的外置盘上、
                     // 没有写权限)或者打不开时要说一句,不能点了没反应。
                     let failed = { (error: Error) in
-                        let alert = NSAlert()
-                        alert.messageText = String(format: L10n.t("无法打开此文件夹：%@"), url.path)
-                        alert.informativeText = error.localizedDescription
-                        alert.runModal()
+                        NSAlert.notice(String(format: L10n.t("无法打开此文件夹：%@"), url.path),
+                                       detail: ErrorText.describe(error)).runModal()
                     }
                     do {
                         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -2733,9 +2740,9 @@ private struct LyricsSettingsTab: View {
         alert.messageText = String(format: L10n.t("逐字歌词改存为「%@」？"), Self.lyricsWordFormatName(picked))
         alert.informativeText = String(format: L10n.t("原来的 %@ 文件可以留作副本，删除前会先自动备份"),
                                        L10n.list(current.filter { $0 != picked }.map(Self.lyricsWordFormatName)))
-        alert.addButton(withTitle: L10n.t("保留副本"))
-        alert.addButton(withTitle: L10n.t("删除原文件"))
-        alert.addButton(withTitle: L10n.t("取消"))
+        alert.addDefaultButton(L10n.t("保留副本"))
+        alert.addDestructiveButton(L10n.t("删除原文件"))
+        alert.addCancelButton()
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             applyLyricsWordFormats([picked] + current.filter { $0 != picked }, backup: false)
@@ -2753,8 +2760,8 @@ private struct LyricsSettingsTab: View {
         let alert = NSAlert()
         alert.messageText = String(format: L10n.t("删除 %@ 副本？"), L10n.list(copies.map(Self.lyricsWordFormatName)))
         alert.informativeText = L10n.t("删除前会先自动备份")
-        alert.addButton(withTitle: L10n.t("删除副本"))
-        alert.addButton(withTitle: L10n.t("取消"))
+        alert.addDestructiveButton(L10n.t("删除副本"))
+        alert.addCancelButton()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         applyLyricsWordFormats(Array(features.lyricsWordFormats.prefix(1)), backup: true, deletingCopies: copies)
     }
@@ -2772,9 +2779,8 @@ private struct LyricsSettingsTab: View {
                 if await LyricsBackupStore.writeAutoSnapshot(reason: "word-format") == nil,
                    !LyricsBackupStore.hasNoLyricsFiles() {
                     monitor.cancel()
-                    let alert = NSAlert()
+                    let alert = NSAlert.notice(L10n.t("自动备份失败，为避免数据无法恢复，本次未执行删除。请检查磁盘空间和配置文件夹的写入权限后重试"))
                     alert.alertStyle = .warning
-                    alert.messageText = L10n.t("自动备份失败，为避免数据无法恢复，本次未执行删除。请检查磁盘空间和配置文件夹的写入权限后重试")
                     _ = await NestedLoopLaunch.run { alert.runModal() }
                     return
                 }
@@ -2849,6 +2855,7 @@ private struct LyricsSettingsTab: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .frame(width: 15, height: 15)
+                            .accessibilityHidden(true)
                         Text(L10n.t("播放器自带歌词"))
                             .font(.system(size: 12.5))
                     }
@@ -3257,7 +3264,7 @@ private struct AppearanceSettingsTab: View {
             }
             .background { LastfmGlassGlow() }
         case .liveActivity:
-            // 样式由系统定,没有可调项:预览、总开关,加一条按状态出现的提示。
+            // 预览、总开关、按状态出现的提示,下面是样式、卡片内容和胶囊(`LiveActivityStyleCards`)。不看开关,关着也能先调好。
             LiveActivityPreviewStage()
             VStack(spacing: 14) {
                 modeToggleCard(
@@ -3266,6 +3273,7 @@ private struct AppearanceSettingsTab: View {
                     subtitle: L10n.t("歌词显示在系统灵动岛中，未配备灵动岛的 Mac 显示在菜单栏中"),
                     isOn: $settings.showLiveActivity)
                 LiveActivityNoticeCard()
+                LiveActivityStyleCards()
             }
             .background { LastfmGlassGlow() }
         case .menuBar:
@@ -3832,7 +3840,7 @@ private struct AppearanceSettingsTab: View {
                 title: L10n.t("动态封面"),
                 help: L10n.t("仅部分专辑提供；低电量或「减弱动态效果」时自动暂停")
             ) {
-                Toggle("", isOn: $settings.motionCoverEnabled)
+                SettingsSwitch(isOn: $settings.motionCoverEnabled)
             }
             CardDivider()
             SettingsSubRow(
@@ -3984,7 +3992,7 @@ private struct AppearanceSettingsTab: View {
                             title: L10n.t("Spotify Canvas"),
                             help: L10n.t("用这首歌在 Spotify 上的循环短片当背景；仅限在 Spotify 中放过的歌曲")
                         ) {
-                            Toggle("", isOn: spotifyCanvas)
+                            SettingsSwitch(isOn: spotifyCanvas)
                         }
                     }
                 }
@@ -4371,7 +4379,7 @@ private struct AppearanceSettingsTab: View {
     ) -> some View {
         SettingsCard(cornerRadius: 18) {
             SettingsRow(icon: icon, title: title, subtitle: subtitle) {
-                Toggle("", isOn: Binding(
+                SettingsSwitch(isOn: Binding(
                     get: { isOn.wrappedValue },
                     set: { newValue in
                         // withAnimation 包在"改状态"这一处,理由见 Animation.settingsCardReveal
@@ -4607,7 +4615,7 @@ private struct NotchBehaviorToggleRow: View {
 
     var body: some View {
         SettingsRow(icon: item.icon, title: item.title, help: item.help) {
-            Toggle("", isOn: item.binding)
+            SettingsSwitch(isOn: item.binding)
         }
     }
 }
@@ -4652,7 +4660,7 @@ private struct NotchListenMilestonesRow: View {
                 Button(L10n.t("试用")) { ListenMilestoneCenter.shared.preview() }
                     .controlSize(.small)
                     .disabled(!settings.notchOverlayEnabled || !settings.notchListenMilestones)
-                Toggle("", isOn: item.binding)
+                SettingsSwitch(isOn: item.binding)
             }
         }
     }
@@ -4668,7 +4676,7 @@ private struct NotchBehaviorToggleSubRow: View {
 
     var body: some View {
         SettingsSubRow(title: item.title, help: item.help) {
-            Toggle("", isOn: item.binding)
+            SettingsSwitch(isOn: item.binding)
         }
     }
 }
@@ -5047,7 +5055,7 @@ private struct NotchExpandedLyricListRows: View {
             VStack(spacing: 0) {
                 SettingsRow(icon: "text.justify.left", title: L10n.t("多行歌词"),
                             help: L10n.t("展开时显示多行歌词，当前句逐字高亮")) {
-                    Toggle("", isOn: $settings.notchExpandedLyricList)
+                    SettingsSwitch(isOn: $settings.notchExpandedLyricList)
                 }
                 if settings.notchExpandedLyricList {
                     CardDivider()
@@ -5735,18 +5743,19 @@ private struct YouTubeMusicAutoSkipRow: View {
                 Image(systemName: "forward.end")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(L10n.t("自动跳过 YouTube Music 广告"))
                     .font(.system(size: 12.5))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 HelpButton(text: helpText)
                 Spacer(minLength: 6)
-                Toggle("", isOn: isOn)
+                SettingsSwitch(isOn: isOn)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
-                    .accessibilityLabel(L10n.t("自动跳过 YouTube Music 广告"))
             }
+            .settingsControlName(L10n.t("自动跳过 YouTube Music 广告"))
             Text(L10n.t("可跳过的广告出现时自动跳过"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -5781,7 +5790,7 @@ private struct YouTubeMusicAutoSkipRow: View {
             subtitle: L10n.t("可跳过的广告出现时自动跳过"),
             help: helpText
         ) {
-            Toggle("", isOn: isOn)
+            SettingsSwitch(isOn: isOn)
         }
         if let permissionNote {
             SettingsNote {
@@ -6057,7 +6066,7 @@ private struct PlayerSettingsTab: View {
             Text(PlaybackPlayer.auto.displayName)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-            Toggle("", isOn: Binding(
+            SettingsSwitch(isOn: Binding(
                 get: { stores.players.contains(.auto) },
                 set: { on in
                     guard on != stores.players.contains(.auto) else { return }
@@ -6066,10 +6075,10 @@ private struct PlayerSettingsTab: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
-                .accessibilityLabel(PlaybackPlayer.auto.displayName)
                 .disabled(stores.players == [.auto])
             HelpButton(text: L10n.t("开启后识别所有内置播放器和「其他 App」中的 App"))
         }
+        .settingsControlName(PlaybackPlayer.auto.displayName)
     }
 
 
@@ -6784,6 +6793,7 @@ private struct PlayerSettingsTab: View {
                 }
         }
         .buttonStyle(.glassIcon())
+        .accessibilityLabel(displayNameForTrusted(bundleID))
         .help(BrowserPairing.pageReadingNote(forBundleID: bundleID, name: displayNameForTrusted(bundleID))
               ?? (browserSetupIncomplete(bundleID: bundleID)
               ? L10n.t("配置尚未完成，点按查看缺少的项目")
@@ -7081,7 +7091,7 @@ private struct PlayerSettingsTab: View {
     /// 这里恒为 `.unknown`。那不是坏了,是查不到,文案要如实说,别显示成"未开启"。
     private func browserJSSwitchCaption(bundleID: String, status: BrowserAutomationPermission.Status) -> String {
         switch status {
-        case .enabled: return L10n.t("已开启")
+        case .enabled: return L10n.t("JavaScript 开关：已开启")
         case .disabled:
             // **文件和实测回答的是两个不同的问题,都对,不存在"以谁为准"**。文件说的是
             // 「**下次启动**会怎样」,实测说的是「**现在**怎样」—— Chromium 那道开关只在浏览器
@@ -7092,17 +7102,17 @@ private struct PlayerSettingsTab: View {
             // 失效 —— 那是一次已经排好队的、必然到来的失效,正是最该提前告诉用户的事。
             // 别改成「以实测为准」,方向是反的。
             if browserJSProvenWorking(bundleID: bundleID) {
-                return L10n.t("该选项已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效")
+                return L10n.t("JavaScript 开关：已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效")
             }
-            return L10n.t("未开启")
+            return L10n.t("JavaScript 开关：未开启")
         case .unknown:
             // 读不到文件时,**实测通过过**就是这里能拿到的最强证据,比"无法确认"有用得多。
             // 但措辞必须是"上次检测通过"而不是"已开启" —— 用户后来把开关关掉我们无从得知,
             // 断言当下就又成了一句会过期的谎(见 AppSettings.browserJSVerifiedAt 那段)。
             if let at = stores.browserJSVerifiedAt[bundleID] {
-                return String(format: L10n.t("上次检测通过（%@）"), SettingsDateText.relative(at))
+                return String(format: L10n.t("JavaScript 开关：上次检测通过（%@）"), SettingsDateText.relative(at))
             }
-            return L10n.t("无法确认状态（无法读取该浏览器的配置文件）")
+            return L10n.t("JavaScript 开关：无法确认（无法读取该浏览器的配置文件）")
         case .unsupported: return ""
         }
     }
@@ -7724,7 +7734,7 @@ private struct PlayerSettingsTab: View {
                             MediaControlClient.channelFallbackCandidates(selected: [.auto]).map(\.displayName).joined(separator: L10n.t("、"))))
                 Text(message)
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
         }
@@ -7741,7 +7751,7 @@ private struct PlayerSettingsTab: View {
                 Text(L10n.t("此版本打包时未同步歌词引擎的版本号。功能不受影响，歌词引擎的代码与 App 为同一版本，无需任何操作"))
                 Text("App \(mismatch.appVersion) · \(L10n.t("歌词引擎")) \(mismatch.engineVersion)")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
         }
@@ -8015,7 +8025,7 @@ private struct GeneralSettingsTab: View {
                     ? L10n.t("播放时显示动画，暂停时静止") : L10n.t("App 图标不显示动画")
             ) {
                 // 选中「App 图标」时拨了也没有变化:停用,存着的值不动,换回别的款式照旧。
-                Toggle("", isOn: $settings.menuBarIconAnimates)
+                SettingsSwitch(isOn: $settings.menuBarIconAnimates)
                     .disabled(!settings.menuBarIconStyle.hasAnimation)
             }
         }
@@ -8030,12 +8040,12 @@ private struct GeneralSettingsTab: View {
                 title: L10n.t("在 Dock 中显示"),
                 subtitle: L10n.t("关闭后仅保留菜单栏图标")
             ) {
-                Toggle("", isOn: $settings.showInDock)
+                SettingsSwitch(isOn: $settings.showInDock)
             }
             if settings.showInDock {
                 CardDivider()
                 SettingsRow(icon: "slider.horizontal.below.rectangle", title: L10n.t("在图标上显示播放进度")) {
-                    Toggle("", isOn: $settings.showsDockProgress)
+                    SettingsSwitch(isOn: $settings.showsDockProgress)
                 }
             }
         }
@@ -8084,7 +8094,7 @@ private struct GeneralSettingsTab: View {
         SettingsCard(cornerRadius: 18) {
             SettingsCardHeader(title: L10n.t("启动与通知"))
             SettingsRow(icon: "power", title: L10n.t("开机启动")) {
-                Toggle("", isOn: $settings.launchAtLoginEnabled)
+                SettingsSwitch(isOn: $settings.launchAtLoginEnabled)
             }
             if loginItemNeedsApproval {
                 systemSettingsNote(L10n.t("已在「系统设置 › 通用 › 登录项」中关闭，开机启动不会生效")) {
@@ -8098,7 +8108,7 @@ private struct GeneralSettingsTab: View {
                 title: L10n.t("静默启动"),
                 subtitle: L10n.t("启动时不打开窗口，仅保留菜单栏图标与歌词显示；开启后同时隐藏 Dock 图标")
             ) {
-                Toggle("", isOn: $settings.silentLaunch)
+                SettingsSwitch(isOn: $settings.silentLaunch)
             }
             CardDivider()
             SettingsRow(
@@ -8106,7 +8116,7 @@ private struct GeneralSettingsTab: View {
                 title: L10n.t("换歌时显示通知"),
                 subtitle: L10n.t("以系统通知显示封面、歌名、歌手与专辑")
             ) {
-                Toggle("", isOn: $settings.nowPlayingNotifications)
+                SettingsSwitch(isOn: $settings.nowPlayingNotifications)
             }
             if settings.nowPlayingNotifications, nowPlayingNotificationsDenied {
                 systemSettingsNote(L10n.t("通知已在「系统设置 › 通知」中关闭")) {
@@ -8406,7 +8416,7 @@ private struct GeneralSettingsTab: View {
                     do {
                         try data.writeSecurely(to: url)
                     } catch {
-                        configMessage = String(format: L10n.t("导出失败：%@"), error.localizedDescription)
+                        configMessage = String(format: L10n.t("导出失败：%@"), ErrorText.describe(error))
                         return
                     }
                     configMessage = credentialNote
@@ -8493,17 +8503,8 @@ private struct GeneralSettingsTab: View {
             // 没有,是反的。
             //
             // 这一句放在后果**之前**:先说清"你要覆盖成哪一份",再说"会覆盖掉什么"。
-            if let source = pendingImportSourceDescription {
-                Text(String(format: L10n.t("即将导入：%@"), source))
-            }
-            // 歌词那句只在真有 sidecar 时才加 —— 没有的时候提一句"不含歌词"只会让人
-            // 以为哪里出错了。两句都是完整句子,不在运行时拼半句。
-            if pendingImportLyrics != nil {
-                Text(String(format: L10n.plural("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址，并恢复备份中的 %@ 个歌词文件（同名文件将被覆盖）。完成后 Lyrimuse 将立即重启", count: pendingImportLyricsCount),
-                            "\(pendingImportLyricsCount)"))
-            } else {
-                Text(L10n.t("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址。完成后 Lyrimuse 将立即重启"))
-            }
+            // 拼成一个 Text:macOS 的确认框只显示说明里的第一个 Text。
+            Text(importWarningMessage)
         }
 
         // 「封面」卡不在这一页:它只有「动态封面」一项,而那一项只管歌词窗口那张封面卡,
@@ -8544,6 +8545,16 @@ private struct GeneralSettingsTab: View {
             // 老版本导出的包里没有这两个字段。此时不编造,返回 nil 让这句整段不出现。
             return nil
         }
+    }
+
+    /// 导入确认框的说明:哪一份、会盖掉什么,一句一行。歌词那句只在备份里真有歌词时才写。
+    private var importWarningMessage: String {
+        let source = pendingImportSourceDescription.map { String(format: L10n.t("即将导入：%@"), $0) }
+        let warning = pendingImportLyrics != nil
+            ? String(format: L10n.plural("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址，并恢复备份中的 %@ 个歌词文件（同名文件将被覆盖）。完成后 Lyrimuse 将立即重启", count: pendingImportLyricsCount),
+                     "\(pendingImportLyricsCount)")
+            : L10n.t("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址。完成后 Lyrimuse 将立即重启")
+        return [source, warning].compactMap { $0 }.joined(separator: "\n")
     }
 
     /// 上次备份距今超过这么多天,iCloud 那一行的副标题转成橙色。
@@ -8836,6 +8847,7 @@ private struct ShortcutsSettingsTab: View {
                     get: { Double(settings.lyricsOffsetStepMs) / 1000 },
                     set: { settings.lyricsOffsetStepMs = Int(($0 * 1000).rounded()) }
                 ), in: 0.05...2.0, step: 0.05)
+                .namedForAccessibility()
             }
         }
     }
@@ -8968,6 +8980,7 @@ private struct HotkeyCell<Recorder: View>: View {
                     .foregroundStyle(.secondary)
                     // 锁拉丁语区,理由同 SettingsRow 里那处注释(SF Symbols 的部分符号有 CJK 变体)。
                     .environment(\.locale, Locale(identifier: "en"))
+                    .accessibilityHidden(true)
                     .opacity(hovering && link != nil ? 0 : 1)
                 if let link {
                     CopyLinkButton(url: link)
@@ -8995,6 +9008,7 @@ private struct HotkeyCell<Recorder: View>: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .settingsSearchHighlight(title: title)
+        .settingsControlName(title)
     }
 }
 
@@ -9270,6 +9284,7 @@ private struct AboutSettingsTab: View {
                     Label(L10n.t("官网"), systemImage: "globe")
                 }
                 .settingsGlassButtons()
+                .buttonBorderShape(.capsule)
                 .settingsSearchHighlight(title: L10n.t("官网"))
                 // Discord、Telegram、QQ 群三颗只放标志、不带字,去向写在悬停提示和读屏标签里。品牌图本身铺满整颗圆,
                 // 别套玻璃圆框(框里再放一块圆角方图是两层形状)。见 14 章决策 80、110、111、151。
@@ -9420,8 +9435,8 @@ private struct AboutSettingsTab: View {
                     .foregroundStyle(.secondary)
                     .help(String(format: L10n.t("无 GitHub 账号时，可发送邮件至 %@；右键点按可拷贝地址"), FeedbackLinks.feedbackEmail))
                     .accessibilityLabel(L10n.t("邮件反馈"))
-                    .contextMenu {
-                        Button(L10n.t("拷贝邮箱地址")) { FeedbackReporter.copyEmailAddress() }
+                    .actionContextMenu {
+                        Button(L10n.t("拷贝邮箱地址"), systemImage: "doc.on.doc") { FeedbackReporter.copyEmailAddress() }
                     }
             }
             CardDivider()
@@ -9467,11 +9482,11 @@ private struct AboutSettingsTab: View {
                 legalLink(L10n.t("开源许可证")) { LegalNotices.openLicense() }
             }
             Text("© 2026 Yudaotor · GPL-3.0")
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Text(L10n.current.hasPrefix("zh")
                  ? "基于 Yudaotor/lyrimuse 改进 · 增加单文件专辑歌词识别 · fork 由 BestWaveRock 维护"
                  : "Improved from Yudaotor/lyrimuse · Adds single-file album lyrics recognition · Fork maintained by BestWaveRock")
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .font(.system(size: 11.5))
@@ -9544,7 +9559,7 @@ private struct AboutSettingsTab: View {
                 title: L10n.t("发送匿名使用数据"),
                 subtitle: L10n.t("用于改进 Lyrimuse：版本、系统、用了哪些功能、性能和崩溃报告，不含歌名和账号")
             ) {
-                Toggle("", isOn: $settings.telemetryEnabled)
+                SettingsSwitch(isOn: $settings.telemetryEnabled)
             }
             CardDivider()
             // 「清理缓存」跟「清除全部设置」(备份与迁移卡)、uninstall.sh --purge(删除全部数据)是三件事:这一行只删能重新获取的。

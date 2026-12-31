@@ -156,18 +156,19 @@ public final class TelemetryActivity: @unchecked Sendable {
         }
     }
 
-    public func noteAction(_ action: TelemetryAction, now: Date = Date()) {
+    /// `deferWrite`:一天里会记很多次的动作,先只加内存里的次数,攒到 `deferredWriteDelay` 后写一次盘。
+    public func noteAction(_ action: TelemetryAction, deferWrite: Bool = false, now: Date = Date()) {
         let day = Telemetry.day(now)
         lock.withLock {
             guard recording == .on else { return }
-            update(day: day) { Self.increment(&$0.actions, action.rawValue) }
+            update(day: day, deferWrite: deferWrite) { Self.increment(&$0.actions, action.rawValue) }
         }
     }
 
     /// 歌词管理里手动写一次歌曲文件的结论(`TelemetryLyricsWriteback.manualKeys`),记进当天 `writeback["manual"]`;名单外的键不记。
     /// 自动写入由引擎记,发心跳时并进来(`TelemetryLyricsWriteback.merging`)。
     public func noteManualWriteback(_ keys: [String], now: Date = Date()) {
-        let known = keys.filter(TelemetryLyricsWriteback.keys.contains)
+        let known = keys.filter(TelemetryLyricsWriteback.knownKeys.contains)
         guard !known.isEmpty else { return }
         let day = Telemetry.day(now)
         lock.withLock {

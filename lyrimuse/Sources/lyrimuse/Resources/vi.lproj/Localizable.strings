@@ -156,6 +156,7 @@
 "API Key 或区域有误" = "API Key hoặc khu vực không đúng";
 "API Key 无效" = "API Key không hợp lệ";
 "API Key 无效或额度已用完" = "API Key không hợp lệ hoặc đã hết hạn mức";
+"API Key 无效，请核对后重试" = "API Key không hợp lệ. Hãy kiểm tra rồi thử lại";
 "Aeri 接口" = "API của Aeri";
 "Amazon Music 专辑页" = "Trang album Amazon Music";
 "Amazon Music 曲目 ID 一致" = "Cùng ID bài hát Amazon Music";
@@ -177,6 +178,7 @@
 "Apple Music 账号连接" = "Kết nối tài khoản Apple Music";
 "Apple 各地商店署名" = "Tên trên các cửa hàng Apple";
 "Apple 按曲名反查" = "Apple tra theo tên bài hát";
+"Apple 播客" = "Apple Podcasts";
 "Apple 目录署名" = "Tên trong danh mục Apple";
 "Apple 翻译" = "Apple Translation";
 "Bergamot 翻译模型" = "Mô hình Bergamot";
@@ -215,6 +217,11 @@
 "ISO 15919，如 ನಮಸ್ಕಾರ → namaskāra" = "ISO 15919, ví dụ ನಮಸ್ಕಾರ → namaskāra";
 "ISO 15919，如 നമസ്കാരം → namaskāraṁ" = "ISO 15919, ví dụ നമസ്കാരം → namaskāraṁ";
 "ISRC 一致" = "Cùng ISRC";
+"JavaScript 开关：上次检测通过（%@）" = "Tùy chọn JavaScript: đã xác minh hoạt động (%@)";
+"JavaScript 开关：已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效" = "Tùy chọn JavaScript: đã tắt. Hiện vẫn dùng được vì trình duyệt chưa khởi động lại, sau khi khởi động lại sẽ mất hiệu lực";
+"JavaScript 开关：已开启" = "Tùy chọn JavaScript: đã bật";
+"JavaScript 开关：无法确认（无法读取该浏览器的配置文件）" = "Tùy chọn JavaScript: không rõ (không đọc được tệp tùy chọn của trình duyệt này)";
+"JavaScript 开关：未开启" = "Tùy chọn JavaScript: đã tắt";
 "KKBOX 歌曲 ID 一致" = "Cùng ID bài hát KKBOX";
 "KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词" = "Lời do KKBOX, Spotify, Amazon Music và LX Music tự lưu vào bộ nhớ đệm";
 "LRCLIB 拒绝了请求（可能是所在网络或地区被拦截），并非这首歌曲无歌词" = "LRCLIB từ chối yêu cầu (có thể mạng hoặc khu vực của bạn bị chặn), không phải bài hát này không có lời";
@@ -230,6 +237,7 @@
 "Last.fm 或 ListenBrainz" = "Last.fm hoặc ListenBrainz";
 "Last.fm 拒绝了 API Key" = "Last.fm đã từ chối API Key";
 "Last.fm 拒绝写入，Scrobble 已暂停，授权可能已在网站上被撤销" = "Last.fm từ chối ghi nên Scrobble đã tạm dừng. Có thể quyền truy cập đã bị thu hồi trên trang web Last.fm";
+"Last.fm 暂时不可用，请稍后重试" = "Last.fm tạm thời không khả dụng. Hãy thử lại sau";
 "Last.fm 统计可用时使用 Last.fm，否则使用 ListenBrainz" = "Dùng Last.fm khi có thống kê từ Last.fm, nếu không thì dùng ListenBrainz";
 "Last.fm 账号" = "Tài khoản Last.fm";
 "Last.fm 账号建议" = "Gợi ý cho tài khoản Last.fm";
@@ -295,6 +303,7 @@
 "Scrobble 的播放器" = "Trình phát được Scrobble";
 "Scrobble 短于 30 秒的曲目" = "Scrobble bài ngắn hơn 30 giây";
 "Scrobble 规则" = "Quy tắc Scrobble";
+"Secret 有误，请核对后重试" = "Secret không đúng. Hãy kiểm tra rồi thử lại";
 "SendKey 无效" = "SendKey không hợp lệ";
 "Server酱" = "ServerChan";
 "Slack Incoming Webhook：报告将发送到工作区中的指定频道" = "Slack Incoming Webhook: báo cáo được gửi tới kênh chỉ định trong workspace";
@@ -415,7 +424,6 @@
 "上次收听" = "Nghe lần cuối";
 "上次检查" = "Lần kiểm tra gần nhất";
 "上次检查：%@" = "Kiểm tra lần cuối: %@";
-"上次检测通过（%@）" = "Đã xác minh hoạt động (%@)";
 "上次自动匹配 %1$@ 首，找到 %2$@ 首" = "Lần trước: đã tìm %1$@ bài, tìm thấy %2$@ bài";
 "上次自动导入：%1$@，共 %2$@ 份" = "Lần tự động nhập gần nhất: %1$@, %2$@ tệp";
 "上次解析于 %@" = "Tra cứu lần cuối: %@";
@@ -567,6 +575,7 @@
 "仅在机器人安全设置选择「加签」时需要填写，留空则按未加签处理" = "Chỉ cần điền khi cài đặt bảo mật của bot chọn “Chữ ký”; để trống thì xem như không có chữ ký";
 "仅当前条目" = "Chỉ mục hiện tại";
 "仅恢复主题、字体、颜色和悬停时不透明度" = "Chỉ khôi phục chủ đề, phông chữ, màu và độ chắn sáng khi di chuột";
+"仅按钮" = "Chỉ nút";
 "仅搜索无歌词或仅有纯文本歌词的歌曲" = "Chỉ tìm bài hát chưa có lời hoặc chỉ có lời văn bản thuần";
 "仅显示前几行" = "Chỉ hiển thị vài dòng đầu";
 "仅显示所用播放器和播放进度，不发送歌名、歌手、专辑、歌词、链接和「在播放器上收听」按钮" = "Chỉ hiện trình phát đang dùng và tiến trình, không gửi tên bài hát, nghệ sĩ, album, lời, liên kết và nút “Nghe trên trình phát”";
@@ -780,6 +789,7 @@
 "内建屏幕" = "Tích hợp";
 "内建屏幕上会与灵动岛歌词重叠" = "Chồng lên Lời trên Notch ở màn hình tích hợp";
 "内置 API Key" = "API Key tích hợp";
+"内置 API Key 已失效，可改用个人 API Key" = "API Key tích hợp không còn dùng được. Có thể chuyển sang API Key cá nhân";
 "内置 API Key 未开通 Pro" = "API Key tích hợp cần Pro";
 "内置 API Key 未开通 Pro，Scrobble 已暂停" = "API Key tích hợp cần Pro, Scrobble đã tạm dừng";
 "内置 API Key 未开通 Pro，听歌报告读不到 Last.fm 数据" = "API Key tích hợp chưa có Pro nên báo cáo nghe nhạc không đọc được dữ liệu Last.fm";
@@ -828,6 +838,7 @@
 "切换" = "Chuyển";
 "切换到其他歌曲前是否保存修改？" = "Lưu thay đổi trước khi chuyển sang bài khác?";
 "切换到播放器" = "Chuyển sang trình phát";
+"切换到这些 App 时收起，露出 App 自己的触控栏，切走后展开" = "Thu gọn khi chuyển sang các ứng dụng này để hiện Touch Bar của chính ứng dụng, mở rộng lại khi chuyển đi";
 "切换回 iCloud" = "Chuyển lại về iCloud";
 "切换迷你/完整尺寸" = "Đổi Mini/Đầy đủ";
 "切歌时新歌名从刘海下方滑出，数秒后收回" = "Khi đổi bài, tên bài mới trượt ra bên dưới notch rồi thu lại sau vài giây";
@@ -851,6 +862,7 @@
 "删除副本…" = "Xóa bản sao…";
 "删除原文件" = "Xóa tệp gốc";
 "删除后不再推送到这个渠道，推送记录会保留" = "Sau khi xóa sẽ không gửi đến kênh này nữa, lịch sử gửi vẫn được giữ";
+"删除后，以下语言也无法翻译：%@" = "Sau khi xóa, các ngôn ngữ sau cũng không dịch được: %@";
 "删除失败" = "Không xóa được";
 "删除失败，请重试" = "Không xóa được, hãy thử lại";
 "删除本地记录…" = "Xóa lời đã lưu…";
@@ -884,6 +896,7 @@
 "前进" = "Chuyển tiếp";
 "剩余 %@ 次收听，可稍后继续" = "còn %@ lượt phát, có thể tiếp tục sau";
 "剩余时长" = "Còn lại";
+"剩余时间" = "Thời gian còn lại";
 "副行" = "Dòng phụ";
 "副行：%@" = "Dòng phụ: %@";
 "功能清单" = "Danh sách tính năng";
@@ -923,6 +936,7 @@
 "占用空间：%@" = "Dung lượng đã dùng: %@";
 "卡拉OK" = "Karaoke";
 "卡拉OK效果" = "Hiệu ứng karaoke";
+"卡片内容" = "Nội dung thẻ";
 "卡纳达语" = "Tiếng Kannada";
 "印地语" = "Tiếng Hindi";
 "即将完成" = "sắp xong";
@@ -935,6 +949,7 @@
 "原文 + 读音" = "Bản gốc + phát âm";
 "原文件没有改动" = "Tệp gốc không bị thay đổi";
 "原来的 %@ 文件可以留作副本，删除前会先自动备份" = "Có thể giữ các tệp %@ cũ làm bản sao; trước khi xóa sẽ tự động sao lưu";
+"原生" = "Kiểu hệ thống";
 "去 GitHub" = "Mở GitHub";
 "去 GitHub 点个 star" = "Tặng sao trên GitHub";
 "去年今日收听 %@ 次，以下为循环最多的歌曲" = "Ngày này năm ngoái: %@ lượt phát, nghe nhiều nhất là các bài sau";
@@ -986,6 +1001,7 @@
 "可在快捷指令、Raycast、Alfred 等工具中打开；将指针悬停在上方的快捷键上，可拷贝对应操作的链接" = "Mở được từ Phím tắt, Raycast, Alfred và các công cụ tương tự; di chuột lên phím tắt ở trên để sao chép liên kết của thao tác đó";
 "可拖到任意位置" = "Kéo được tới bất kỳ đâu";
 "可添加" = "Có thể thêm";
+"可能会挤掉几个菜单栏图标" = "Có thể đẩy mất vài biểu tượng trên thanh menu";
 "可能是 QQ 音乐 iPad 版设置里开了「允许多应用同时播放」" = "Có thể “允许多应用同时播放” (phát cùng lúc với ứng dụng khác) đang bật trong cài đặt QQ Music cho iPad";
 "可能是 QQ 音乐设置里没勾选「启用媒体键/远程控制事件」" = "Có thể “启用媒体键/远程控制事件” (phím phương tiện và điều khiển từ xa) đang tắt trong cài đặt QQ Music";
 "可能是网易云音乐 iPad 版设置里开了「允许与其他应用同时播放」" = "Có thể “允许与其他应用同时播放” (phát cùng lúc với ứng dụng khác) đang bật trong cài đặt NetEase Cloud Music cho iPad";
@@ -1100,7 +1116,6 @@
 "在 Edge 菜单栏中依次选择「查看 › 开发人员 › 允许 Apple 事件中的 JavaScript」" = "Trên thanh menu của Edge: Xem › Nhà phát triển › Cho phép JavaScript từ Sự kiện của Apple";
 "在 GitHub 提交请求" = "Gửi yêu cầu trên GitHub";
 "在 GitHub 新建 issue，自动附带版本、系统与播放器信息" = "Tạo issue mới trên GitHub, tự động kèm phiên bản, hệ thống và thông tin trình phát";
-"在 GitHub 查看这一版的发布说明" = "Ghi chú phát hành của phiên bản này trên GitHub";
 "在 GitHub 讨论区的问答分类中提问" = "Đặt câu hỏi trong mục Q&A của GitHub Discussions";
 "在 KKBOX 中显示专辑" = "Hiển thị album trong KKBOX";
 "在 KKBOX 中显示歌手" = "Hiển thị nghệ sĩ trong KKBOX";
@@ -1112,6 +1127,7 @@
 "在 ListenBrainz 上打开" = "Mở trên ListenBrainz";
 "在 ListenBrainz 上查看" = "Xem trên ListenBrainz";
 "在 Lyrimuse 中提交 Spotify" = "Gửi Spotify từ Lyrimuse";
+"在 Mac 上打开 Lyrimuse「设置 › 歌词显示 › 歌词窗口 › 网页歌词」，重新扫描二维码" = "Trên máy Mac, mở Cài đặt › Hiển thị lời › Cửa sổ lời › Lời trên web trong Lyrimuse rồi quét lại mã QR";
 "在 MusicBrainz 上搜索" = "Tìm trên MusicBrainz";
 "在 Telegram 中向 @BotFather 发送 /newbot 创建机器人，并将获得的 Token 填入「机器人 Token」。然后向机器人发送任意消息，在浏览器中打开 https://api.telegram.org/bot你的Token/getUpdates，chat 下的 id 即为 Chat ID" = "Trong Telegram, gửi /newbot cho @BotFather để tạo bot rồi dán token nhận được vào “Token bot”. Sau đó gửi một tin nhắn bất kỳ cho bot và mở https://api.telegram.org/bot<token của bạn>/getUpdates trong trình duyệt; id bên dưới chat chính là Chat ID";
 "在 Whale 菜单栏中依次选择「View › Developer › Allow JavaScript from Apple Events」。Whale 的这些菜单项在中文系统下也显示为英文" = "Trên thanh menu của Whale: View › Developer › Allow JavaScript from Apple Events";
@@ -1148,6 +1164,7 @@
 "在左侧选择句子后，图片会显示在这里" = "Chọn dòng ở bên trái, hình ảnh sẽ hiển thị ở đây";
 "在快捷指令中通过「打开 X-Callback URL」打开，歌名、歌手、专辑和当前歌词将作为参数返回" = "Mở bằng tác vụ “Mở URL X-Callback” trong Phím tắt; tên bài hát, nghệ sĩ, album và lời hiện tại sẽ được trả về dưới dạng tham số";
 "在手机或电脑上安装 ntfy，订阅一个他人难以猜到的主题名，然后将主题地址（如 https://ntfy.sh/你的主题）填入此处。使用自建服务器时填写其地址" = "Cài ntfy trên điện thoại hoặc máy tính, đăng ký một tên chủ đề khó đoán, rồi điền URL chủ đề vào đây (ví dụ https://ntfy.sh/chu-de-cua-ban). Nếu dùng máy chủ tự dựng, điền địa chỉ của máy chủ đó";
+"在指定 App 中收起" = "Thu gọn trong ứng dụng đã chọn";
 "在播放器中播放任意歌曲，歌词将自动显示" = "Phát một bài bất kỳ trong trình phát, lời bài hát sẽ tự động hiển thị";
 "在支持 HDR 的屏幕上提亮已唱部分，开启后更耗电" = "Làm sáng phần đã hát trên màn hình hỗ trợ HDR, tốn pin hơn khi bật";
 "在歌手前添加「演唱：」，在专辑前添加「专辑：」。歌名和歌手位于同一行时不添加" = "Thêm “Trình bày:” trước nghệ sĩ và “Album:” trước album. Không thêm khi tên bài hát và nghệ sĩ ở cùng một dòng";
@@ -1212,6 +1229,7 @@
 "多行歌词" = "Lời nhiều dòng";
 "夜幕卡片" = "Thẻ đêm";
 "大" = "Lớn";
+"大字歌词" = "Lời chữ lớn";
 "大小写/空格" = "Chữ hoa/khoảng trắng";
 "大模型" = "Mô hình AI";
 "好" = "OK";
@@ -1298,13 +1316,15 @@
 "封面" = "Ảnh bìa";
 "封面与进度" = "Ảnh bìa và tiến trình";
 "封面位置" = "Vị trí ảnh bìa";
+"封面和歌词" = "Ảnh bìa và lời";
 "封面色卡片，左耳封面，歌词在下方" = "Thẻ màu theo ảnh bìa, ảnh bìa bên trái, lời ở dưới";
 "封面角标" = "Huy hiệu ảnh bìa";
+"封面配色" = "Màu theo ảnh bìa";
 "将 %@ 次收听添加到 Last.fm？" = "Thêm %@ lượt phát vào Last.fm?";
 "将「Lyrimuse」拷贝到剪贴板，用作申请页中的应用名称" = "Sao chép “Lyrimuse” để dán làm tên ứng dụng";
 "将仅在 ListenBrainz 上的收听添加到 Last.fm，两边都有的收听不会重复添加" = "Thêm vào Last.fm các lượt phát chỉ có trên ListenBrainz; lượt phát đã có ở cả hai bên sẽ không được thêm lại";
 "将从 ListenBrainz 删除「%@」的这次收听，整点后生效" = "Lượt phát “%@” này sẽ bị xóa khỏi ListenBrainz vào đầu giờ tới";
-"将删除全部 %d 条本地记录，包括手动编辑和从候选中采纳的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词" = "Thao tác này xóa toàn bộ %d bản ghi cục bộ, gồm lời bạn đã sửa thủ công hoặc chọn từ kết quả, cùng tệp lời đã xuất. Bản sao lưu được tạo tự động trước khi xóa, có thể khôi phục bằng “Khôi phục từ bản sao lưu tự động” trong menu này. Lời của các bài hát sẽ được tìm lại khi phát";
+"将删除全部 %d 条本地记录，包括手动编辑和从候选中采用的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词" = "Thao tác này xóa toàn bộ %d bản ghi cục bộ, gồm lời bạn đã sửa thủ công hoặc chọn từ kết quả, cùng tệp lời đã xuất. Bản sao lưu được tạo tự động trước khi xóa, có thể khôi phục bằng “Khôi phục từ bản sao lưu tự động” trong menu này. Lời của các bài hát sẽ được tìm lại khi phát";
 "将删除动态封面和联网查询的缓存并立即重启，用到时会重新获取；设置、歌词与播放记录不受影响" = "Ảnh bìa động và bộ nhớ đệm tra cứu trực tuyến sẽ bị xóa, Lyrimuse khởi động lại ngay và lấy lại khi cần; cài đặt, lời và lịch sử nghe không bị ảnh hưởng";
 "将删除本机的全部账号凭证、密钥与设置，下次启动时重新显示设置引导。备份与导出的文件不受影响，没有备份时请先备份" = "Xóa mọi thông tin đăng nhập tài khoản, khóa và cài đặt trên máy Mac này; hướng dẫn thiết lập sẽ hiện lại ở lần mở tiếp theo. Bản sao lưu và tệp đã xuất không bị ảnh hưởng. Nếu chưa có bản sao lưu, hãy sao lưu trước";
 "将听歌报告推送到手机、群聊或自建服务" = "Gửi báo cáo nghe nhạc đến điện thoại, nhóm chat hoặc dịch vụ riêng của bạn";
@@ -1339,6 +1359,7 @@
 "尚未修改" = "Chưa có thay đổi";
 "尚未加载" = "Chưa tải";
 "尚未在 %@ 上测试" = "Chưa kiểm thử trên %@";
+"尚未在浏览器中允许访问，请重试" = "Chưa cho phép truy cập trong trình duyệt. Hãy thử lại";
 "尚未手动选定过歌词；此后选定的歌词将直接锁定" = "Bạn chưa từng chọn lời thủ công; từ nay lời bạn chọn sẽ được khóa ngay";
 "尚未检查更新" = "Chưa kiểm tra bản cập nhật";
 "尚未添加" = "Chưa thêm";
@@ -1482,6 +1503,7 @@
 "已改存为 %1$@，共 %2$@ 首" = "Đã lưu %2$@ bài thành %1$@";
 "已改存为 %@" = "Đã lưu thành %@";
 "已改用自定义位置" = "Đang dùng vị trí tùy chỉnh";
+"已放时间" = "Thời gian đã phát";
 "已断开" = "Đã ngắt kết nối";
 "已断开的屏幕" = "Màn hình đã ngắt kết nối";
 "已断开，恢复提交到 ListenBrainz" = "Đã ngắt kết nối. Tiếp tục gửi lên ListenBrainz";
@@ -1647,7 +1669,7 @@
 "当前条目" = "Mục hiện tại";
 "当前条目无歌词" = "Mục hiện tại không có lời";
 "当前歌词" = "Lời hiện tại";
-"当前歌词为手动修改或手动采纳，并非下方自动决策的结果" = "Lời hiện tại do bạn sửa hoặc chọn thủ công, không phải kết quả của quyết định tự động bên dưới";
+"当前歌词为手动修改或手动采用，并非下方自动决策的结果" = "Lời hiện tại do bạn sửa hoặc chọn thủ công, không phải kết quả của quyết định tự động bên dưới";
 "当前歌词的出处" = "Nguồn gốc của lời hiện tại";
 "当前演唱的歌词" = "Câu đang hát";
 "当前版本的 Lyrimuse 无法识别此脚本的清单，未加载" = "Phiên bản Lyrimuse này không nhận manifest của tập lệnh nên không tải";
@@ -1844,6 +1866,7 @@
 "授权已失效。请在「%@」中移除旧条目，重新添加当前运行的 Lyrimuse.app，然后重启 Lyrimuse" = "Quyền đã mất hiệu lực. Trong “%@”, xóa mục cũ, thêm lại Lyrimuse.app đang chạy rồi khởi động lại Lyrimuse";
 "授权已失效。请在「%@」中移除旧条目，重新添加当前运行的 Lyrimuse.app，选择「覆盖系统保护」，然后重启 Lyrimuse" = "Quyền đã mất hiệu lực. Trong “%@”, xóa mục cũ, thêm lại Lyrimuse.app đang chạy, chọn “Ghi đè biện pháp bảo vệ hệ thống” rồi khởi động lại Lyrimuse";
 "授权已失效，Scrobble 已暂停" = "Quyền đã mất hiệu lực, Scrobble đã tạm dừng";
+"授权已过期，请重试" = "Quyền truy cập đã hết hạn. Hãy thử lại";
 "排名升降对比的是上一期（%@ – %@）" = "Thay đổi hạng tính so với kỳ trước (%@ – %@)";
 "排序" = "Sắp xếp";
 "排版" = "Bố cục";
@@ -1917,6 +1940,7 @@
 "播放器音量" = "Âm lượng trình phát";
 "播放控制" = "Điều khiển phát";
 "播放控制位置" = "Vị trí nút điều khiển";
+"播放控制触发区域" = "Vùng hiện điều khiển";
 "播放控制跟随主题" = "Điều khiển hợp với chủ đề";
 "播放时显示动画，暂停时静止" = "Chuyển động khi đang phát nhạc, đứng yên khi tạm dừng";
 "播放本地歌曲时，把确定的歌词写进文件" = "Khi phát bài hát cục bộ, ghi lời đã chọn vào tệp";
@@ -2048,6 +2072,8 @@
 "无法在沙箱中运行，出于安全考虑未加载" = "Không chạy được trong sandbox nên không tải để đảm bảo an toàn";
 "无法完成同步" = "Không thể hoàn tất đồng bộ";
 "无法完成补交" = "Không thể hoàn tất gửi bù";
+"无法建立安全连接" = "Không thể thiết lập kết nối bảo mật";
+"无法打开 Apple Music 登录页" = "Không thể mở trang đăng nhập Apple Music";
 "无法打开「%1$@」：%2$@" = "Không thể mở “%1$@”: %2$@";
 "无法打开此文件夹：%@" = "Không thể mở thư mục này: %@";
 "无法撤销，请重试" = "Không hoàn tác được, hãy thử lại";
@@ -2061,7 +2087,6 @@
 "无法注册此来源" = "Không đăng ký được nguồn này";
 "无法添加" = "Không thể thêm";
 "无法确定歌手，不存入" = "Không rõ nghệ sĩ, không lưu";
-"无法确认状态（无法读取该浏览器的配置文件）" = "Không rõ trạng thái (không đọc được tệp tùy chọn của trình duyệt này)";
 "无法移动损坏的配置文件：%@" = "Không thể di chuyển tệp cấu hình bị hỏng: %@";
 "无法获取 Apple Music 接口的公共访问令牌（无法连接 music.apple.com），可能是网络问题，稍后重试通常可恢复" = "Không lấy được token truy cập công khai của API Apple Music (không kết nối được music.apple.com), có thể do mạng, thử lại sau thường sẽ khắc phục được";
 "无法获取「那年今日」：%@ 未响应" = "Không thể tải “Ngày này năm xưa”: %@ không phản hồi";
@@ -2076,6 +2101,7 @@
 "无法读取 %@ 的歌词缓存，点按查看处理方法" = "Không đọc được bộ nhớ đệm lời của %@, bấm để xem cách xử lý";
 "无法读取 Last.fm 收听记录，请选择 Last.fm 上没有的来源" = "Không đọc được lượt phát trên Last.fm. Hãy chọn các nguồn chưa có trên Last.fm";
 "无法读取所选文件" = "Không đọc được tệp đã chọn";
+"无法读取更新信息" = "Không đọc được thông tin cập nhật";
 "无法读取歌词记录" = "Không đọc được bản ghi lời bài hát";
 "无法读取此备份：可能未开启 iCloud Drive，或该文件夹尚未同步" = "Không đọc được bản sao lưu này: có thể iCloud Drive chưa bật, hoặc thư mục chưa đồng bộ xong";
 "无法读取此文件" = "Không đọc được tệp này";
@@ -2083,7 +2109,7 @@
 "无法读取该文件（需保存为 UTF-8 文本），未保存" = "Không thể đọc tệp (cần lưu dưới dạng văn bản UTF-8), chưa lưu";
 "无法读取这个文件" = "Không thể đọc tệp này";
 "无法读取这份备份" = "Không đọc được bản sao lưu này";
-"无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采纳" = "Không thể đọc nội dung lời của bài hát này (tệp lời bị thiếu hoặc hỏng). Để tránh ghi đè nội dung trên ổ đĩa, tạm thời không thể lưu thay đổi. Có thể dùng “Tìm lời bài hát” để chọn lại";
+"无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采用" = "Không thể đọc nội dung lời của bài hát này (tệp lời bị thiếu hoặc hỏng). Để tránh ghi đè nội dung trên ổ đĩa, tạm thời không thể lưu thay đổi. Có thể dùng “Tìm lời bài hát” để chọn lại";
 "无法读取这首歌曲的解析记录" = "Không đọc được bản ghi phân tích lời của bài hát này";
 "无法读取部分播放器的播放状态，其歌词无法随播放同步" = "Không đọc được trạng thái phát của một số trình phát, nên lời bài hát của chúng không đồng bộ theo nhạc";
 "无法运行测试" = "Không chạy được bài kiểm tra";
@@ -2096,6 +2122,8 @@
 "无法连接到此地址" = "Không kết nối được URL này";
 "无法连接同步服务，网页上的状态未更新" = "Không thể kết nối máy chủ đồng bộ, trạng thái trên trang web không được cập nhật";
 "无法连接所依赖的上游源（网易云音乐 / QQ 音乐），本轮未能查询" = "Không kết nối được nguồn dữ liệu gốc mà nguồn này dựa vào (NetEase Cloud Music / QQ Music), vòng này không truy vấn được";
+"无法连接更新服务器" = "Không thể kết nối máy chủ cập nhật";
+"无法连接服务器" = "Không thể kết nối với máy chủ";
 "无源应答" = "Không nguồn nào phản hồi";
 "无源应答 %@ 首" = "%@ bài không có nguồn phản hồi";
 "无符合条件的歌曲" = "Không có bài hát phù hợp";
@@ -2222,6 +2250,7 @@
 "更新…" = "Cập nhật…";
 "更新「%@」" = "Cập nhật “%@”";
 "更新与帮助" = "Cập nhật & trợ giúp";
+"更新包无法解压" = "Không thể giải nén bản cập nhật";
 "更新后原有授权已失效。请在系统设置中通过「−」移除 Lyrimuse，再通过「+」重新添加，然后点按「重启歌词引擎」" = "Sau khi cập nhật, quyền cũ không còn hiệu lực. Trong Cài đặt hệ thống, xóa Lyrimuse bằng “−”, thêm lại bằng “+”, rồi bấm vào “Khởi động lại công cụ lời bài hát”";
 "更新地址" = "URL cập nhật";
 "更新地址上的脚本属于其他来源" = "Tập lệnh tại URL cập nhật thuộc về một nguồn khác";
@@ -2443,6 +2472,7 @@
 "查看歌曲简介" = "Xem giới thiệu bài hát";
 "查看识别为同一首歌的其他条目，可拆分误识别的条目" = "Xem các mục khác được nhận diện là cùng bài hát và tách các mục bị nhận nhầm";
 "查看详情 ›" = "Xem chi tiết ›";
+"查看这一版改了什么" = "Xem thay đổi trong phiên bản này";
 "查看进度详情" = "Xem chi tiết tiến độ";
 "查看选用这份歌词的依据：当时的候选、得分与淘汰原因" = "Xem căn cứ chọn lời này: các kết quả lúc đó, điểm số và lý do loại";
 "查询 %d 组" = "Truy vấn %d nhóm";
@@ -2536,8 +2566,10 @@
 "歌词内容与 %@ 相同" = "Lời và thời gian từng dòng giống với %@";
 "歌词内容与其他歌词源高度一致（2 家及以上 250 · 1 家 150），版本不符的候选不计" = "Lời trùng khớp với các nguồn lời khác (từ 2 nguồn trở lên 250 · 1 nguồn 150); không tính kết quả khác phiên bản";
 "歌词列表" = "Danh sách lời";
-"歌词占满整条触控栏；需要调节亮度、音量等时，请先点按左端的 ✕ 收起歌词" = "Lời chiếm toàn bộ Touch Bar. Để chỉnh độ sáng, âm lượng và các nút hệ thống khác, hãy chạm vào ✕ ở đầu bên trái để thu gọn lời trước";
+"歌词占满整条触控栏；需要调节亮度、音量等时，请先收起歌词" = "Lời chiếm toàn bộ Touch Bar. Để chỉnh độ sáng, âm lượng và các nút hệ thống khác, hãy thu gọn lời trước";
 "歌词同步" = "Đồng bộ lời";
+"歌词和副行" = "Lời và dòng phụ";
+"歌词和按钮" = "Lời và nút";
 "歌词在下方" = "Lời bên dưới";
 "歌词在两耳" = "Lời ở hai bên";
 "歌词在中间" = "Lời ở giữa";
@@ -2642,6 +2674,7 @@
 "正在导入监视文件夹中的新文件…" = "Đang nhập tệp mới từ thư mục theo dõi…";
 "正在导出收听历史" = "Đang xuất lịch sử nghe";
 "正在应用到歌词引擎…" = "Đang áp dụng cho công cụ lời bài hát…";
+"正在打开登录页…" = "Đang mở trang đăng nhập…";
 "正在搜索歌词…" = "Đang tìm lời bài hát…";
 "正在搜索：%@" = "Đang tìm: %@";
 "正在播放" = "Đang phát";
@@ -2757,9 +2790,11 @@
 "没听出来，歌词未调整" = "Không nhận ra được. Lời giữ nguyên";
 "没有写入这个文件的权限" = "Không có quyền ghi vào tệp này";
 "没有可翻译为当前译文语言的模型" = "Không có mô hình nào dịch được sang ngôn ngữ dịch hiện tại";
+"没有安装更新的权限" = "Không có quyền cài đặt bản cập nhật";
 "没有封面时显示「%@」" = "Hiện “%@” khi không có ảnh bìa";
 "没有封面时显示所选图标" = "Hiện biểu tượng đã chọn khi không có ảnh bìa";
 "没有要补交的收听" = "Không có lượt phát cần gửi bù";
+"没有访问权限" = "Không có quyền truy cập";
 "没能写入歌曲文件" = "Không ghi được vào tệp bài hát";
 "没能取到真实数据（网络或后台服务未响应），先用测试数据示意" = "Không lấy được dữ liệu thật (mạng hoặc dịch vụ nền không phản hồi), tạm dùng dữ liệu mẫu";
 "没能移到「应用程序」文件夹" = "Không thể di chuyển Lyrimuse vào “Ứng dụng”";
@@ -2941,6 +2976,7 @@
 "确定要清空全部电台校准吗？" = "Xóa mọi hiệu chỉnh radio?";
 "确认无歌词后才收起，找到歌词后自动展开；搜索期间照常显示" = "Chỉ thu gọn khi đã xác nhận không có lời, tự mở rộng lại khi tìm thấy lời. Vẫn hiện bình thường trong lúc tìm";
 "确认重置" = "Xác nhận đặt lại";
+"磁盘空间不足" = "Không đủ dung lượng ổ đĩa";
 "磁盘空间不足，需要 %@" = "Không đủ dung lượng ổ đĩa, cần %@";
 "示例" = "Ví dụ";
 "示例歌曲" = "Bài hát mẫu";
@@ -3230,6 +3266,7 @@
 "菜单栏歌词" = "Lời trên thanh menu";
 "菜单栏正中" = "Giữa thanh menu";
 "菜单栏正中：歌词显示在菜单栏中间，避开 App 菜单、右侧图标和刘海" = "Giữa thanh menu: lời hiện ở giữa thanh menu, tránh menu ứng dụng, biểu tượng bên phải và notch";
+"菜单栏胶囊" = "Khung trên thanh menu";
 "落后 %d 分" = "Kém %d điểm";
 "薄" = "Mỏng";
 "行上按 %1$@ 次计，明细合计 %2$@ 次" = "Hàng này tính %1$@ lượt, chi tiết cộng lại %2$@ lượt";
@@ -3327,7 +3364,6 @@
 "该组合已分配给「%@」" = "Tổ hợp này đã được gán cho “%@”";
 "该组合已被 macOS 占用" = "Tổ hợp này đã được macOS sử dụng";
 "该组合是本 App 菜单中「%@」的快捷键" = "Tổ hợp này là phím tắt của “%@” trong menu ứng dụng này";
-"该选项已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效" = "Tùy chọn này đã tắt. Hiện vẫn dùng được vì trình duyệt chưa khởi động lại, sau khi khởi động lại sẽ mất hiệu lực";
 "详情…" = "Chi tiết…";
 "语言" = "Ngôn ngữ";
 "语言不符" = "Ngôn ngữ không khớp";
@@ -3338,6 +3374,7 @@
 "请先在此卡片中填写：%@" = "Hãy điền vào thẻ này trước: %@";
 "请先填写 API Key" = "Cần điền API Key";
 "请先填写 Secret" = "Cần điền Secret";
+"请先将 Lyrimuse 移到「应用程序」文件夹" = "Trước tiên, hãy di chuyển Lyrimuse vào “Ứng dụng”";
 "请先播放一首歌曲，再选择「搜索歌词…」" = "Hãy phát một bài hát trước, rồi chọn “Tìm lời bài hát…”";
 "请启用歌词引擎，并开启以下权限；未开启的权限仅影响对应功能" = "Bật công cụ lời bài hát và các quyền dưới đây; quyền nào chưa bật chỉ ảnh hưởng đến tính năng tương ứng";
 "请在 @BotFather 中核对 Token" = "Kiểm tra lại token với @BotFather";
@@ -3363,6 +3400,7 @@
 "请检查令牌或账号" = "Kiểm tra token hoặc tài khoản";
 "请检查网络和地址" = "Kiểm tra mạng và địa chỉ";
 "请检查网络；在部分网络环境下，Telegram 需开启系统代理才能连接" = "Kiểm tra mạng; ở một số mạng, Telegram cần bật proxy hệ thống mới kết nối được";
+"请检查记录文件的读取权限" = "Hãy kiểm tra quyền đọc tệp bản ghi";
 "请求地址可能包含令牌，分享截图前请注意遮盖" = "URL yêu cầu có thể chứa token, hãy che đi trước khi chia sẻ ảnh chụp màn hình";
 "请求权限" = "Yêu cầu quyền";
 "请求系统授权" = "Yêu cầu quyền";
@@ -3473,6 +3511,7 @@
 "这一期的第一天" = "Ngày đầu tiên của kỳ này";
 "这一期还没有收听记录，先用测试数据示意" = "Kỳ này chưa có lượt phát, tạm dùng dữ liệu mẫu";
 "这不是普通的音频文件" = "Đây không phải tệp âm thanh thông thường";
+"这个 API Key 已被 Last.fm 停用" = "API Key này đã bị Last.fm đình chỉ";
 "这个地址看起来是%@的。要换平台，请删除这个渠道后重新添加" = "Địa chỉ này có vẻ là của %@. Để đổi nền tảng, hãy xóa kênh này rồi thêm lại";
 "这个播放器放的是另一个母版，换用它自家平台的歌词才对得上" = "Trình phát này phát một bản master khác, phải dùng lời từ nền tảng của chính nó mới khớp";
 "这个文件有多个硬链接，写入会把它们拆开" = "Tệp này có nhiều liên kết cứng, ghi vào sẽ tách chúng ra";
@@ -3542,6 +3581,7 @@
 "连接正常" = "Kết nối bình thường";
 "连接账号" = "Kết nối";
 "连接账号…" = "Kết nối tài khoản…";
+"连接超时，请稍后重试" = "Kết nối quá thời gian chờ. Hãy thử lại sau";
 "连续收听 %d 次，点按展开每一次" = "Đã nghe %d lần liên tiếp, bấm để xem từng lần";
 "连续混音版，与原版编排不同" = "Bản mix liên tục, phối khác với bản gốc";
 "迷你尺寸" = "Mini";
@@ -3584,6 +3624,7 @@
 "选择灵动岛样式" = "Chọn kiểu Notch";
 "选择用于播放此网站的浏览器" = "Chọn trình duyệt bạn dùng để phát trang web này";
 "选择要分享的句子" = "Chọn dòng để chia sẻ";
+"选择要收起触控栏歌词的 App，可多选" = "Chọn ứng dụng mà lời trên Touch Bar sẽ thu gọn, có thể chọn nhiều ứng dụng";
 "选择要监视的歌词文件夹" = "Chọn thư mục lời để theo dõi";
 "选择要识别的版本" = "Chọn các phiên bản cần nhận diện";
 "透明" = "Trong suốt";
@@ -3756,6 +3797,7 @@
 "音乐 App" = "Ứng dụng nhạc";
 "音叉" = "Âm thoa";
 "音浪" = "Sóng âm";
+"音浪和歌词" = "Sóng âm và lời";
 "音符" = "Nốt nhạc";
 "音量" = "Âm lượng";
 "音频输出" = "Đầu ra âm thanh";

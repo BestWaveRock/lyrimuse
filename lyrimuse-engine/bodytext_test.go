@@ -8,19 +8,32 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"testing"
 	"weak"
 )
 
+// resetBodyTablesForTest 清空定位登记表和去重表。退回是按登记表整个来的,去重是按内容整个进程共用的:不清的话,别的测试定位在
+// 已经删掉的临时目录里的正文会被一起退回,再有测试用到同一段文字就拿到一份读不回来的。
+func resetBodyTablesForTest() {
+	bodyRegMu.Lock()
+	bodyLocated = map[bodyPath][]weak.Pointer[bodyBlob]{}
+	bodyRegMu.Unlock()
+	bodyInternMu.Lock()
+	clear(bodyIntern)
+	bodyInternMu.Unlock()
+}
+
 // withBodyEviction 打开退回,测试结束关掉、清空登记。
 func withBodyEviction(t *testing.T) {
 	t.Helper()
+	resetBodyTablesForTest()
 	enableBodyEviction()
 	t.Cleanup(func() {
 		bodyEvictionOn.Store(false)
-		bodyRegMu.Lock()
-		bodyLocated = map[string][]weak.Pointer[bodyBlob]{}
-		bodyRegMu.Unlock()
+		bodyKeepReadBack.Store(false)
+		takeAccentNotes()
+		resetBodyTablesForTest()
 	})
 }
 
@@ -141,12 +154,12 @@ func TestSaveEvictsBodiesAndSnapshotsSurviveRewrite(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "周杰伦|晴天|叶惠美"
-	putEntriesForTest(map[string]enrichEntry{key: {
-		Lyrics: bt("[00:01.00]故事的小黄花"), LyricsYRC: bt("[1000,800](1000,800,0)故事"), LyricsSource: "netease"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {
+		Lyrics: bt("[00:01.00]故事的小黄花"), LyricsYRC: bt("[1000,800](1000,800,0)故事"), LyricsSource: "netease"}}))
 	saveEnrichCache()
 
 	enrichMu.Lock()
-	snap := enrichCache[key]
+	snap := enrichCache.at(key)
 	enrichMu.Unlock()
 	if snap.Lyrics.resident() || snap.LyricsYRC.resident() {
 		t.Fatal("写进小文件之后应该退回")
@@ -154,7 +167,7 @@ func TestSaveEvictsBodiesAndSnapshotsSurviveRewrite(t *testing.T) {
 
 	changed := snap
 	changed.Lyrics = bt("[00:01.00]刮风这天")
-	putEntriesForTest(map[string]enrichEntry{key: changed})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: changed}))
 	saveEnrichCache()
 	clearBodyFileCacheForTest()
 
@@ -162,7 +175,7 @@ func TestSaveEvictsBodiesAndSnapshotsSurviveRewrite(t *testing.T) {
 		t.Fatalf("改之前拷的快照要读得回旧主歌词: %q", snap.Lyrics.String())
 	}
 	enrichMu.Lock()
-	cur := enrichCache[key]
+	cur := enrichCache.at(key)
 	enrichMu.Unlock()
 	if cur.Lyrics.String() != "[00:01.00]刮风这天" || cur.Lyrics.resident() {
 		t.Fatal("新主歌词写进去之后也退回")
@@ -177,7 +190,7 @@ func TestSaveAfterEvictionUsesMemoizedCRC(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "Coldplay|Yellow|Parachutes"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]Look at the stars"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]Look at the stars"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	path := bodySidePath(enrichBodiesDir(), key)
 	dropBodyFileCache(path)
@@ -192,7 +205,7 @@ func TestSaveAfterEvictionUsesMemoizedCRC(t *testing.T) {
 		t.Fatal(err)
 	}
 	enrichMu.Lock()
-	e := enrichCache[key]
+	e := enrichCache.at(key)
 	enrichMu.Unlock()
 	if e.Lyrics.String() != "[00:01.00]Look at the stars" {
 		t.Fatal("文件放回来之后读得回")
@@ -204,11 +217,11 @@ func TestSweepPinsBodiesOfRemovedEntries(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "王菲|红豆|唱游"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]还没好好地感受"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]还没好好地感受"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	enrichMu.Lock()
-	snap := enrichCache[key]
-	delete(enrichCache, key)
+	snap := enrichCache.at(key)
+	enrichCache.del(key)
 	enrichMu.Unlock()
 	if snap.Lyrics.resident() {
 		t.Fatal("存盘之后应该退回")
@@ -226,10 +239,10 @@ func TestSweepPinsBodiesOfRemovedEntries(t *testing.T) {
 func TestFullScansDoNotReadEvictedBodies(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
-	entries := map[string]enrichEntry{}
+	entries := newEnrichMap(0)
 	for i, title := range []string{"甲", "乙", "丙", "丁"} {
-		entries["某人|"+title+"|专辑"] = enrichEntry{Lyrics: bt("[00:01.00]第" + title + "首"), DurationSecs: float64(200 + i),
-			LyricsScore: 900, LyricsSource: "qq"}
+		entries.set("某人|"+title+"|专辑", enrichEntry{Lyrics: bt("[00:01.00]第" + title + "首"), DurationSecs: float64(200 + i),
+			LyricsScore: 900, LyricsSource: "qq"})
 	}
 	putEntriesForTest(entries)
 	saveEnrichCache()
@@ -259,15 +272,15 @@ func TestSaveLocatesResidentDuplicateOfSideFile(t *testing.T) {
 	withBodyEviction(t)
 	const key = "孙燕姿|遇见|The Moment"
 	const lyr = "[00:01.00]听见冬天的离开"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt(lyr), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt(lyr), LyricsSource: "qq"}}))
 	saveEnrichCache()
-	fresh := &bodyBlob{sum: bodySum(lyr), n: len(lyr)}
+	fresh := &bodyBlob{sum: bodySum(lyr), n: len(lyr), crc: crcPieceOf(lyr).crc}
 	s := lyr
 	fresh.text.Store(&s)
 	enrichMu.Lock()
-	e := enrichCache[key]
+	e := enrichCache.at(key)
 	e.Lyrics = bodyText{b: fresh}
-	enrichCache[key] = e
+	enrichCache.set(key, e)
 	enrichDirty = true
 	enrichMu.Unlock()
 	saveEnrichCache()
@@ -282,25 +295,26 @@ func TestSaveLocatesResidentDuplicateOfSideFile(t *testing.T) {
 // 加载时从小文件补回的正文先常驻(启动迁移要用),打开退回之后全部退回、读得回。
 func TestLoadedBodiesEvictWhenEnabled(t *testing.T) {
 	withTempLeanCache(t)
+	withBodyEviction(t)
+	bodyEvictionOn.Store(false)
 	const key = "莫文蔚|阴天|你可以"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]阴天 在不开灯的房间"),
-		LyricsYRC: bt("[1000,500](1000,500,0)阴"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]阴天 在不开灯的房间"),
+		LyricsYRC: bt("[1000,500](1000,500,0)阴"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	// 存盘时那几个 bodyBlob 回收掉,加载时才是新建的(不然去重拿回的是已经定位过的那个)
 	enrichMu.Lock()
-	enrichCache = map[string]enrichEntry{}
+	enrichCache = newEnrichMap(0)
 	enrichMu.Unlock()
-	enrichBodyCRCMemo = nil
 	runtime.GC()
 	runtime.GC()
 	loadEnrichCache(enrichPath)
 	enrichMu.Lock()
-	e := enrichCache[key]
+	e := enrichCache.at(key)
 	enrichMu.Unlock()
 	if !e.Lyrics.resident() {
 		t.Fatal("退回打开之前补回的正文常驻")
 	}
-	withBodyEviction(t)
+	enableBodyEviction()
 	if e.Lyrics.resident() || e.LyricsYRC.resident() {
 		t.Fatal("打开退回之后补回的正文都退回")
 	}
@@ -314,11 +328,11 @@ func TestPinFailureKeepsFileAndSnapshot(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "张学友|吻别|吻别"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]前尘往事成云烟"),
-		LyricsTr: bt("[00:01.00]the past turns into smoke"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]前尘往事成云烟"),
+		LyricsTr: bt("[00:01.00]the past turns into smoke"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	enrichMu.Lock()
-	snap := enrichCache[key]
+	snap := enrichCache.at(key)
 	enrichMu.Unlock()
 	path := bodySidePath(enrichBodiesDir(), key)
 	before := mustRead(t, path)
@@ -333,7 +347,7 @@ func TestPinFailureKeepsFileAndSnapshot(t *testing.T) {
 		t.Fatal("旧文件读不了时钉住要报失败")
 	}
 	bodyRegMu.Lock()
-	n := len(bodyLocated[path])
+	n := len(bodyLocated[bodyPathOf(path)])
 	bodyRegMu.Unlock()
 	if n == 0 {
 		t.Fatal("钉不成时登记要放回去")
@@ -341,7 +355,7 @@ func TestPinFailureKeepsFileAndSnapshot(t *testing.T) {
 
 	changed := snap
 	changed.Lyrics = bt("[00:01.00]别的歌词")
-	putEntriesForTest(map[string]enrichEntry{key: changed})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: changed}))
 	saveEnrichCache()
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
@@ -386,10 +400,18 @@ func TestExportSkipsRoundOnUnreadableBody(t *testing.T) {
 	setLyricsDir(lyricsDir)
 	t.Cleanup(func() { lyricsDirValue.Store(saved) })
 	const key = "林忆莲|至少还有你|林忆莲's"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]我怕来不及"), LyricsTr: bt("[00:01.00]afraid"),
-		LyricsSource: "qq"}})
+	const other = "林忆莲|伤痕|伤痕"
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]我怕来不及"), LyricsTr: bt("[00:01.00]afraid"),
+		LyricsSource: "qq"}, other: {Lyrics: bt("[00:01.00]夜已深"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	exportLyricsFilesMatching(nil)
+	otherFile := filepath.Join(lyricsDir, sanitizeLyricsFilename(other)+".lrc")
+	otherBefore := mustRead(t, otherFile)
+	enrichMu.Lock()
+	changed := enrichCache.at(other)
+	changed.Lyrics = bt("[00:01.00]还有什么人")
+	enrichCache.set(other, changed)
+	enrichMu.Unlock()
 	names := func() []string {
 		es, _ := os.ReadDir(lyricsDir)
 		var out []string
@@ -408,9 +430,40 @@ func TestExportSkipsRoundOnUnreadableBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+	// 文件都还是最新的话用不着读正文;少了一份才要读。
+	if err := os.Remove(filepath.Join(lyricsDir, sanitizeLyricsFilename(key)+".tr.lrc")); err != nil {
+		t.Fatal(err)
+	}
+	exported = names()
 	exportLyricsFilesMatching(nil)
 	if got := names(); !reflect.DeepEqual(got, exported) {
 		t.Fatalf("读不回来时整轮不导出,文件不该少: %v → %v", exported, got)
+	}
+	if !bytes.Equal(mustRead(t, otherFile), otherBefore) {
+		t.Fatal("读不回来时整轮不导出,别的条目也等下一次")
+	}
+}
+
+// 退回只管这个测试自己定位的正文;测完之后同一段文字拿到的是新的一份。
+func TestBodyEvictionStaysInsideItsTest(t *testing.T) {
+	const lyr = "[00:01.00]两个测试都用的一段"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "b.json")
+	writeBodyFileForTest(t, path, enrichBody{Lyrics: lyr})
+	earlier := bt(lyr)
+	locateBody(earlier, path, bodyFieldLyrics)
+	t.Run("退回", func(t *testing.T) {
+		withBodyEviction(t)
+		if !earlier.resident() {
+			t.Fatal("别的测试定位过的不该被退回")
+		}
+		locateBody(bt(lyr), path, bodyFieldLyrics)
+	})
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := bt(lyr).String(); got != lyr {
+		t.Fatalf("测完再用同一段文字,拿到 %q", got)
 	}
 }
 
@@ -433,10 +486,10 @@ func TestSaveSkipsWriteWhenPinFails(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "李宗盛|山丘|山丘"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]想说却还没说的"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]想说却还没说的"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	enrichMu.Lock()
-	snap := enrichCache[key]
+	snap := enrichCache.at(key)
 	enrichMu.Unlock()
 	path := bodySidePath(enrichBodiesDir(), key)
 	before := mustRead(t, path)
@@ -447,7 +500,7 @@ func TestSaveSkipsWriteWhenPinFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
-	putEntriesForTest(map[string]enrichEntry{key: changed})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: changed}))
 	saveEnrichCache()
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
@@ -466,11 +519,11 @@ func TestSweepKeepsFileWhenPinFails(t *testing.T) {
 	withTempLeanCache(t)
 	withBodyEviction(t)
 	const key = "陈奕迅|十年|黑白灰"
-	putEntriesForTest(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]如果那两个字没有颤抖"), LyricsSource: "qq"}})
+	putEntriesForTest(enrichMapOf(map[string]enrichEntry{key: {Lyrics: bt("[00:01.00]如果那两个字没有颤抖"), LyricsSource: "qq"}}))
 	saveEnrichCache()
 	enrichMu.Lock()
-	snap := enrichCache[key]
-	delete(enrichCache, key)
+	snap := enrichCache.at(key)
+	enrichCache.del(key)
 	enrichMu.Unlock()
 	path := bodySidePath(enrichBodiesDir(), key)
 	clearBodyFileCacheForTest()
@@ -488,5 +541,72 @@ func TestSweepKeepsFileWhenPinFails(t *testing.T) {
 	clearBodyFileCacheForTest()
 	if snap.Lyrics.String() != "[00:01.00]如果那两个字没有颤抖" {
 		t.Fatal("留着的文件里读得回")
+	}
+}
+
+// 路径的紧凑写法还原得回原样;名字不是 32 位小写十六进制的整条留着,不能折成别的样子。
+func TestBodyPathRoundTrips(t *testing.T) {
+	seen := map[bodyPath]string{}
+	for _, p := range []string{
+		bodySidePath("/tmp/a b/库", "歌手|歌|专辑"), bodySidePath("/tmp/other", "歌手|歌|专辑"),
+		"/tmp/x/none.json", "none.json", "/tmp/x/0123456789abcdef0123456789abcdef.txt",
+		"/tmp/x/0123456789ABCDEF0123456789abcdef.json", "/tmp/x/0123456789abcdef0123456789abcdef.json",
+		"/tmp/x/0123456789abcdef0123456789abcdeg.json", "/tmp/x/00000000000000000000000000000000.json", "",
+	} {
+		got := bodyPathOf(p)
+		if got.String() != p {
+			t.Errorf("%q 还原成了 %q", p, got.String())
+		}
+		if q, ok := seen[got]; ok {
+			t.Errorf("%q 和 %q 折成了同一个", p, q)
+		}
+		seen[got] = p
+	}
+	if bodyPathOf(bodySidePath("/tmp/x", "k")).name == [16]byte{} {
+		t.Error("正文小文件的名字要折成 16 字节")
+	}
+}
+
+// 没人用的登记攒多了要清掉,还有人用的留着。
+func TestBodyInternSweepsDeadEntries(t *testing.T) {
+	resetBodyTablesForTest()
+	t.Cleanup(resetBodyTablesForTest)
+	held := bt("还在用的正文")
+	for i := range 2 * bodySweepMin {
+		bt("没人用的正文" + strconv.Itoa(i))
+		if i == bodySweepMin/2 {
+			runtime.GC()
+		}
+	}
+	runtime.GC()
+	bodyInternMu.Lock()
+	sweepBodyInternLocked()
+	n := len(bodyIntern)
+	bodyInternMu.Unlock()
+	if n > 8 || n == 0 {
+		t.Fatalf("清完还剩 %d 条登记", n)
+	}
+	if u := bt("还在用的正文"); u.b != held.b {
+		t.Fatal("还有人用的正文不能换成新的一份")
+	}
+}
+
+// 去重表的键只有 64 位:键撞上的是另一段正文时,不能拿它当同一份。
+func TestBodyInternTellsCollisionsApart(t *testing.T) {
+	const text = "撞上键的正文"
+	sum := bodySum(text)
+	for name, other := range map[string]*bodyBlob{
+		"后半摘要不同": {sum: [2]uint64{sum[0], sum[1] + 1}, n: len(text)},
+		"长度不同":   {sum: sum, n: len(text) + 1},
+	} {
+		wrong := "别的正文"
+		other.text.Store(&wrong)
+		bodyInternMu.Lock()
+		bodyIntern[sum[0]] = weak.Make(other)
+		bodyInternMu.Unlock()
+		if got := bt(text); got.b == other || got.String() != text {
+			t.Errorf("%s: 取成了 %q", name, got.String())
+		}
+		runtime.KeepAlive(other)
 	}
 }

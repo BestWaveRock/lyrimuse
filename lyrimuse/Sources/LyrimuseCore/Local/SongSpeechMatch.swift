@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import LyrimuseCoreBase
 import LyrimuseCoreLyrics
 
 /// 把本机识别出的十几秒唱词对到歌词上,算出「播放位置 − 歌词时间」差多少秒:正数是声音比歌词晚,负数是声音比歌词早。
@@ -57,6 +58,8 @@ public enum SongSpeechMatch {
     /// 差得再多就不找了:前后各这么多秒。
     public static let reach = 40.0
     static let voteTolerance = 0.6
+    /// 等下一句时提前这么多秒开始听。
+    static let sungLead = 1.0
     /// 行首的词在歌词里从这一行起点起多少秒内。
     private static let headSlack = 0.4
     /// 逐行歌词把一行的字摊开时,一个字、一个词最多多长。
@@ -88,6 +91,9 @@ public enum SongSpeechMatch {
         private let span: Int
         private let heads: Set<Int>
         private let places: [String: [Int]]
+        /// 每个词、每行头一个词的时间,升序。
+        private let times: [Double]
+        private let headTimes: [Double]
 
         /// `words` 不空就用逐字的,否则把 `lines` 每行摊开。
         public init(lines: [LyricLine], words: [LyricLineWords], language: Language) {
@@ -121,11 +127,38 @@ public enum SongSpeechMatch {
                 if k < tokens.count, tokens[k].time < start + SongSpeechMatch.headSlack { heads.insert(k) }
             }
             self.heads = heads
+            times = tokens.map(\.time).sorted()
+            headTimes = heads.map { [tokens] in tokens[$0].time }.sorted()
             var map: [String: [Int]] = [:]
             if tokens.count >= span {
                 for i in 0...(tokens.count - span) { map[Self.key(tokens, i, span), default: []].append(i) }
             }
             places = map
+        }
+
+        /// 从播放位置 `position` 往后,最早从哪开始听一窗(`span` 秒)字才够下结论:歌词按晚 `delay` 秒算,最低数同 `offset(of:wordTimed:)`。
+        /// 现在就够返回 `position` 本身;要等的返回那一句前一秒;后面都不够是 nil。
+        public func nextSung(at position: Double, delay: Double, span: Double) -> Double? {
+            func enough(_ at: Double) -> Bool {
+                Self.count(times, from: at - delay, span: span) >= SongSpeechMatch.minimumHits
+                    && (wordTimed || Self.count(headTimes, from: at - delay, span: span) >= SongSpeechMatch.minimumLines)
+            }
+            if enough(position) { return position }
+            return times[Self.firstIndex(times, notBefore: position - delay)...].lazy
+                .map { max(position, $0 + delay - SongSpeechMatch.sungLead) }.first(where: enough)
+        }
+
+        private static func count(_ sorted: [Double], from: Double, span: Double) -> Int {
+            firstIndex(sorted, notBefore: from + span) - firstIndex(sorted, notBefore: from)
+        }
+
+        private static func firstIndex(_ sorted: [Double], notBefore time: Double) -> Int {
+            var low = 0, high = sorted.count
+            while low < high {
+                let middle = (low + high) / 2
+                if sorted[middle] < time { low = middle + 1 } else { high = middle }
+            }
+            return low
         }
 
         private static func key(_ t: [Token], _ i: Int, _ n: Int) -> String {
@@ -184,7 +217,7 @@ public enum SongSpeechMatch {
     // MARK: - 读音
 
     static func simplified(_ text: String) -> String {
-        text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text
+        HanScriptTransform.toSimplified(text)
     }
 
     private static func isIdeographic(_ token: Token) -> Bool {

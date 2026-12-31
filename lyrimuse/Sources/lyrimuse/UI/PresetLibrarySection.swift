@@ -102,7 +102,7 @@ struct PresetLibrarySection<Item: PresetLibraryItem, Card: View>: View {
                     }
                     ForEach(saved) { item in
                         card(item, isCurrent(item), nil, nil) { apply(item) }
-                            .contextMenu { savedItemMenu(item) }
+                            .actionContextMenu { savedItemMenu(item) }
                     }
                 }
             } else {
@@ -127,14 +127,14 @@ struct PresetLibrarySection<Item: PresetLibraryItem, Card: View>: View {
 
     @ViewBuilder
     private func savedItemMenu(_ item: Item) -> some View {
-        Button(L10n.t("重命名…")) {
+        Button(L10n.t("重命名…"), systemImage: "pencil") {
             draftName = item.name
             editing = .renaming(item.id)
         }
-        Button(texts.overwrite) { overwrite(item.id) }
+        Button(texts.overwrite, systemImage: "square.and.arrow.down") { overwrite(item.id) }
             .disabled(!isUnsaved)
         Divider()
-        Button(L10n.t("删除"), role: .destructive) { editing = .confirmingDeletion(item.id) }
+        Button(L10n.t("删除"), systemImage: "trash", role: .destructive) { editing = .confirmingDeletion(item.id) }
     }
 
     /// 标题行右侧的编辑控件:命名 / 改名是输入框 + 保存 + 取消,删除确认是一句提示 + 删除 + 取消。
@@ -192,6 +192,7 @@ struct PresetLibrarySection<Item: PresetLibraryItem, Card: View>: View {
     private func nameField(placeholder: String, onSubmit: @escaping () -> Void) -> some View {
         // 文字区 160,跟原生描边框那时一样宽:几种语言的「为当前设置命名」刚好放得下。
         TextField(placeholder, text: $draftName)
+            .namedForAccessibility(placeholder)
             .frame(width: 160)
             .focused($nameFieldFocused)
             .settingsGlassTextField(focused: nameFieldFocused)

@@ -59,12 +59,12 @@ func TestCrossAlbumSiblingSkipsInstrumental(t *testing.T) {
 	sib := enrichEntry{Lyrics: lyrics, DurationSecs: 240.5, LyricsScore: 900, LyricsSource: "qq"}
 	sib.stampLyricsScoring()
 	self.stampLyricsScoring()
-	cache := map[string]enrichEntry{"Singer|Song|Single": sib}
+	cache := enrichMapOf(map[string]enrichEntry{"Singer|Song|Single": sib})
 	if got := crossAlbumSiblingLyrics(cache, "Singer|Song|Album", self); got != "Singer|Song|Single" {
 		t.Fatalf("对照:没标纯音乐的兄弟照搬: %q", got)
 	}
 	sib.Instrumental = true
-	cache["Singer|Song|Single"] = sib
+	cache.set("Singer|Song|Single", sib)
 	if got := crossAlbumSiblingLyrics(cache, "Singer|Song|Album", self); got != "" {
 		t.Errorf("标了纯音乐的兄弟不搬: %q", got)
 	}
@@ -104,7 +104,7 @@ func TestResolutionAuditContracts(t *testing.T) {
 		{read("coversweep.go"), "timer := newWallTimer(coverSweepInitialDelay)", "补封面定时器按墙钟"},
 		{read("lyricsfillsweep.go"), "next := newWallTimer(lyricsFillSweepFirstDelay(lyricsFullScanActive()))", "补空定时器按墙钟"},
 		{enrich, "if base, variant := durationVariantBaseKey(*cur); variant && base == key {", "正在播的从时长变体挪回基条目"},
-		{read("lyricsexport.go"), "func exportLyricsFilesMatching(onlyFolds map[string]bool) {\n\tlyricsExportMu.Lock()\n\tdefer lyricsExportMu.Unlock()", "导出整段串行"},
+		{read("lyricsexport.go"), "func exportLyricsFilesMatching(onlyFolds map[uint64]bool) {\n\tlyricsExportMu.Lock()\n\tdefer lyricsExportMu.Unlock()", "导出整段串行"},
 	} {
 		if !containsCode(c.src, c.snippet) {
 			t.Error(c.why)

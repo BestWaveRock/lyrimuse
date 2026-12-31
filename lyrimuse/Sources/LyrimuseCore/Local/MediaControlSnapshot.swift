@@ -49,7 +49,7 @@ public struct MediaControlSnapshot: Decodable {
     /// 电台在这一种配置下完全不生效;现在那条路按曲目探一次 media-control 把判据补回来
     /// (见 `MediaControlClient.radioAwareAppleMusicSnapshot`),见 02 章「电台」一节。
     public let isRadio: Bool?
-    /// 这份读数是什么时候读到的(Spotify 的 AppleScript 那份与酷狗 / Safari 的 media-control 那份填,见 `MediaControlClient.fetchSpotifySnapshot` / `stampsCaptureTime`)。
+    /// 这份读数是什么时候读到的(Spotify 的 AppleScript 那份与 `stampsCaptureTime` 那几家的 media-control 那份填,见 `MediaControlClient.fetchSpotifySnapshot`)。
     /// 读数在后台读到、`LocalPlaybackSource.apply` 在主线程处理,主线程卡半秒多时读数会被记成"半秒前的位置",
     /// 精确档伺服一拍就往回拽。apply 按它把读数补到处理那一刻。nil = 按处理时刻算(其它来源)。
     public var capturedAt: Date? = nil
@@ -88,7 +88,7 @@ public struct MediaControlSnapshot: Decodable {
     /// Kaset 的快照在用内嵌网页那份会话的时钟时填(`KasetPlayerInfo.snapshot`),洛雪开放 API 推的进度在走时填(`withLXMusicClock`)。哪些 `with…` 副本带它,同 `isWaitingToPlay`。
     public var positionIsPrecise: Bool? = nil
     /// 发布这份会话的进程号(media-control 的 `processIdentifier`)。只有 media-control 那条路在构造时填;哪些 `with…` 副本
-    /// 带它,同 `isWaitingToPlay`。reAMP 按它找正在放的文件读标签(`PlayerTitleSplit`),放本机文件的流媒体客户端按它找开着的文件
+    /// 带它,同 `isWaitingToPlay`。Reamp 按它找正在放的文件读标签(`PlayerTitleSplit`),放本机文件的流媒体客户端按它找开着的文件
     /// (`PlayerOpenFile`,没带时按 bundle id 找主进程)。
     public var processIdentifier: Int? = nil
     /// 系统会话这一条的标识(media-control 的 `contentItemIdentifier`):播放器每发布一次就换一个(MyGo 换歌、暂停、继续、

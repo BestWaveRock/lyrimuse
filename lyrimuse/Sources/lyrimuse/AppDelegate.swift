@@ -200,10 +200,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let bundleIDs = AppIconCache.prefetchBundleIDs()
             await AppIconCache.shared.prefetch(bundleIDs: bundleIDs)
         }
-        // 封面/头像全走 AsyncImage(内部用 URLSession.shared),它吃的是 URLCache.shared,
-        // 默认容量小得可怜 —— 最近记录展开到 100 行再切个 tab 回来,九十多张封面全部
-        // 重新下载。给共享缓存一个像样的容量,磁盘部分跨启动依然有效。
-        URLCache.shared = URLCache(memoryCapacity: 32 << 20, diskCapacity: 256 << 20)
+        // 封面 / 头像的响应存在磁盘那一份里,跨启动有效,切个 tab 回来不重新下载。内存部分只留一点:解好的图另有
+        // `ImageMemoryCache`,原始响应再在内存里放一份是白占(见 15 章决策 228)。
+        URLCache.shared = URLCache(memoryCapacity: 1 << 20, diskCapacity: 256 << 20)
         // 焦点被网页视频占着且没有可用的定向通路(AppleScript / QQ 辅助功能菜单)时,播放控制不发,
         // 给一声提示音说明这次没生效。见 MusicPlaybackController.ControlRoute.withheld。
         MusicPlaybackController.onControlWithheld = { reason in
@@ -316,11 +315,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { LocalPlaybackSource.shared.showsTranslation = on }
             }
             .store(in: &cancellables)
-        // 开着描边(启动时就开着,或之后打开)就先在后台建好描边用的 CoreImage 上下文,见 OverlayRowRaster.ciContext。
-        settings.$textStrokeEnabled
-            .first { $0 }
-            .sink { _ in OverlayRowRaster.prewarmStrokeContext() }
-            .store(in: &cancellables)
         // 同一个理由:BrowserPositionProbe 也在 LyrimuseCore 里,够不到 AppSettings,
         // 启动时不推一次的话「网页版」卡片里配好的配对要等用户重新打开设置页
         // 才会生效。
@@ -411,8 +405,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotchMirrorManager.start()
         // 「锁屏时显示」:锁屏时另摆一份灵动岛到锁屏之上,同样不碰 `.shared`。
         NotchLockScreenPresenter.start()
-        // 触控栏歌词(默认关,设置 › 歌词显示 › 触控栏)。开着就把图标放进功能栏。
-        TouchBarLyricsController.shared.start()
+        // 触控栏歌词(默认关,设置 › 歌词显示 › 触控栏)。没有触控栏时只盯着它出没出现,不建控制器。
+        TouchBarLyricsController.startWhenTouchBarPresent()
         // 实时活动(默认关,macOS 27.3 起)。上次没来得及结束的那条也在这里接管。
         LiveActivityController.shared.start()
         // PlaybackCoordinator.shared.start() / MenuBarStatusItem.shared.start() 在上面 BrowserAutomationPermission
@@ -788,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 掀开锁屏时盖住的显示面(`ScreenLockVeil`)。`shieldWindowLowered` 比 `screenIsUnlocked` 早到最多零点几秒,也早于桌面露出来,
-    /// 先按它掀。两个通知都没收到时,解锁后换前台 App 那一下在后台问一次会话锁没锁。
+    /// 先按它掀。两个通知都没收到时,解锁后换前台 App、切回这个用户那一下在后台问一次会话锁没锁。
     private func startLiftingLockVeil() {
         let veil = ScreenLockVeil.shared
         veil.willLift = { LocalPlaybackSource.shared.catchUpLines() }
@@ -799,16 +793,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { note in
+        ) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            let isLoginWindow = app?.bundleIdentifier == "com.apple.loginwindow"
-            MainActor.assumeIsolated {
-                guard ScreenLockVeil.shared.isVeiled, !isLoginWindow else { return }
-                Task {
-                    let locked = await Task.detached(priority: .userInitiated) { MainThreadThrottle.screenIsLocked() }.value
-                    if !locked { ScreenLockVeil.shared.lift() }
-                }
-            }
+            MainActor.assumeIsolated { self?.liftLockVeilIfUnlocked(activated: app) }
+        }
+    }
+
+    /// 盖着的时候在后台问一次会话锁没锁,没锁就掀开。`app` 是刚到前台的那个,是锁屏界面就不掀。它的 bundle id 要同步等系统服务
+    /// 回话,只在盖着时读、放在后台读,而且先读它、后问锁没锁:等得久时锁屏状态仍是最新的。见 05 章决策 238。
+    private func liftLockVeilIfUnlocked(activated app: NSRunningApplication? = nil) {
+        guard ScreenLockVeil.shared.isVeiled else { return }
+        Task {
+            let locked = await Task.detached(priority: .userInitiated) {
+                app?.bundleIdentifier == "com.apple.loginwindow" || MainThreadThrottle.screenIsLocked()
+            }.value
+            if !locked { ScreenLockVeil.shared.lift() }
         }
     }
 
@@ -853,7 +852,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             (NSWorkspace.willSleepNotification, { $0.systemIsAsleep = true }),
             (NSWorkspace.didWakeNotification, { $0.systemIsAsleep = false; $0.rereadDisplayAfterWake() }),
             (NSWorkspace.sessionDidResignActiveNotification, { $0.sessionIsInactive = true }),
-            (NSWorkspace.sessionDidBecomeActiveNotification, { $0.sessionIsInactive = false; $0.rereadDisplayAfterWake() }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, {
+                $0.sessionIsInactive = false
+                $0.rereadDisplayAfterWake()
+                $0.liftLockVeilIfUnlocked()
+            }),
         ]
         for (name, update) in workspaceEvents {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

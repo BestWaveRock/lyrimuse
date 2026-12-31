@@ -911,7 +911,7 @@ func runNotchPresetTests() {
                  sourceHas(listSrc, "settingsSource = settings.sink { [weak self] in self?.bindSettings($0) }"),
                  !listSrc.contains("AppSettings.shared.$"),
                  sourceHas(app("UI/NotchLyricsView.swift"), "NotchPlayback(gate: controller.feedGate, settings: controller.lookSettingsChanges)"),
-                 sourceHas(app("UI/NotchLyricsView.swift"), "NotchExpandedLyricList(tint: lyricListTint, bannerTint: accentOrWhite, settings: controller.lookSettingsChanges)"),
+                 sourceHas(app("UI/NotchLyricsView.swift"), "NotchExpandedLyricList(tint: lyricListTint, bannerTint: accentOrWhite, gate: controller.feedGate,\nsettings: controller.lookSettingsChanges)"),
                  sourceHas(app("UI/NotchCornerLive.swift"), "NotchOutline.cornerProfile(collapsedSetting: cornerOverride?.collapsed ?? live.collapsed,"),
                  sourceHas(app("UI/NotchChromeSource.swift"), "notchOffset: cardOffset, cornerOverride: cornerOverride, floating: island.floats)")],
                 Array(repeating: true, count: 11), "悬停预览: 换一份设置时卡片各块(chrome、NotchPlayback、多行歌词、圆角)一起换,清掉回到当前设置")
@@ -927,7 +927,7 @@ func runNotchPresetTests() {
     expectEqual([sourceHas(library, ".onChange(of: isUnsaved) { _, unsaved in\n if !unsaved, editing == .naming { editing = .none }"),
                  sourceHas(library, "guard isUnsaved, !name.isEmpty else { return }"),
                  sourceHas(library, "guard isUnsaved, let index = saved.firstIndex(where: { $0.id == id }) else { return }"),
-                 sourceHas(library, "Button(texts.overwrite) { overwrite(item.id) }\n .disabled(!isUnsaved)"),
+                 sourceHas(library, "Button(texts.overwrite, systemImage: \"square.and.arrow.down\") { overwrite(item.id) }\n .disabled(!isUnsaved)"),
                  sourceHas(debug, "} else if let save, NotchStylePreset.currentMatch(settings) == nil {")],
                 Array(repeating: true, count: 5), "我的预设: 当前已是某一套时不存重复副本(命名框收起、保存和覆盖都拦,深链同)")
     // 设置页「歌词行」组、工具栏摘要、面板快捷设置的显隐走 `NotchLyricLookReach`,跟判等同一份。

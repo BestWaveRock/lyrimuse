@@ -146,7 +146,7 @@ func runSongVersionsTests() {
                           aliases: [LRCParser.HeaderIdentity(title: "缠绵是首诗", artist: "方大同")]).lines.count, 3,
                     "显示的行: 别的写法也要歌名歌手两段都对上才删")
         func entry(_ json: String) -> EnrichCacheEntry { try! JSONDecoder().decode(EnrichCacheEntry.self, from: Data(json.utf8)) }
-        let all = ["Khalil Fong|The Poet's Lover|This Love": entry(#"{"song":"s_1"}"#), "方大同|诗人的情人|爱爱爱": entry(#"{"song":"s_1"}"#),
+        let all: EnrichEntries = ["Khalil Fong|The Poet's Lover|This Love": entry(#"{"song":"s_1"}"#), "方大同|诗人的情人|爱爱爱": entry(#"{"song":"s_1"}"#),
                    "方大同|诗人的情人|愛愛愛": entry(#"{"song":"s_1"}"#), "别人|别的歌|": entry(#"{"song":"s_2"}"#)]
         expectEqual(EnrichCacheReader.headerAliases(song: "s_1", ownKey: "Khalil Fong|The Poet's Lover|This Love", in: all),
                     [LRCParser.HeaderIdentity(title: "诗人的情人", artist: "方大同")], "显示的行: 同曲条目的歌名歌手按写法键取、不含自己、去重")
@@ -376,7 +376,7 @@ func runSongVersionsTests() {
                     && sourceBytes(rematchEngine, contain: "Followers int `json:\"followers,omitempty\"`"), true,
                     "其他写法(契约): 重新自动匹配的结论带上同组跟着换了几条")
         expectEqual(sourceBytes(manager, contain: "SongVersionsSheet(summary: summary, onOpen:")
-                    && sourceBytes(manager, contain: "Button(L10n.t(\"同曲条目…\")) { showSongVersions = true }"), true,
+                    && sourceBytes(manager, contain: "Button(L10n.t(\"同曲条目…\"), systemImage: \"square.stack\") { showSongVersions = true }"), true,
                     "其他写法(契约): 详情页「⋯」菜单接上弹窗")
         expectEqual(sourceBytes(manager, contain: "let versions = store.songVersionCount(forKey: summary.key)")
                     && sourceHas(manager, "if versions > 1 {\n                Button { showSongVersions = true } label: {")

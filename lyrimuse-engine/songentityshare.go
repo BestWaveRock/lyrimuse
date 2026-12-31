@@ -10,12 +10,13 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/internal/spawn"
 )
 
 // 歌曲实体阶段 3:歌词按实体同步。开关 songEntitySharing()(`lyrimuse-features.json` 的 `song_entity_share_lyrics`,
@@ -254,7 +255,7 @@ func songShareOwnLyrics(e enrichEntry) bool {
 
 // songShareManualOriginal:手改原件:手改过或者采纳的那一份还在,有正文,不是同步出去的副本。
 func songShareManualOriginal(e enrichEntry) bool {
-	return e.LyricsEntityOrigin == "" && strings.TrimSpace(e.Lyrics.String()) != "" && (e.ManualLyrics || songSharePickHeld(e))
+	return e.LyricsEntityOrigin == "" && e.Lyrics.hasText() && (e.ManualLyrics || songSharePickHeld(e))
 }
 
 // songShareCopyCurrent:e 已经是原件 origin(条目 src)现在这一份的副本。
@@ -295,7 +296,7 @@ func shareManualLocked(keys []string, from string, pins map[string]bool, now tim
 	if origin == "" {
 		contents := map[string]string{}
 		for _, k := range keys {
-			e := enrichCache[k]
+			e := enrichCache.at(k)
 			if !songShareManualOriginal(e) {
 				continue
 			}
@@ -320,13 +321,13 @@ func shareManualLocked(keys []string, from string, pins map[string]bool, now tim
 		}
 	}
 	// 标了纯音乐的原件不往外同步:用户说这首没有词,后来才挂进组里的写法不该拿到它的手改词。
-	src := enrichCache[origin]
+	src := enrichCache.at(origin)
 	if !songShareManualOriginal(src) || src.Instrumental {
 		return changed, nil, false
 	}
 	fp := songOffsetFingerprint(src.Lyrics.String(), src.LyricsYRC.String())
 	for _, k := range keys {
-		e, ok := enrichCache[k]
+		e, ok := enrichCache.get(k)
 		if !ok || k == origin || songShareManualOriginal(e) || pins[k] || e.Instrumental {
 			continue
 		}
@@ -338,7 +339,7 @@ func shareManualLocked(keys []string, from string, pins map[string]bool, now tim
 			continue
 		}
 		songShareCopyManual(&e, src, origin, now)
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		changed = append(changed, k)
 	}
 	return changed, nil, false
@@ -348,18 +349,18 @@ func shareManualLocked(keys []string, from string, pins map[string]bool, now tim
 // 升上来的那条删掉留底:开关关掉时它留着用户的词,不恢复成同步之前的。allow 不让改的跳过。调用方持 enrichMu。
 func promoteOrphanCopyLocked(keys []string, allow func(key string) bool) string {
 	for _, k := range keys {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		if e.LyricsEntityOrigin == "" {
 			continue
 		}
-		if _, live := enrichCache[e.LyricsEntityOrigin]; live {
+		if live := enrichCache.has(e.LyricsEntityOrigin); live {
 			continue
 		}
 		e.LyricsEntityOrigin = ""
 		if !songShareManualOriginal(e) || !allow(k) {
 			continue
 		}
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		noteFileErr("remove", songSharePrePath(k), removeIfExists(songSharePrePath(k)))
 		slog.Info("song entities: manual lyrics origin is gone, promoting a copy", "key", k)
 		return k
@@ -372,7 +373,7 @@ func promoteOrphanCopyLocked(keys []string, allow func(key string) bool) string 
 // 流程。allow 不让改的跳过(nil 时都改)。返回改了的写法,和其中按留底恢复的。调用方持 enrichMu。
 func releaseStaleCopiesLocked(keys []string, allow func(key string) bool) (changed, restored []string) {
 	for _, k := range keys {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		if e.LyricsEntityOrigin == "" || (allow != nil && !allow(k)) {
 			continue
 		}
@@ -387,7 +388,7 @@ func releaseStaleCopiesLocked(keys []string, allow func(key string) bool) (chang
 				e.LyricsDecisionApplied = nil
 			}
 		}
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		changed = append(changed, k)
 	}
 	return changed, restored
@@ -415,12 +416,12 @@ func songShareAutoCopyOf(e enrichEntry) string {
 func releaseStrayAutoCopiesLocked(keys []string, now time.Time) []string {
 	var changed []string
 	for _, k := range keys {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		from := songShareAutoCopyOf(e)
 		if from == "" || from == k {
 			continue
 		}
-		src, ok := enrichCache[from]
+		src, ok := enrichCache.get(from)
 		if !ok || (src.Song == e.Song && src.SongShare == e.SongShare) {
 			continue
 		}
@@ -429,7 +430,7 @@ func releaseStrayAutoCopiesLocked(keys []string, now time.Time) []string {
 			continue
 		}
 		songShareRestore(&e, pre)
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		noteFileErr("remove", songSharePrePath(k), removeIfExists(songSharePrePath(k)))
 		changed = append(changed, k)
 	}
@@ -465,12 +466,12 @@ func songShareRestore(e *enrichEntry, pre enrichEntry) {
 // shareManualEditLocked:歌词管理刚把 key 这条存成手改或采纳(applySaveEdit),开关开着时同步到同一个共享组,返回跟着改了的
 // 写法。调用方持 enrichMu。
 func shareManualEditLocked(key string, now time.Time) []string {
-	e := enrichCache[key]
+	e := enrichCache.at(key)
 	if e.Song == "" || !songShareManualOriginal(e) {
 		return nil
 	}
 	var keys []string
-	for k, x := range enrichCache {
+	for k, x := range enrichCache.all() {
 		if x.Song == e.Song && x.SongShare == e.SongShare {
 			keys = append(keys, k)
 		}
@@ -506,7 +507,7 @@ func (r *songShareRound) complete() bool { return len(r.skipped) == 0 }
 // 那首,这一轮评的是别的歌,分数里不给自家源加分(withOtherTrackRound)。测试换成不联网的。
 var searchShareRound = func(ctx context.Context, key, artist, title, album string, dur float64) songShareRound {
 	enrichMu.Lock()
-	listed, stored := enrichCache[key].YouTubeMusicAlbum, enrichCache[key].LyricsSearchTitle
+	listed, stored := enrichCache.at(key).YouTubeMusicAlbum, enrichCache.at(key).LyricsSearchTitle
 	sctx := withCachedSongLanguageLocked(withCachedYouTubeMusicVideoIDLocked(ctx, key), key)
 	enrichMu.Unlock()
 	sctx = withOtherTrackRound(withLearnedAliasSelf(sctx, key))
@@ -577,7 +578,7 @@ func removeStagedSongSharePresLocked(created, applied map[string]bool) {
 		}
 		path := songSharePrePath(k)
 		if p, err := readSongSharePre(path); err == nil {
-			if e := enrichCache[k]; p.Synced == songOffsetFingerprint(e.Lyrics.String(), e.LyricsYRC.String()) {
+			if e := enrichCache.at(k); p.Synced == songOffsetFingerprint(e.Lyrics.String(), e.LyricsYRC.String()) {
 				continue
 			}
 		}
@@ -597,7 +598,7 @@ type songShareGroupOutcome struct {
 func songShareGroupStateLocked(keys []string, now, retry time.Time) *songShareGroupState {
 	s := &songShareGroupState{At: now.Unix(), Scoring: currentLyricsScoring.String(), Members: map[string]string{}}
 	for _, k := range keys {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		s.Members[k] = songOffsetFingerprint(e.Lyrics.String(), e.LyricsYRC.String())
 	}
 	if !retry.IsZero() {
@@ -674,7 +675,7 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 	pins := lyricsPinnedKeys()
 	enrichMu.Lock()
 	for i, k := range keys {
-		e, ok := enrichCache[k]
+		e, ok := enrichCache.get(k)
 		if !ok || pins[k] || enrichEditedSinceLocked(k, stamp) || e.Song != snap[i].Song || e.SongShare != snap[i].SongShare ||
 			e.Instrumental != snap[i].Instrumental || e.ManualLyrics != snap[i].ManualLyrics || e.ManualPickSHA != snap[i].ManualPickSHA ||
 			e.ManualLyrics || songSharePickHeld(e) ||
@@ -692,7 +693,7 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 			retry = true
 			continue
 		}
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		if !created[k] {
 			if _, err := writeSongSharePre(k, e, fp, now); err != nil {
 				slog.Error("song entities: back up before sharing lyrics", "key", k, "err", err)
@@ -710,7 +711,7 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 			// 搜的就是这一条的名字:这一轮也是它最近一次评估,两槽同一份(同自动重评换词那一支)。见 18 章决策 71。
 			e.LyricsDecision = e.LyricsDecisionApplied
 		}
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		translateAfterLyricsSwapLocked(k)
 		changed = append(changed, k)
 	}
@@ -754,7 +755,7 @@ func (b *songEntityBuild) shareGroup(ctx context.Context, ms []int, own []*songP
 	}
 	snap := make([]enrichEntry, len(keys))
 	for i, k := range keys {
-		e, ok := enrichCache[k]
+		e, ok := enrichCache.get(k)
 		// 建表之后(own 是那一刻的)才成了手改、采纳或钉住的:这一组不按重搜改,这一轮跳过,下一次建表走手改、校准那两步。
 		if !ok || e.ManualLyrics || songSharePickHeld(e) || pins[k] {
 			enrichMu.Unlock()
@@ -830,8 +831,37 @@ type songShareTally struct {
 	stopped                                          bool
 }
 
+// keepGroups 把 b 缩成只剩 groups 里那些写法,返回换成新下标的 groups、own。逐组重搜要联网,一轮能跑几分钟到几小时,
+// 其余写法和证据边不留在内存里等它。留下的写法也只剩之后还要看的几样:挑哪条拿去搜(shareEvalRep)、搜索词。
+func (b *songEntityBuild) keepGroups(groups [][]int, own []*songPlanLyrics) ([][]int, []*songPlanLyrics) {
+	n := 0
+	for _, ms := range groups {
+		n += len(ms)
+	}
+	variants, kept := make([]songVariant, 0, n), make([]*songPlanLyrics, n)
+	plans := make([]songPlanLyrics, n)
+	out := make([][]int, len(groups))
+	for i, ms := range groups {
+		out[i] = make([]int, len(ms))
+		for j, m := range ms {
+			out[i][j] = len(variants)
+			if own[m] != nil {
+				k := len(variants)
+				plans[k] = *own[m]
+				kept[k] = &plans[k]
+			}
+			v := &b.variants[m]
+			variants = append(variants, songVariant{key: v.key, artist: v.artist, title: v.title, album: v.album,
+				durationSecs: v.durationSecs, lyrics: v.lyrics})
+		}
+	}
+	*b = songEntityBuild{variants: variants, decisionsDir: b.decisionsDir, partial: b.partial}
+	return out, kept
+}
+
 // runSongEntitySharePass:建完表、开关开着时跑一轮(见文件头)。先同步手改(不联网),再逐组重搜;ctx 取消、开关中途关掉、
 // 低电量模式开着(songEntityHeld)、拆开或恢复合并请了马上重建(songShareRebuildPending)、连着几组一个歌词源都连不上时停在两组之间,没轮到的下一轮再搜。
+// b 归它用:规划做完就缩成要重搜的那几组(keepGroups),返回后别再读。
 func runSongEntitySharePass(ctx context.Context, b *songEntityBuild) {
 	// 建表期间用户拆开或恢复合并了(请了重建):这次的分组已经旧了,按它同步会把手改又同步进刚拆出去的写法。等重建完那一轮。
 	if songShareRebuildPending() {
@@ -872,13 +902,17 @@ func runSongEntitySharePass(ctx context.Context, b *songEntityBuild) {
 	calibrated := songShareCalibrationsLocked(pins, content)
 	for m, l := range own {
 		if l != nil && !l.pinned {
-			l.inherits = calibrated[enrichCache[b.variants[m].key].Song][l.fp]
+			l.inherits = calibrated[enrichCache.at(b.variants[m].key).Song][l.fp]
 		}
 	}
 	enrichMu.Unlock()
 	b.sharePinnedPass(own, pins, content, start, &t)
 	groups := b.shareEvalGroups(own)
 	t.groups = len(groups)
+	groups, own = b.keepGroups(groups, own)
+	if !b.partial {
+		releaseSpareMemory()
+	}
 	live := map[string]bool{}
 	pace := lyricsFillSweepPace(true)
 	offline, held := 0, false
@@ -1011,7 +1045,7 @@ func songShareFingerprints(keys []string) map[string]string {
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
 	for _, k := range keys {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		out[k] = songOffsetFingerprint(e.Lyrics.String(), e.LyricsYRC.String())
 	}
 	return out
@@ -1028,7 +1062,7 @@ func (b *songEntityBuild) shareManualPass(pins map[string]bool, now time.Time, t
 			keys[i] = b.variants[m].key
 		}
 		enrichMu.Lock()
-		if one := enrichCache[keys[0]]; len(keys) == 1 && one.LyricsEntityOrigin == "" && songShareAutoCopyOf(one) == "" {
+		if one := enrichCache.at(keys[0]); len(keys) == 1 && one.LyricsEntityOrigin == "" && songShareAutoCopyOf(one) == "" {
 			enrichMu.Unlock()
 			continue
 		}
@@ -1167,14 +1201,14 @@ func (b *songEntityBuild) sharePinnedGroup(ms []int, own []*songPlanLyrics, pins
 	}
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	src, ok := enrichCache[origin]
+	src, ok := enrichCache.get(origin)
 	if !ok || src.ManualLyrics || songSharePickHeld(src) || songOffsetFingerprint(src.Lyrics.String(), src.LyricsYRC.String()) != to.fp {
 		return nil, 0, false
 	}
 	upgrade := features().LyricsAutoUpgrade
 	for _, m := range ms {
 		k, cur := b.variants[m].key, own[m]
-		e, ok := enrichCache[k]
+		e, ok := enrichCache.get(k)
 		if !ok || k == origin || pins[k] || e.Instrumental || e.ManualLyrics || songSharePickHeld(e) {
 			continue
 		}
@@ -1195,7 +1229,7 @@ func (b *songEntityBuild) sharePinnedGroup(ms []int, own []*songPlanLyrics, pins
 			continue
 		}
 		songShareCopyPinned(&e, src, origin, now)
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		changed = append(changed, k)
 	}
 	if len(changed) > 0 {
@@ -1217,7 +1251,7 @@ func songShareCalibrationsLocked(pins map[string]bool, content map[string]string
 	}
 	out := songShareCalibrations{}
 	for k := range pins {
-		e, ok := enrichCache[k]
+		e, ok := enrichCache.get(k)
 		if !ok || e.Song == "" || content[k] == "" {
 			continue
 		}
@@ -1238,7 +1272,7 @@ func (c songShareCalibrations) holds(e enrichEntry) bool {
 // lyricsCalibratedLocked:key 这条写法换了词会丢掉一份校准:自己钉着,或者在读穿同一首歌的一份(songShareCalibrations)。
 // 后台自动换词的各道闸认它。调用方持 enrichMu。
 func lyricsCalibratedLocked(key string, pins map[string]bool, content map[string]string) bool {
-	return pins[key] || songShareCalibrationsLocked(pins, content).holds(enrichCache[key])
+	return pins[key] || songShareCalibrationsLocked(pins, content).holds(enrichCache.at(key))
 }
 
 // songShareFullBackup:第一次同步之前把主缓存和正文小文件目录整份克隆一份(APFS 上 cp -c 几乎不占空间),返回目录。
@@ -1263,7 +1297,7 @@ func songShareFullBackup(now time.Time) (string, error) {
 		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if out, err := exec.Command("/bin/cp", "-c", "-R", src, dst).CombinedOutput(); err != nil {
+		if out, err := spawn.Command("/bin/cp", "-c", "-R", src, dst).CombinedOutput(); err != nil {
 			return "", fmt.Errorf("cp %s: %v: %s", src, err, strings.TrimSpace(string(out)))
 		}
 	}
@@ -1314,18 +1348,18 @@ func revertSongEntityShare() {
 	var restored, released []string
 	enrichMu.Lock()
 	for _, p := range pres {
-		e, ok := enrichCache[p.key]
+		e, ok := enrichCache.get(p.key)
 		if !ok || songShareManualOriginal(e) || p.synced != songOffsetFingerprint(e.Lyrics.String(), e.LyricsYRC.String()) {
 			continue
 		}
 		songShareRestore(&e, p.entry)
-		enrichCache[p.key] = e
+		enrichCache.set(p.key, e)
 		restored = append(restored, p.key)
 	}
-	for k, e := range enrichCache {
+	for k, e := range enrichCache.all() {
 		if e.LyricsEntityOrigin != "" {
 			e.LyricsEntityOrigin = ""
-			enrichCache[k] = e
+			enrichCache.set(k, e)
 			released = append(released, k)
 		}
 	}

@@ -11,11 +11,11 @@ import (
 	"io/fs"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/internal/spawn"
 )
 
 // 歌词写回:把歌词管理里一首歌的歌词写进它的本地音频文件(MP3 / WAV / AIFF 的 ID3v2 USLT、FLAC / OGG / Opus 的 Vorbis
@@ -374,9 +374,9 @@ func cloneForWriteback(real string) (string, error) {
 	if _, err := os.Lstat(clone); err == nil {
 		return "", wbErrf(wbErrIO, "temporary file already exists")
 	}
-	if out, err := exec.Command("/bin/cp", "-c", "-p", real, clone).CombinedOutput(); err != nil {
+	if out, err := spawn.Command("/bin/cp", "-c", "-p", real, clone).CombinedOutput(); err != nil {
 		_ = os.Remove(clone)
-		if out2, err2 := exec.Command("/bin/cp", "-p", real, clone).CombinedOutput(); err2 != nil {
+		if out2, err2 := spawn.Command("/bin/cp", "-p", real, clone).CombinedOutput(); err2 != nil {
 			_ = os.Remove(clone)
 			return "", wbErrf(wbErrIO, "copy: %v %s / %v %s", err, bytes.TrimSpace(out), err2, bytes.TrimSpace(out2))
 		}
@@ -604,7 +604,7 @@ func writebackPadding(audioBytes int64) int {
 // 只写文字。标了纯音乐的不写。要注明出处的带上出处(lyricsCreditRecord.inSongFile)。交回的是 normalizeWritebackLyrics 之后的正文。调用方不持 enrichMu。
 func lyricsWritebackText(key string, plain bool) (string, error) {
 	enrichMu.Lock()
-	e, ok := enrichCache[key]
+	e, ok := enrichCache.get(key)
 	enrichMu.Unlock()
 	if !ok || e.Instrumental {
 		return "", wbErr(wbErrNoLyrics, nil)
@@ -638,9 +638,9 @@ func writebackWantsPlainText(bundleID string) bool {
 }
 
 var (
-	lrcLeadingTimestamps = regexp.MustCompile(`^(?:\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+`)
-	lrcWordTimestamps    = regexp.MustCompile(`<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>`)
-	lrcMetadataLine      = regexp.MustCompile(`^\s*\[[A-Za-z][A-Za-z0-9_-]*:[^\]]*\]\s*$`)
+	lrcLeadingTimestamps = lazyRE(`^(?:\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+`)
+	lrcWordTimestamps    = lazyRE(`<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>`)
+	lrcMetadataLine      = lazyRE(`^\s*\[[A-Za-z][A-Za-z0-9_-]*:[^\]]*\]\s*$`)
 )
 
 // lrcToPlainText 去掉 LRC 的时间标签:行首的时间、行内逐字的 <时间>、整行的元信息标签([ar:] [offset:] 之类)都删,

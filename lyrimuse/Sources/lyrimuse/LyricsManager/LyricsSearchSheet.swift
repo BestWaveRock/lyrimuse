@@ -419,6 +419,7 @@ struct LyricsSearchSheet: View {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.circle")
                     .foregroundStyle(.blue)
+                    .accessibilityHidden(true)
                 Text(sourceDisplayName(source))
                 if sourceIsCustom(source) { LyricPluginCustomBadge() }
                 Spacer()
@@ -474,6 +475,7 @@ struct LyricsSearchSheet: View {
                 } else {
                     Image(systemName: responded ? "checkmark.circle.fill" : "xmark.circle")
                         .foregroundStyle(responded ? .green : .secondary)
+                        .accessibilityHidden(true)
                 }
                 Text(sourceDisplayName(source))
                 if sourceIsCustom(source) { LyricPluginCustomBadge() }
@@ -500,6 +502,7 @@ struct LyricsSearchSheet: View {
         HStack(spacing: 6) {
             Image(systemName: "minus.circle")
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             Text(sourceDisplayName(source))
                 .foregroundStyle(.secondary)
             if sourceIsCustom(source) { LyricPluginCustomBadge() }
@@ -1217,6 +1220,7 @@ struct LyricsSearchSheet: View {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
                     .rotationEffect(.degrees(expanded.wrappedValue ? 90 : 0))
+                    .accessibilityHidden(true)
             }
             Text(title)
             Text("\(count)")
@@ -1359,6 +1363,7 @@ struct LyricsSearchSheet: View {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 32))
                     .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
                 Text(msg).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 40)
                 Button(L10n.t("重试")) { Task { await load() } }
                     .settingsGlassButtons()
@@ -1840,7 +1845,8 @@ struct LyricsSearchSheet: View {
     private var moreMenuButton: some View {
         Menu {
             Button { chooseImportFiles() } label: {
-                Label(L10n.t("导入文件…"), systemImage: "square.and.arrow.down")
+                // 菜单里的 Label 默认不画图标,要声明图标和文字都要。
+                Label(L10n.t("导入文件…"), systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon)
             }
             .disabled(importing)
         } label: {
@@ -1966,6 +1972,7 @@ struct LyricsSearchSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "music.note")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(String(format: L10n.t("正在播放：%@"), playing))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -2473,7 +2480,7 @@ struct LyricsSearchSheet: View {
             isNowPlaying: playing,
             follow: $followPlayback,
             canSeek: playing && PlaybackCoordinator.shared.acceptsSeek,
-            onSeek: { ms in PlaybackCoordinator.shared.seek(toLyricsMs: ms, totalOffsetMs: highlight.offsetMs) },
+            onSeek: { ms in PlaybackCoordinator.shared.seek(toLyricsMs: ms, totalOffsetMs: highlight.seekOffsetMs) },
             highlight: highlight,
             showsTimeColumn: rows.timed,
             horizontalInset: 24,
@@ -2809,7 +2816,7 @@ struct LyricsSearchSheet: View {
                 autoSelect()
             }
         } catch {
-            if generation == searchGeneration { loadError = error.localizedDescription }
+            if generation == searchGeneration { loadError = ErrorText.describe(error) }
         }
         guard generation == searchGeneration else { return } // 别让旧一轮的收尾把新一轮的"正在搜索"关掉
         isSearching = false

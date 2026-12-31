@@ -254,13 +254,12 @@ func primaryArtist(_ full: String) -> String {
 
 // 繁体折成简体,只用来算"是不是同一个人/同一张专辑"的归并键,不改动任何展示文案——
 // 跟引擎那边 match.go/t2s.go 的 toSimplified 是同一个目的,但这边是 Swift 代码,
-// 没有引入 gocc 那类第三方库,直接用 Foundation/ICU 内置的 "Traditional-Simplified"
-// transform 就能做,不需要额外依赖(例如:"100種生活"/"100种生活" 这类
+// 按 ICU 的繁转简规则做(`HanScriptTransform`)(例如:"100種生活"/"100种生活" 这类
 // 繁简差一个字的专辑名,之前的归并键只转小写、不管繁简,被当成两张不同专辑,在筛选下拉
 // 里重复出现)。ICU 不管异体字(「張震嶽」只转成「张震嶽」,「妳」原样留着),转完再过 `HanVariants` 异体字表,
 // 见 08 章决策 68。
 //
-// 按原串 memoize:CFStringTransform 是 ICU 调用、单次微秒级,而
+// 按原串 memoize:转一次是微秒级,而
 // 排序/筛选/归并把它放进了 O(N)~O(N·logN) 路径;歌手/专辑名的重复率极高(几百条数据
 // 只有几十个不同值),备忘之后全库只为每个**不同**字符串付一次。缓存无界但输入面就是
 // 缓存里的歌手/专辑/筛选值,量级几百条、常驻几十 KB,可接受。
@@ -274,9 +273,7 @@ func toSimplified(_ s: String) -> String {
     let hit = toSimplifiedCache[s]
     toSimplifiedCacheLock.unlock()
     if let hit { return hit }
-    let mutable = NSMutableString(string: s) as CFMutableString
-    CFStringTransform(mutable, nil, "Traditional-Simplified" as CFString, false)
-    let result = HanVariants.normalizeToSimplified(mutable as String)
+    let result = HanVariants.normalizeToSimplified(HanScriptTransform.toSimplified(s))
     toSimplifiedCacheLock.lock()
     toSimplifiedCache[s] = result
     toSimplifiedCacheLock.unlock()
@@ -747,14 +744,13 @@ struct LyricsManagerView: View {
             """)
         loadDetail(key: key)
     }
-    // 单曲歌词时间轴偏移——输入框显示/编辑的秒数字符串。跟下面两个"persisted"字段
+    // 单曲歌词时间轴偏移——输入框显示/编辑的秒数字符串。跟下面的 `offsetContent`
     // 分开存,是因为算 LyricsOffsetStore 的 key 必须用磁盘上实际持久化的歌词内容,不能
     // 用 editedLyrics(编辑中还没保存的文本还没生效到播放端,拿它算出来的 key 会跟真正播放时用的 key 对不上)。
     @State private var editedOffsetSeconds = ""
     /// 输入框上一次按存储回填的值(`showStoredOffset`)。
     @State private var shownStoredOffsetMs: Int?
-    @State private var persistedLyricsForOffset = ""
-    @State private var persistedYRCForOffset = ""
+    @State private var offsetContent = LyricsOffsetContent.none
     /// 同一首歌的其它写法:这首自己没调过时,输入框显示、加减、重置都按读穿来的值(见 LyricsOffsetSiblings)。
     @State private var offsetSiblings = LyricsOffsetSiblings.none
     // 输入框里的值是借同一首歌另一种写法的时,借的那条写法给人看的名字(见 refreshOffsetState)。
@@ -1444,13 +1440,18 @@ struct LyricsManagerView: View {
         }
     }
 
-    /// 记录文件读不出来:照实说,给重读和从自动备份恢复(没有备份时不给)。
+    /// 记录文件读不出来:照实说,给重读。内容坏了的再给从自动备份恢复(没有备份时不给);读不了的恢复也没用,请用户检查权限。
     private var unreadableState: some View {
         ContentUnavailableView {
             Label(L10n.t("无法读取歌词记录"), systemImage: "exclamationmark.triangle")
         } description: {
-            if store.unreadable?.keepsLyricsFiles == true {
-                Text(L10n.t("歌词文件夹中的文件仍在"))
+            VStack(spacing: 4) {
+                if store.unreadable?.outcome == .unreadable {
+                    Text(L10n.t("请检查记录文件的读取权限"))
+                }
+                if store.unreadable?.keepsLyricsFiles == true {
+                    Text(L10n.t("歌词文件夹中的文件仍在"))
+                }
             }
         } actions: {
             ViewThatFits(in: .horizontal) {
@@ -1466,12 +1467,22 @@ struct LyricsManagerView: View {
             .settingsGlassButtons()
             .buttonBorderShape(.capsule)
             .fixedSize()
-        if store.unreadable?.hasBackups == true {
+        if store.unreadable?.outcome == .unreadable {
+            Button(L10n.t("在访达中显示"), action: revealCacheFile)
+                .settingsGlassButtons()
+                .buttonBorderShape(.capsule)
+                .fixedSize()
+        }
+        if store.unreadable?.offersRestore == true {
             SettingsGlassActionMenu(title: L10n.t("从自动备份恢复…"), height: 24,
                                     entries: LyricsBackupStore.autoSnapshots().map { snapshot in
                 .action(Self.snapshotTitle(snapshot)) { requestRestore(snapshot) }
             })
         }
+    }
+
+    private func revealCacheFile() {
+        NSWorkspace.shared.activateFileViewerSelecting([EnrichCacheStore.cacheURL])
     }
 
     private func requestRestore(_ snapshot: LyricsBackupStore.Snapshot) {
@@ -1606,7 +1617,7 @@ struct LyricsManagerView: View {
             Button(L10n.t("取消"), role: .cancel) {}
         } message: {
             // 不能写成"随时可以恢复"——快照只保留最近 3 份、库本来是空的时候压根打不出来,承诺过头比不承诺更危险。
-            Text(String(format: L10n.plural("将删除全部 %d 条本地记录，包括手动编辑和从候选中采纳的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词", count: store.summaries.count), store.summaries.count))
+            Text(String(format: L10n.plural("将删除全部 %d 条本地记录，包括手动编辑和从候选中采用的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词", count: store.summaries.count), store.summaries.count))
         }
     }
 
@@ -1632,9 +1643,10 @@ struct LyricsManagerView: View {
             }
             .settingsGlassButtons()
             .buttonBorderShape(.capsule)
-            .help(showRefreshedFeedback ? L10n.t("已刷新") : L10n.t("刷新"))
+            .iconButtonName(showRefreshedFeedback ? L10n.t("已刷新") : L10n.t("刷新"))
             Menu {
-                libraryMenu
+                // macOS 27 的菜单默认不画 Label 的图标,要声明图标和文字都要。
+                libraryMenu.labelStyle(.titleAndIcon)
             } label: {
                 Text(Image(systemName: "ellipsis"))
             }
@@ -1703,7 +1715,9 @@ struct LyricsManagerView: View {
         return HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField(L10n.t("搜索歌手/歌名/专辑"), text: $searchText)
+                .namedForAccessibility(L10n.t("搜索歌手/歌名/专辑"))
                 .textFieldStyle(.plain)
                 .focused($searchFieldFocused)
                 .onSubmit(commitSearch)
@@ -1714,7 +1728,7 @@ struct LyricsManagerView: View {
                 }
                 .buttonStyle(.glassIcon())
                 .foregroundStyle(.tertiary)
-                .help(L10n.t("清空搜索"))
+                .iconButtonName(L10n.t("清空搜索"))
             } else if !searchFieldFocused {
                 Text(verbatim: "⌘F")
                     .font(.system(size: 11, weight: .medium))
@@ -2260,7 +2274,7 @@ struct LyricsManagerView: View {
         let visible = orderedVisibleKeys(keys)
         if keys.isEmpty {
             guard !selectableFiltered.isEmpty else { return [] }
-            return [.action(String(format: L10n.t("全选 %@ 首"), selectableFiltered.count.formatted())) {
+            return [.action(String(format: L10n.t("全选 %@ 首"), selectableFiltered.count.formatted()), symbol: "checklist") {
                 listSelectionChanged(Set(selectableFiltered.map(\.key)))
             }]
         } else if visible.count == 1, let summary = store.summary(forKey: visible[0]) {
@@ -2276,33 +2290,33 @@ struct LyricsManagerView: View {
         // 正在编辑的这首跟详情页那两颗按钮一样点不了:换回来的词会整个重载编辑缓冲。别的歌走 select(),有没保存的改动先问。
         let editingThis = editMode != .preview && editingKey == summary.key
         var items: [LyricsManagerListMenuItem] = [
-            .action(L10n.t("搜索候选歌词"), enabled: !(rematchRunningKey != nil || editingThis)) { openSearch(for: summary.key) },
-            .action(L10n.t("重新自动匹配"), enabled: !(rematchBlocked || editingThis)) { startRematch(for: summary.key) },
+            .action(L10n.t("搜索候选歌词"), symbol: "magnifyingglass", enabled: !(rematchRunningKey != nil || editingThis)) { openSearch(for: summary.key) },
+            .action(L10n.t("重新自动匹配"), symbol: "wand.and.stars", enabled: !(rematchBlocked || editingThis)) { startRematch(for: summary.key) },
         ]
         if summary.hasDecision {
-            items.append(.action(L10n.t("解析决策")) { openDecision(for: summary.key) })
+            items.append(.action(L10n.t("解析决策"), symbol: "list.number") { openDecision(for: summary.key) })
         }
         items.append(.separator)
         // 纯音乐标记同样:保存修改时引擎见到有词就撤掉标记,编辑中标上的会在保存那一下静默没了。
         if summary.isInstrumental {
-            items.append(.action(L10n.t("取消纯音乐标记"), enabled: !editingThis) {
+            items.append(.action(L10n.t("取消纯音乐标记"), symbol: "pianokeys.inverse", enabled: !editingThis) {
                 Task { await setInstrumental(summary.key, false) }
             })
         } else {
-            items.append(.action(L10n.t("标为纯音乐"), enabled: !editingThis) {
+            items.append(.action(L10n.t("标为纯音乐"), symbol: "pianokeys", enabled: !editingThis) {
                 Task { await setInstrumental(summary.key, true) }
             })
         }
-        items.append(.action(L10n.t("拷贝歌名与歌手")) { copySongName(summary) })
+        items.append(.action(L10n.t("拷贝歌名与歌手"), symbol: "doc.on.doc") { copySongName(summary) })
         if summary.hasLyrics {
-            items.append(.action(L10n.t("在访达中显示歌词文件")) { revealLyricsFile(summary.key) })
-            items.append(.action(L10n.t("在外部编辑器中编辑歌词")) {
+            items.append(.action(L10n.t("在访达中显示歌词文件"), symbol: "folder") { revealLyricsFile(summary.key) })
+            items.append(.action(L10n.t("在外部编辑器中编辑歌词"), symbol: "square.and.pencil") {
                 LyricsExternalEditor.shared.open(artist: summary.artist, title: summary.shownTitle, album: summary.album, key: summary.key)
             })
         }
         items.append(.separator)
         // 跟批量删除、⌘⌫ 走同一条 requestDelete → 侧栏那个确认弹窗的路径:只留一处弹窗,文案/统计/快照逻辑不会两处漂移。
-        items.append(.action(L10n.t("删除本地记录…")) { requestDelete([summary.key]) })
+        items.append(.action(L10n.t("删除本地记录…"), symbol: "trash") { requestDelete([summary.key]) })
         return items
     }
 
@@ -2313,14 +2327,14 @@ struct LyricsManagerView: View {
             .map(\.key)
         var items: [LyricsManagerListMenuItem] = []
         if !retryable.isEmpty {
-            items.append(.action(String(format: L10n.t("重新自动匹配选中的 %@ 首"), retryable.count.formatted()),
+            items.append(.action(String(format: L10n.t("重新自动匹配选中的 %@ 首"), retryable.count.formatted()), symbol: "wand.and.stars",
                                  enabled: !(fillSweepStatus?.running == true || fillSweepPending)) {
                 requestFillSweep(retryable)
             })
         }
-        items.append(.action(L10n.t("全部标为纯音乐"), enabled: !(markingInstrumental || editingAny(keys))) { markInstrumental(keys) })
+        items.append(.action(L10n.t("全部标为纯音乐"), symbol: "pianokeys", enabled: !(markingInstrumental || editingAny(keys))) { markInstrumental(keys) })
         items.append(.separator)
-        items.append(.action(String(format: L10n.plural("删除选中的 %@ 条…", count: keys.count), keys.count.formatted())) {
+        items.append(.action(String(format: L10n.plural("删除选中的 %@ 条…", count: keys.count), keys.count.formatted()), symbol: "trash") {
             requestDelete(picked)
         })
         return items
@@ -2725,7 +2739,7 @@ struct LyricsManagerView: View {
             get: { restoreSnapshotResult != nil },
             set: { if !$0 { restoreSnapshotResult = nil } }
         )) {
-            Button(L10n.t("好")) { restoreSnapshotResult = nil }
+            Button(L10n.t("好"), role: .cancel) { restoreSnapshotResult = nil }
         } message: {
             Text(restoreSnapshotResult ?? "")
         }
@@ -2844,6 +2858,8 @@ struct LyricsManagerView: View {
             var valid = Set(store.summaries.map(\.key))
             if let placeholder = placeholderSummary { valid.insert(placeholder.key) }
             selectedKeys.formIntersection(valid)
+            // 还是读不出来就不打勾:列表中间照旧写着读不出来。
+            guard store.unreadable == nil else { return }
             withAnimation { showRefreshedFeedback = true }
             try? await Task.sleep(for: .seconds(1))
             withAnimation { showRefreshedFeedback = false }
@@ -3015,6 +3031,7 @@ struct LyricsManagerView: View {
                     }
                 }
                 .settingsGlassButtons()
+                .buttonBorderShape(.capsule)
             }
             .controlSize(.large)
             .padding(.top, 22)
@@ -3052,10 +3069,12 @@ struct LyricsManagerView: View {
                 Image(systemName: "pencil.circle.fill")
                     .foregroundStyle(.orange)
                     .help(L10n.t("已人工修正"))
+                    .accessibilityLabel(L10n.t("已人工修正"))
             } else if summary.isManual {
                 Image(systemName: "pencil.circle")
                     .foregroundStyle(.orange)
                     .help(L10n.t("沿用同曲条目的人工修正"))
+                    .accessibilityLabel(L10n.t("沿用同曲条目的人工修正"))
             }
             VStack(alignment: .trailing, spacing: 1) {
                 LyricsManagerSongStatus(summary: summary)
@@ -3130,7 +3149,7 @@ struct LyricsManagerView: View {
                 ForEach(FillSweepProgressText.lines(status, fallbackSecondsPerTrack: isFull
                         ? fullScanFallbackSecondsPerTrack
                         : FillSweepProgressText.fillSecondsPerTrack(gapSecs: FeatureSettingsStore.shared.lyricsSweepGapSecs)),
-                        id: \.self) { Text($0) }
+                        id: \.self) { MenuBlankIconLabel(title: $0) }
             } header: {
                 Text(FillSweepProgressText.title(status))
             }
@@ -3195,17 +3214,17 @@ struct LyricsManagerView: View {
             // 一首都没搜的那一轮也不给,除非是断网停下的 —— 那时要说清楚为什么停。
             // 自动那一轮因为低电量模式停着时另起一行说。
             if status?.isPausedLowPower == true {
-                Section { Text(FillSweepProgressText.pausedLowPower) }
+                Section { MenuBlankIconLabel(title: FillSweepProgressText.pausedLowPower) }
             }
             if let status, status.finishedAt != nil, !status.isFullScan,
                status.done > 0 || status.isOffline {
                 Section {
-                    Text(String(format: L10n.t("上次自动匹配 %1$@ 首，找到 %2$@ 首"), "\(status.done)", "\(status.filled)"))
+                    MenuBlankIconLabel(title: String(format: L10n.t("上次自动匹配 %1$@ 首，找到 %2$@ 首"), "\(status.done)", "\(status.filled)"))
                     // 停下的两种情形另说一句,免得"搜了 12 首"被当成全部。
                     if status.isOffline {
-                        Text(L10n.t("因网络不可用已停止"))
+                        MenuBlankIconLabel(title: L10n.t("因网络不可用已停止"))
                     } else if status.cancelled == true {
-                        Text(L10n.t("已手动停止"))
+                        MenuBlankIconLabel(title: L10n.t("已手动停止"))
                     }
                 }
             }
@@ -3217,16 +3236,19 @@ struct LyricsManagerView: View {
     private var storageMenuSections: some View {
         // 「共 N 条，占用 X」紧贴着「清空全部缓存」这个不可撤销的操作,让人在点下去之前先看清自己要删掉多少东西。
         Section {
-            let cleanup = cleanupKeys
-            Button {
-                pendingCleanupKeys = cleanup
-                showCleanupConfirm = true
-            } label: {
-                Label(cleanup.isEmpty ? L10n.t("未发现无效记录")
-                                      : String(format: L10n.plural("清理 %@ 条无效记录…", count: cleanup.count), cleanup.count.formatted()),
-                      systemImage: "sparkles")
+            // 读不出来时不知道有没有无效记录,这一项不摆。
+            if store.unreadable == nil {
+                let cleanup = cleanupKeys
+                Button {
+                    pendingCleanupKeys = cleanup
+                    showCleanupConfirm = true
+                } label: {
+                    Label(cleanup.isEmpty ? L10n.t("未发现无效记录")
+                                          : String(format: L10n.plural("清理 %@ 条无效记录…", count: cleanup.count), cleanup.count.formatted()),
+                          systemImage: "sparkles")
+                }
+                .disabled(cleanup.isEmpty)
             }
-            .disabled(cleanup.isEmpty)
             Button(role: .destructive) {
                 showClearAllConfirm = true
             } label: {
@@ -3268,7 +3290,7 @@ struct LyricsManagerView: View {
         // 清空/批量删除之前自动打的快照,就地给一个恢复入口:必须在**同一个菜单**里,这两个不可撤销的按钮就在
         // 上面两段,手滑之后第一反应是回到刚才点错的地方找后悔药。列表现读、不缓存:刚打的那份必须立刻出现在这里。
         let snapshots = LyricsBackupStore.autoSnapshots()
-        if !snapshots.isEmpty {
+        if !snapshots.isEmpty, store.allowsRestore {
             Section {
                 ForEach(snapshots) { snapshot in
                     Button {
@@ -3973,7 +3995,8 @@ struct LyricsManagerView: View {
     /// 右上角「⋯」,跟旁边的玻璃按钮同高同样式(见 11 章决策 68)。
     private func moreMenuButton(_ summary: EnrichCacheStore.Summary) -> some View {
         Menu {
-            detailMoreMenu(summary)
+            // 同列表那颗「⋯」:macOS 27 要声明图标和文字都要。
+            detailMoreMenu(summary).labelStyle(.titleAndIcon)
         } label: {
             Text(Image(systemName: "ellipsis"))
         }
@@ -4017,6 +4040,7 @@ struct LyricsManagerView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.bubble")
                 .foregroundStyle(LyricsFeatureTint.manual)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(format: L10n.t("这首歌曲有 %d 份内容不同的人工修正歌词；同曲条目暂不与其中任何一份同步"),
                             manualConflictKeys.count))
@@ -4055,39 +4079,39 @@ struct LyricsManagerView: View {
         // 编辑中点不了:保存修改时引擎见到有词就撤掉标记。
         let groupNote = instrumentalFollowsGroup ? L10n.t("；共用歌词的同曲条目也将一并更改") : ""
         if summary.isInstrumental {
-            Button(L10n.t("取消纯音乐标记")) { Task { await setInstrumental(summary.key, false) } }
+            Button(L10n.t("取消纯音乐标记"), systemImage: "pianokeys.inverse") { Task { await setInstrumental(summary.key, false) } }
                 .help(L10n.t("取消「纯音乐」标记：已有歌词的恢复显示，无歌词的重新加入自动匹配队列") + groupNote)
                 .disabled(editMode != .preview)
         } else {
-            Button(L10n.t("标为纯音乐")) { Task { await setInstrumental(summary.key, true) } }
+            Button(L10n.t("标为纯音乐"), systemImage: "pianokeys") { Task { await setInstrumental(summary.key, true) } }
                 .help(L10n.t("按纯音乐处理：不显示歌词，也不自动搜索；原有歌词将保留，取消标记即可恢复") + groupNote)
                 .disabled(editMode != .preview)
         }
-        Button(L10n.t("导入歌词文件…")) { importLyricsFiles([], summary) }
+        Button(L10n.t("导入歌词文件…"), systemImage: "square.and.arrow.down") { importLyricsFiles([], summary) }
             .disabled(rematchRunningKey != nil || editMode != .preview)
             .help(L10n.t("选择本机的歌词文件，预览后再决定是否采用"))
-        Button(L10n.t("拷贝歌名与歌手")) { copySongName(summary) }
+        Button(L10n.t("拷贝歌名与歌手"), systemImage: "doc.on.doc") { copySongName(summary) }
         // 「同一首歌的其他写法」:这条写法有实体 id 才有(实体表开关关着、还没建过表时没有),见 18 章决策 28。
         if store.songMembership(forKey: summary.key) != nil {
-            Button(L10n.t("同曲条目…")) { showSongVersions = true }
+            Button(L10n.t("同曲条目…"), systemImage: "square.stack") { showSongVersions = true }
                 .help(L10n.t("查看识别为同一首歌的其他条目，可拆分误识别的条目"))
         }
         if summary.hasLyrics && !summary.isInstrumental {
             Divider()
-            Button(L10n.t("以文本方式编辑")) { beginTextEditing() }
+            Button(L10n.t("以文本方式编辑"), systemImage: "doc.plaintext") { beginTextEditing() }
                 .disabled(!(canEditLyrics || editMode == .lines))
-            Button(L10n.t("在外部编辑器中编辑歌词")) {
+            Button(L10n.t("在外部编辑器中编辑歌词"), systemImage: "square.and.pencil") {
                 LyricsExternalEditor.shared.open(artist: summary.artist, title: summary.shownTitle, album: summary.album, key: summary.key)
             }
-            Button(L10n.t("在访达中显示歌词文件")) { revealLyricsFile(summary.key) }
+            Button(L10n.t("在访达中显示歌词文件"), systemImage: "folder") { revealLyricsFile(summary.key) }
             // 只有正在放的、写回支持格式的本地文件能写,别的灰掉、悬停说原因(LyricsWriteback.unavailable)。
             let writebackReason = writeback.unavailable(isNowPlaying: summary.key == nowPlayingKey, file: nowPlayingLocalFile.current)
-            Button(L10n.t("写入歌曲文件…")) { beginWriteback(summary) }
+            Button(L10n.t("写入歌曲文件…"), systemImage: "arrow.down.doc") { beginWriteback(summary) }
                 .disabled(writebackReason != nil || writeback.busy || editMode != .preview)
                 .help(writebackReason.map { L10n.t(LyricsWriteback.reasonKey($0)) } ?? L10n.t("把这首歌词写进正在播放的歌曲文件"))
         }
         Divider()
-        Button(L10n.t("删除本地记录…"), role: .destructive) { requestDelete([summary.key]) }
+        Button(L10n.t("删除本地记录…"), systemImage: "trash", role: .destructive) { requestDelete([summary.key]) }
     }
 
     /// 封面 + 歌名 / 歌手 / 专辑 + 一排标签。
@@ -4101,8 +4125,8 @@ struct LyricsManagerView: View {
                 Text(summary.shownTitle)
                     .font(.system(size: 28, weight: .bold))
                     .lineLimit(2)
-                    .contextMenu {
-                        Button(L10n.t("拷贝")) {
+                    .actionContextMenu {
+                        Button(L10n.t("拷贝"), systemImage: "doc.on.doc") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(summary.shownTitle, forType: .string)
                         }
@@ -4415,7 +4439,7 @@ struct LyricsManagerView: View {
                 .padding(.top, 8)
         }
         if detailIncomplete {
-            Label(L10n.t("无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采纳"),
+            Label(L10n.t("无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采用"),
                   systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .font(.caption)
@@ -4904,6 +4928,7 @@ struct LyricsManagerView: View {
                 Image(systemName: "pencil.circle.fill")
                     .font(.system(size: 18))
                     .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(changes > 0 ? String(format: L10n.plural("已修改 %@ 处", count: changes), "\(changes)") : L10n.t("尚未修改"))
                         .font(.system(size: 13, weight: .semibold))
@@ -4921,6 +4946,7 @@ struct LyricsManagerView: View {
             Button(isEditorDirty ? L10n.t("放弃修改") : L10n.t("完成")) { requestDiscardEdits() }
                 .keyboardShortcut(.cancelAction)
                 .settingsGlassButtons()
+                .buttonBorderShape(.capsule)
                 .fixedSize()
             Button {
                 Task {
@@ -5015,7 +5041,7 @@ struct LyricsManagerView: View {
             lyrics = result.lrc
             word = result
         }
-        let before = (lyrics: persistedLyricsForOffset, yrc: persistedYRCForOffset)
+        let before = (lyrics: offsetContent.lyrics, yrc: offsetContent.lyricsYRC)
         // 没存上就到此为止:红字横幅已经在说,编辑缓冲里用户敲的内容原样留着,别闪「已保存」。
         // undoable:引擎留下这首改之前的完整状态,详情页那一行给「撤销」(见 11 章决策 178)。
         // 手改译文不换语言:引擎见译文变了会清掉语言标记,这里把盘上那份的语言交回去,换目标语言时才认得出它是旧语言的
@@ -5165,6 +5191,7 @@ struct LyricsManagerView: View {
             Image(systemName: reason.icon)
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(reason.title)
                 .font(.system(size: 19, weight: .semibold))
             Text(reason.explanation(resolvedAt: summary.resolvedAt.map(Self.dayText)))
@@ -5195,6 +5222,7 @@ struct LyricsManagerView: View {
                     }
                 }
                 .settingsGlassButtons()
+                .buttonBorderShape(.capsule)
             }
             .controlSize(.large)
             .padding(.top, 6)
@@ -5277,6 +5305,7 @@ struct LyricsManagerView: View {
             Image(systemName: "waveform")
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(L10n.t("已标为纯音乐"))
                 .font(.system(size: 19, weight: .semibold))
             Text(summary.hasLyrics
@@ -5501,10 +5530,10 @@ struct LyricsManagerView: View {
     // "新内容对应的偏移值"(通常是 0,内容变了旧的校正值自然对不上、查不到),而不是
     // 继续显示改之前那份内容的偏移值。
     private func refreshOffsetState(key: String, artist: String, title: String, lyrics: String, yrc: String) {
-        persistedLyricsForOffset = lyrics
-        persistedYRCForOffset = yrc
+        let content = LyricsOffsetContent(artist: artist, title: title, lyrics: lyrics, lyricsYRC: yrc)
+        offsetContent = content
         offsetSiblings = EnrichCacheReader.offsetSiblings(forKey: key)
-        let offsetKey = LyricsOffsetStore.trackKey(artist: artist, title: title, lyrics: lyrics, lyricsYRC: yrc)
+        let offsetKey = content.key
         offsetBorrowedFrom = LyricsOffsetStore.shared.borrowedOffsetSource(forKey: offsetKey, siblings: offsetSiblings)
             .map { borrowedOffsetDisplayName($0, ownKey: key) }
         showStoredOffset(LyricsOffsetStore.shared.offset(forKey: offsetKey, siblings: offsetSiblings))
@@ -5518,8 +5547,9 @@ struct LyricsManagerView: View {
         LyricsOffsetStore.shared.carryOffset(from: oldKey, to: newKey, pinKey: summary.key, siblings: offsetSiblings)
     }
 
+    /// 控制行每次重画都要它,所以用换正文时算好的那份,别在这里现算指纹(要把整份正文过一遍 SHA-256)。
     private func currentOffsetKey(_ summary: EnrichCacheStore.Summary) -> String {
-        LyricsOffsetStore.trackKey(artist: summary.artist, title: summary.title, lyrics: persistedLyricsForOffset, lyricsYRC: persistedYRCForOffset)
+        offsetContent.key(artist: summary.artist, title: summary.title)
     }
 
     private func applyOffsetEdit(_ summary: EnrichCacheStore.Summary) {
@@ -5618,7 +5648,7 @@ private struct LyricsWritebackHooks: ViewModifier {
             }
             .alert(L10n.t("没能写入歌曲文件"), isPresented: Binding(
                 get: { controller.failure != nil }, set: { if !$0 { controller.failure = nil } })) {
-                Button(L10n.t("好")) { controller.failure = nil }
+                Button(L10n.t("好"), role: .cancel) { controller.failure = nil }
             } message: {
                 Text(controller.failure ?? "")
             }

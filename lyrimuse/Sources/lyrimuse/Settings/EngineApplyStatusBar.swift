@@ -45,6 +45,7 @@ struct EngineApplyStatusBar: View {
                         .foregroundStyle(.orange)
                         // 锁拉丁语区,理由同 SettingsRow 里那处注释(SF Symbols 的部分符号有 CJK 变体)。
                         .environment(\.locale, Locale(identifier: "en"))
+                        .accessibilityHidden(true)
                     Text(error)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -64,6 +65,7 @@ struct EngineApplyStatusBar: View {
                 strip {
                     Image(systemName: "pause.circle")
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Text(L10n.t("歌词引擎已停用，更改将在下次启用时生效"))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

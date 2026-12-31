@@ -35,10 +35,10 @@ func migratePlaceholderAlbumCovers() {
 	}
 	var list []pending
 	enrichMu.Lock()
-	for k, e := range enrichCache {
-		if _, _, album := splitEnrichKey(k); !albumIsPlaceholder(album) {
-			continue
-		}
+	for k, e := range enrichCache.matching(func(k string) bool {
+		_, _, album := splitEnrichKey(k)
+		return albumIsPlaceholder(album)
+	}) {
 		if len(e.PlayerCovers) == 0 && e.CoverSource != "player" {
 			continue
 		}
@@ -55,7 +55,7 @@ func migratePlaceholderAlbumCovers() {
 			cover, source, coverAlbum = winnerCandidateCoverSkipping(d, "", map[string]bool{p.cover: true})
 		}
 		enrichMu.Lock()
-		e, ok := enrichCache[p.key]
+		e, ok := enrichCache.get(p.key)
 		if !ok || e.CoverURL != p.cover || enrichInflight[p.key] {
 			enrichMu.Unlock()
 			continue
@@ -64,7 +64,7 @@ func migratePlaceholderAlbumCovers() {
 		if e.CoverSource == "player" {
 			e.CoverURL, e.CoverSource, e.CoverAlbum, e.AccentColor = cover, source, coverAlbum, ""
 		}
-		enrichCache[p.key] = e
+		enrichCache.set(p.key, e)
 		enrichDirty = true
 		enrichMu.Unlock()
 		changed = append(changed, p.key)

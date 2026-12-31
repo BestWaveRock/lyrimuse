@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -130,15 +129,15 @@ func TestSongEntitySongFieldSeedsIDs(t *testing.T) {
 	savedPath, savedDirty := enrichPath, enrichDirty
 	t.Cleanup(func() { enrichPath, enrichDirty = savedPath, savedDirty })
 	enrichPath = filepath.Join(dir, clientName+"-enrich-cache.json")
-	withEnrichCache(t, map[string]enrichEntry{
+	withEnrichCache(t, enrichMapOf(map[string]enrichEntry{
 		"A|Song|One":    {DurationSecs: 200, ISRCs: []string{"USAAA1100001"}},
 		"A|Song|Two":    {DurationSecs: 200.1, ISRCs: []string{"USAAA1100001"}},
 		"B|Other|Three": {DurationSecs: 180},
-	})
+	}))
 	song := func(k string) string {
 		enrichMu.Lock()
 		defer enrichMu.Unlock()
-		return enrichCache[k].Song
+		return enrichCache.at(k).Song
 	}
 	t0 := time.Unix(1_000_000, 0)
 
@@ -168,9 +167,9 @@ func TestSongEntitySongFieldSeedsIDs(t *testing.T) {
 
 	enrichMu.Lock()
 	for _, k := range []string{"A|Song|One", "A|Song|Two"} {
-		e := enrichCache[k]
+		e := enrichCache.at(k)
 		e.Song = "s_00000000abcd"
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 	}
 	enrichMu.Unlock()
 	rebuildSongEntityTable(t0.Add(2 * time.Hour))
@@ -188,30 +187,30 @@ func TestWriteBackSongEntityIDs(t *testing.T) {
 	savedDirty := enrichDirty
 	t.Cleanup(func() { enrichDirty = savedDirty })
 	enrichDirty = false
-	withEnrichCache(t, map[string]enrichEntry{
+	withEnrichCache(t, enrichMapOf(map[string]enrichEntry{
 		"A|Song|One": {Song: "s_000000000001"},
 		"A|Song|Two": {},
-	})
+	}))
 	n := len(writeBackSongEntityIDs(&songEntityTableFile{Songs: map[string]songEntityRecord{
 		"s_000000000001": {Variants: []string{"A|Song|One", "A|Song|Two", "A|Song|Gone"}},
-	}}, maps.Clone(enrichCache)))
-	if n != 1 || enrichCache["A|Song|Two"].Song != "s_000000000001" || !enrichDirty {
-		t.Errorf("n=%d song=%q dirty=%v", n, enrichCache["A|Song|Two"].Song, enrichDirty)
+	}}, enrichCache.clone()))
+	if n != 1 || enrichCache.at("A|Song|Two").Song != "s_000000000001" || !enrichDirty {
+		t.Errorf("n=%d song=%q dirty=%v", n, enrichCache.at("A|Song|Two").Song, enrichDirty)
 	}
-	if _, ok := enrichCache["A|Song|Gone"]; ok {
+	if enrichCache.has("A|Song|Gone") {
 		t.Error("缓存里没有的写法不该被建出来")
 	}
 	enrichDirty = false
 	if n := len(writeBackSongEntityIDs(&songEntityTableFile{Songs: map[string]songEntityRecord{
 		"s_000000000001": {Variants: []string{"A|Song|One", "A|Song|Two"}},
-	}}, maps.Clone(enrichCache))); n != 0 || enrichDirty {
+	}}, enrichCache.clone())); n != 0 || enrichDirty {
 		t.Errorf("没变的不改、不标脏: n=%d dirty=%v", n, enrichDirty)
 	}
 	n = len(writeBackSongEntityIDs(&songEntityTableFile{Songs: map[string]songEntityRecord{
 		"s_000000000001": {Variants: []string{"A|Song|One", "A|Song|Two"}, Share: []int{0, 1}},
-	}}, maps.Clone(enrichCache)))
-	if n != 1 || enrichCache["A|Song|One"].SongShare != 0 || enrichCache["A|Song|Two"].SongShare != 1 {
-		t.Errorf("共享组编号要跟实体表 share 一致: n=%d one=%d two=%d", n, enrichCache["A|Song|One"].SongShare, enrichCache["A|Song|Two"].SongShare)
+	}}, enrichCache.clone()))
+	if n != 1 || enrichCache.at("A|Song|One").SongShare != 0 || enrichCache.at("A|Song|Two").SongShare != 1 {
+		t.Errorf("共享组编号要跟实体表 share 一致: n=%d one=%d two=%d", n, enrichCache.at("A|Song|One").SongShare, enrichCache.at("A|Song|Two").SongShare)
 	}
 }
 
@@ -231,7 +230,7 @@ func TestSongEntityEvidenceRebuildsSkipCompare(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"case <-songEntityRebuildNow:\n\t\t\trebuild, evidence = true, true", "b = rebuildSongEntityTableWith(time.Now(), !evidence)",
-		"if compare && prev != nil {", "if rebuild && evidenceAt != nil {\n\t\t\t// 补扫补到的证据已经写好,这一次建表读得到:攒着的那次并进来(跟它一样不对比),不再另建一次。\n\t\t\tevidence, evidenceAt = true, nil",
+		"if songEntityLive != nil && compare && songEntityLivePath == songEntityTablePath() {", "if prev != nil {", "if rebuild && evidenceAt != nil {\n\t\t\t// 补扫补到的证据已经写好,这一次建表读得到:攒着的那次并进来(跟它一样不对比),不再另建一次。\n\t\t\tevidence, evidenceAt = true, nil",
 		"b = rebuildSongEntityTableWith(time.Now(), evidenceAt == nil)\n\t\t\t\tevidenceAt = nil", "case <-evidenceAt:\n\t\t\tevidenceAt = nil\n\t\t\tif !features().SongEntityShadow {\n\t\t\t\tcontinue\n\t\t\t}",
 		// 补扫之后的全量建表也按开关同步一轮(每次建表之后都跑)。
 		"if b := rebuildSongEntityTableForEvidence(time.Now()); b != nil && songEntitySharing() {\n\t\t\t\tsharing = songEntityShareStep(ctx, b)\n\t\t\t}"} {
@@ -290,7 +289,7 @@ func TestSaveSongEntityIDsDefersUnlessPendingFull(t *testing.T) {
 	enrichSaveThrottleMu.Lock()
 	enrichSaveThrottled = true
 	enrichSaveThrottleMu.Unlock()
-	withEnrichCache(t, map[string]enrichEntry{"A|Song|One": {Song: "s_000000000001"}})
+	withEnrichCache(t, enrichMapOf(map[string]enrichEntry{"A|Song|One": {Song: "s_000000000001"}}))
 	enrichMu.Lock()
 	enrichPendingKeys = map[string]uint64{"A|Song|One": 1}
 	enrichDirty = true
@@ -331,9 +330,9 @@ func TestSaveSongEntityIDsDefersUnlessPendingFull(t *testing.T) {
 
 // 增量重算不当场写实体表,攒着的那份 flush 时才写;全量建表先拿还没写盘的那份当种子。
 func TestSongEntityIncrementalTableWriteDeferred(t *testing.T) {
-	dir := setUpSongShareTest(t, map[string]enrichEntry{
+	dir := setUpSongShareTest(t, enrichMapOf(map[string]enrichEntry{
 		"A|Song|One": {DurationSecs: 200, ISRCs: []string{"USAAA1100001"}},
-	}, false)
+	}), false)
 	enrichPath = filepath.Join(dir, clientName+"-enrich-cache.json")
 	t.Cleanup(func() { songEntityTableUnsaved = nil })
 	if rebuildSongEntityTable(time.Now()) == nil {
@@ -370,7 +369,7 @@ func TestSongEntityIncrementalTableWriteDeferred(t *testing.T) {
 
 // 开关关着时攒着的实体表丢掉不写,不把删掉的派生文件写回来。
 func TestSongEntityFlushSkippedWhenSwitchedOff(t *testing.T) {
-	setUpSongShareTest(t, map[string]enrichEntry{"A|Song|One": {DurationSecs: 200}}, false)
+	setUpSongShareTest(t, enrichMapOf(map[string]enrichEntry{"A|Song|One": {DurationSecs: 200}}), false)
 	t.Cleanup(func() { songEntityTableUnsaved = nil })
 	songEntityTableUnsaved = &songEntityTableFile{Version: songEntityTableVersion}
 	on := features()

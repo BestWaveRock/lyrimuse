@@ -4,7 +4,7 @@
 
 English · [简体中文](feature-list.zh-CN.md) · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · [Español](feature-list.es.md) · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · [Italiano](feature-list.it.md) · [Português (Brasil)](feature-list.pt-BR.md) · [Tiếng Việt](feature-list.vi.md) · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · [Türkçe](feature-list.tr.md) · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse is an open-source (GPL-3.0) Mac app for word-by-word synced lyrics, for macOS 14 or later on Apple Silicon and Intel. It shows lyrics for Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, and YouTube Music or Spotify Web playing in a browser: floating on the desktop, beside the notch, in the menu bar, on the Touch Bar or in a full lyrics window, with translations and romanization (pinyin, Cantonese Jyutping, Hokkien Tâi-lô, Japanese romaji, Korean romanization). It scrobbles to Last.fm and ListenBrainz and can show what you play on Discord. The interface is in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, French, German, Italian, Brazilian Portuguese, Vietnamese, Russian, Ukrainian, Thai, Turkish and Hindi.
+Lyrimuse is an open-source (GPL-3.0) Mac app for word-by-word synced lyrics, for macOS 14 or later on Apple Silicon and Intel. It shows lyrics for Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, and YouTube Music or Spotify Web playing in a browser: floating on the desktop, beside the notch, in the menu bar, on the Touch Bar or in a full lyrics window, with translations and romanization (pinyin, Cantonese Jyutping, Hokkien Tâi-lô, Japanese romaji, Korean romanization). It scrobbles to Last.fm and ListenBrainz and can show what you play on Discord. The interface is in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, French, German, Italian, Brazilian Portuguese, Vietnamese, Russian, Ukrainian, Thai, Turkish and Hindi.
 
 This list covers every Lyrimuse feature: what it does, where it lives in Settings, and whether it is on or off after you install; every setting in the Settings window is listed at the end. It is kept with the code and updated whenever features change.
 
@@ -42,6 +42,7 @@ These features stay off after you install. Turn them on in Settings first (some 
 | [Menu bar lyrics](#feature-menu-bar-lyrics) | Settings › Lyrics Display › Menu Bar › Menu Bar Lyrics |
 | [Touch Bar lyrics](#feature-touch-bar-lyrics) | Settings › Lyrics Display › Touch Bar › Touch Bar Lyrics |
 | [Touch Bar steps aside while typing](#feature-touch-bar-collapse-while-typing) | Settings › Lyrics Display › Touch Bar › Behavior › Collapse While Typing |
+| [Touch Bar steps aside in chosen apps](#feature-touch-bar-collapse-in-apps) | Settings › Lyrics Display › Touch Bar › Behavior › Collapse in Selected Apps |
 | [Lyrics window HDR highlight](#feature-lyrics-window-hdr) | Settings › Lyrics Display › Lyrics Window › Color › HDR Highlight |
 | [Mini window hides when paused or in full screen](#feature-mini-window-auto-hide) | Settings › Lyrics Display › Lyrics Window › Behavior › Hide When Paused |
 | [Spotify Canvas background](#feature-spotify-canvas) | Settings › Lyrics Display › Lyrics Window › Background › Spotify Canvas |
@@ -143,7 +144,7 @@ When an audio file contains a whole album or compilation, checks Apple’s catal
 
 ### Use the lyrics your player already saved
 
-Lyrics that Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music and Any Listen already saved on this Mac can be used directly: the same version the player shows, and faster (for Apple Music and Spotify, only songs whose lyrics the player has shown). QQ Music uses the word-by-word lyrics in the QQ client's local cache. For NetEase Cloud Music, the song is recognized from the player's local library, so that exact version is fetched without searching. For reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA and VLC, and with Apple Music, LX Music, Any Listen or Spotube when it plays a local file from your library or local list, the lyrics inside the playing file or a .lrc file of the same name are used. QQ Music, Kuwo, NetEase Cloud Music and Kugou need Full Disk Access for Lyrimuse in System Settings; without it lyrics are still found online.
+Lyrics that Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music and Any Listen already saved on this Mac can be used directly: the same version the player shows, and faster (for Apple Music and Spotify, only songs whose lyrics the player has shown). QQ Music uses the word-by-word lyrics in the QQ client's local cache. For NetEase Cloud Music, the song is recognized from the player's local library, so that exact version is fetched without searching. For Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA and VLC, and with Apple Music, LX Music, Any Listen or Spotube when it plays a local file from your library or local list, the lyrics inside the playing file or a .lrc file of the same name are used. QQ Music, Kuwo, NetEase Cloud Music and Kugou need Full Disk Access for Lyrimuse in System Settings; without it lyrics are still found online.
 
 - Off by default
 - Settings: Player › Permissions & Services › Full Disk Access
@@ -328,7 +329,7 @@ When lyrics run early or late, choose “Align by Listening” in the “⋯” 
 
 ### Desktop floating lyrics
 
-Lyrics floating above every window, always on top, lit up word by word. Leave them wherever you drag them, or pin them to the top centre of the screen or just above the Dock. With several displays they can stay on one screen or follow the screen of the window you are using. Romanization, translation and the next line can show alongside.
+Lyrics floating above every window, always on top, lit up word by word. Leave them wherever you drag them, or pin them to the top center of the screen or just above the Dock. With several displays they can stay on one screen or follow the screen of the window you are using. Romanization, translation and the next line can show alongside.
 
 - On by default
 - Settings: Lyrics Display › Floating Lyrics › Floating Lyrics
@@ -359,10 +360,23 @@ A Dynamic Island-style capsule beside the notch at the top of the screen; Macs w
 
 ### Live Activities
 
-The artwork and the current lyric appear as a macOS Live Activity: in the Dynamic Island on MacBook Pro models that have one, or as a capsule in the menu bar on other Macs. Words light up as they are sung. Click it for a card with the title, artist, current lyric and playback progress. It goes away after 30 seconds on pause. Requires macOS 27.3 or later and a Mac with Apple Silicon.
+The artwork and the current lyric appear as a macOS Live Activity: in the Dynamic Island on MacBook Pro models that have one, or as a capsule in the menu bar on other Macs. Words light up as they are sung. Click it for a card with the title, artist, current lyric and playback progress. The card comes in three styles, and you choose what it shows. Each side of the capsule can show the artwork, an animated audio wave, lyrics, the title and artist, or the time. It goes away after 30 seconds on pause. Requires macOS 27.3 or later and a Mac with Apple Silicon.
 
 - Off by default
 - Settings: Lyrics Display › Live Activities › Live Activities
+- Settings: Lyrics Display › Live Activities › Style
+- Settings: Lyrics Display › Live Activities › Card Content
+- Settings: Lyrics Display › Live Activities › Card Content › Lines
+- Settings: Lyrics Display › Live Activities › Card Content › Second Line
+- Settings: Lyrics Display › Live Activities › Card Content › Artwork
+- Settings: Lyrics Display › Live Activities › Card Content › Title & Artist
+- Settings: Lyrics Display › Live Activities › Card Content › Lyrics
+- Settings: Lyrics Display › Live Activities › Card Content › Artwork Colors
+- Settings: Lyrics Display › Live Activities › Card Content › Progress Bar
+- Settings: Lyrics Display › Live Activities › Card Content › Time
+- Settings: Lyrics Display › Live Activities › Menu Bar Capsule
+- Settings: Lyrics Display › Live Activities › Menu Bar Capsule › Left
+- Settings: Lyrics Display › Live Activities › Menu Bar Capsule › Right
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ While the cursor is in a text field, the Touch Bar lyrics can collapse so input 
 
 - Off by default
 - Settings: Lyrics Display › Touch Bar › Behavior › Collapse While Typing
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### Touch Bar steps aside in chosen apps
+
+Pick apps, such as a video player, and the Touch Bar lyrics collapse whenever you switch to one of them so its own Touch Bar controls show, then expand again when you switch away.
+
+- Off by default
+- Settings: Lyrics Display › Touch Bar › Behavior › Collapse in Selected Apps
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Lock floating lyrics in place, or require a long press before dragging so they n
 
 ### Controls on hover
 
-Pointing at floating lyrics brings up a row of quick buttons. Menu bar lyrics can show playback controls on hover too. The controls on floating lyrics can match the theme.
+Pointing at floating lyrics brings up a row of quick buttons. Menu bar lyrics can show playback controls on hover too. The controls on floating lyrics can match the theme. On floating lyrics, they can also appear only when you point at the buttons.
 
 - On by default
 - Settings: Lyrics Display › Floating Lyrics › Behavior › Show Controls on Hover
+- Settings: Lyrics Display › Floating Lyrics › Behavior › Controls Hover Area
 - Settings: Lyrics Display › Floating Lyrics › Color › Match Controls to Theme
 - Settings: Lyrics Display › Lyrics Window › Behavior › Show Controls on Hover
 - Settings: Lyrics Display › Menu Bar › Behavior › Show Controls on Hover
@@ -719,7 +743,7 @@ Lyrics in a web browser. Web Lyrics shows exactly what the lyrics window shows; 
 
 ### Thirty-one players, pick several or detect automatically
 
-Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, the Winamp-style reAMP, the lossless and hi-res local player VOX, the free local player Pine Player, which plays nearly every format, the classic local player foobar2000, ported from Windows, the open-source local player Cog, which handles chiptune and tracker formats too, the local player Swinsian, built for large libraries, Plexamp, Plex's music player for your own server, the open-source MyGo Music, which plays local files and adds other sources through plugins, the audiophile hi-res player Audirvana, the DJ software Serato DJ, widely used by professional DJs, the open-source mpv-based media player IINA, the open-source media player VLC from VideoLAN, the YouTube Music app Kaset, the open-source YouTube Music desktop app Pear Desktop, the native YouTube Music client Aeri (formerly ytm-rs), written in Rust, the open-source client Spotube, which gets its catalog from plugins, WeRead for audiobooks, and Apple Podcasts, built into macOS (its episodes aren’t treated as songs, but when Podcasts has cached an episode’s transcript, it shows word by word). Choose several at once, or leave it on automatic to follow whatever macOS shows as Now Playing. Apple Music radio works too, showing the station name and logo while the host talks. Spotify podcast episodes show the episode title, show name and artwork, and if Spotify has a synced transcript, it shows word by word.
+Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, the Winamp-style Reamp, the lossless and hi-res local player VOX, the free local player Pine Player, which plays nearly every format, the classic local player foobar2000, ported from Windows, the open-source local player Cog, which handles chiptune and tracker formats too, the local player Swinsian, built for large libraries, Plexamp, Plex's music player for your own server, the open-source MyGo Music, which plays local files and adds other sources through plugins, the audiophile hi-res player Audirvana, the DJ software Serato DJ, widely used by professional DJs, the open-source mpv-based media player IINA, the open-source media player VLC from VideoLAN, the YouTube Music app Kaset, the open-source YouTube Music desktop app Pear Desktop, the native YouTube Music client Aeri (formerly ytm-rs), written in Rust, the open-source client Spotube, which gets its catalog from plugins, WeRead for audiobooks, and Apple Podcasts, built into macOS (its episodes aren’t treated as songs, but when Podcasts has cached an episode’s transcript, it shows word by word). Choose several at once, or leave it on automatic to follow whatever macOS shows as Now Playing. Apple Music radio works too, showing the station name and logo while the host talks. Spotify podcast episodes show the episode title, show name and artwork, and if Spotify has a synced transcript, it shows word by word.
 
 - Settings: Player › Music Apps
 - Settings: Player › Music Apps › Choose which versions to detect
@@ -757,7 +781,7 @@ Players not on the list can be added from Applications, and Lyrimuse asks when i
 
 ### Permissions, only where needed
 
-Apple Music, Spotify, Kaset, VOX, Swinsian and Audirvana need Automation permission to read what is playing. QQ Music, Kuwo, NetEase Cloud Music and Kugou need Full Disk Access for their saved lyrics and queues, and Soda Music, VOX and Cog for their queues; Kuwo also needs it for its favorites and local artwork. Apple Podcasts needs it to show episode transcripts word by word. StreetVoice uses it for song lengths, lyrics, and song pages. Progress calibration for Amazon Music, Pine Player, Cog and IINA, Pine Player's playlist, the shuffle, repeat and like buttons of QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, reAMP, Pine Player, foobar2000, Cog, Any Listen and IINA, the volume of foobar2000 and Cog, and the playback buttons of QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen and IINA while another app holds Now Playing need Accessibility. Web players need Automation for the browser and its Allow JavaScript from Apple Events option. Firefox and browsers based on it need neither, only the Lyrimuse extension. Serato DJ needs Local Network access the first time. Once you turn on Pear Desktop's API server and click Allow in Pear Desktop, Lyrimuse can tell music videos and podcasts apart and prepare lyrics for the next few songs. Once you turn on Stream Deck under Connections in Aeri's settings, Lyrimuse can read and set its shuffle, repeat, like and volume, and its timing gets more accurate. The other players need nothing. Settings shows the current state of each. VLC needs Automation only for its volume and for its playback buttons while another app holds Now Playing. VLC's shuffle and repeat buttons, and reading its playlist to fetch upcoming lyrics, work only if Lyrimuse already has Accessibility.
+Apple Music, Spotify, Kaset, VOX, Swinsian and Audirvana need Automation permission to read what is playing. QQ Music, Kuwo, NetEase Cloud Music and Kugou need Full Disk Access for their saved lyrics and queues, and Soda Music, VOX and Cog for their queues; Kuwo also needs it for its favorites and local artwork. Apple Podcasts needs it to show episode transcripts word by word. StreetVoice uses it for song lengths, lyrics, and song pages. Progress calibration for Amazon Music, Pine Player, Cog and IINA, Pine Player's playlist, the shuffle, repeat and like buttons of QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, Reamp, Pine Player, foobar2000, Cog, Any Listen and IINA, the volume of foobar2000 and Cog, and the playback buttons of QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen and IINA while another app holds Now Playing need Accessibility. Web players need Automation for the browser and its Allow JavaScript from Apple Events option. Firefox and browsers based on it need neither, only the Lyrimuse extension. Serato DJ needs Local Network access the first time. Once you turn on Pear Desktop's API server and click Allow in Pear Desktop, Lyrimuse can tell music videos and podcasts apart and prepare lyrics for the next few songs. Once you turn on Stream Deck under Connections in Aeri's settings, Lyrimuse can read and set its shuffle, repeat, like and volume, and its timing gets more accurate. The other players need nothing. Settings shows the current state of each. VLC needs Automation only for its volume and for its playback buttons while another app holds Now Playing. VLC's shuffle and repeat buttons, and reading its playlist to fetch upcoming lyrics, work only if Lyrimuse already has Accessibility.
 
 - Settings: Player › Permissions & Services › Automation Permission
 - Settings: Player › Permissions & Services › Full Disk Access
@@ -769,7 +793,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian and Audirvana need Automation permiss
 
 ### Playback controls and seeking
 
-Play, pause, skip and drag the progress bar from the lyrics window or the expanded notch. Shuffle, repeat, like and volume depend on the player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC and YouTube Music in a browser each support some or all of them, and NetEase Cloud Music, Kugou Music, Soda Music, LX Music and MyGo Music have like, with LX Music volume too once Open API is on in its settings. Play, pause, skipping and like can have global shortcuts. While something like a browser video holds Now Playing, play, pause and skipping for QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen and IINA go through their own menus or play bar, and seeking isn't available. For VLC they go through its AppleScript instead.
+Play, pause, skip and drag the progress bar from the lyrics window or the expanded notch. Shuffle, repeat, like and volume depend on the player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC and YouTube Music in a browser each support some or all of them, and NetEase Cloud Music, Kugou Music, Soda Music, LX Music and MyGo Music have like, with LX Music volume too once Open API is on in its settings. Play, pause, skipping and like can have global shortcuts. While something like a browser video holds Now Playing, play, pause and skipping for QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen and IINA go through their own menus or play bar, and seeking isn't available. For VLC they go through its AppleScript instead.
 
 - Settings: Lyrics Display › Notch › Expanded › Show Playback Controls
 - Settings: Keyboard Shortcuts › Play/Pause
@@ -826,7 +850,7 @@ Connect Last.fm in one click, no token to copy. See today's, last-7-days and all
 
 ### Custom scrobble rules
 
-Count a play at 50%, 75%, 90% or only at the end; decide on tracks under 30 seconds; by default featured artists, Chinese script variants and suffixes like “- Single” are matched to Last.fm's catalogue entry, or send everything as is; leave any player out of Last.fm entirely.
+Count a play at 50%, 75%, 90% or only at the end; decide on tracks under 30 seconds; by default featured artists, Chinese script variants and suffixes like “- Single” are matched to Last.fm's catalog entry, or send everything as is; leave any player out of Last.fm entirely.
 
 - Settings: Last.fm › Rules › Scrobble At
 - Settings: Last.fm › Rules › Scrobble Tracks Under 30 Seconds
@@ -1095,7 +1119,7 @@ At most once a day, sends the version, macOS, which features are on and crash su
 
 ## Every setting
 
-Every setting in the Settings window, by where it lives: 408 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
+Every setting in the Settings window, by where it lives: 424 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
 
 ### Lyrics › Source
 
@@ -1245,6 +1269,7 @@ Every setting in the Settings window, by where it lives: 408 in all. Type a name
 - **Fade on Hover**
 - **Hover Opacity**
 - **Show Controls on Hover**
+- **Controls Hover Area**
 - **Hide in Screenshots**
 - **Hide When Paused**
 - **Hide When No Lyrics**
@@ -1380,6 +1405,26 @@ Every setting in the Settings window, by where it lives: 408 in all. Type a name
 ### Lyrics Display › Live Activities
 
 - **Live Activities**: Lyrics appear in the Dynamic Island, or in the menu bar on Mac models without one
+- **Style**
+- **Card Content**
+- **Menu Bar Capsule**
+
+### Lyrics Display › Live Activities › Card Content
+
+- **Lines**
+- **Second Line**
+- **Artwork**
+- **Title & Artist**
+- **Lyrics**
+- **Artwork Colors**
+- **Progress Bar**
+- **Time**
+
+### Lyrics Display › Live Activities › Menu Bar Capsule
+
+- **Left**
+- **Right**
+- **Width**
 
 ### Lyrics Display › Touch Bar
 
@@ -1396,14 +1441,14 @@ Every setting in the Settings window, by where it lives: 408 in all. Type a name
 ### Lyrics Display › Touch Bar › Layout
 
 - **Alignment**
+- **System Control Strip**: Add, remove or reorder the brightness, volume and other system buttons on the right of the Touch Bar in System Settings › Keyboard › Touch Bar Settings…
 - **Show Artwork**
 - **Artwork Position**
 - **Show Playback Controls**: Previous, Play/Pause and Next, plus a settings button
 - **Controls Position**
 - **Show More Button**: Tap it to switch to playback position, lyrics calibration, Favorite, Shuffle/Repeat and Volume. Items the current player doesn’t support are hidden
-- **Hide Control Strip While Expanded**: Lyrics fill the whole Touch Bar. To reach brightness, volume and other system buttons, tap ✕ on the left to collapse the lyrics first
+- **Hide Control Strip While Expanded**: Lyrics fill the whole Touch Bar. To reach brightness, volume and other system buttons, collapse the lyrics first
 - **Hide Collapse Button**: The collapse button no longer appears left of the lyrics. Collapse from the left end of the More page or with the shortcut
-- **System Control Strip**: Add, remove or reorder the brightness, volume and other system buttons on the right of the Touch Bar in System Settings › Keyboard › Touch Bar Settings…
 
 ### Lyrics Display › Touch Bar › Color
 
@@ -1418,6 +1463,7 @@ Every setting in the Settings window, by where it lives: 408 in all. Type a name
 - **Delay Before Collapsing**
 - **Collapse for Instrumentals & No Lyrics**: Collapses only after confirming there are no lyrics, and expands again once lyrics are found. Stays shown while searching
 - **Collapse While Typing**: Collapses while the cursor is in a text field so input method candidates and typing suggestions show, and expands after you leave it. Requires Accessibility permission
+- **Collapse in Selected Apps**: Collapses when you switch to one of these apps so its own Touch Bar shows, and expands when you switch away
 
 ### Lyrics Display › Lyrics Window
 

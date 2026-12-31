@@ -1,7 +1,6 @@
 package main
 
 import (
-	"hash/crc32"
 	"log"
 	"strings"
 )
@@ -20,7 +19,7 @@ type shelvedTranslation struct {
 	Source     string `json:"source,omitempty"`
 }
 
-func shelfLyricsCRC(lyrics bodyText) uint32 { return crc32.ChecksumIEEE([]byte(lyrics.String())) }
+func shelfLyricsCRC(lyrics bodyText) uint32 { return lyrics.piece().crc }
 
 // setShelf:把 lang 那份换成 s(nil = 去掉)。整份换新 map,别原地改(见 enrichEntry.LyricsTrShelf)。
 func (e *enrichEntry) setShelf(lang string, s *shelvedTranslation) {
@@ -120,7 +119,7 @@ func (e *enrichEntry) restoreShelvedTranslation(target string) bool {
 // restoreShelvedTranslationLocked:机翻回填那一路先看架子,有这门语言、翻的就是这份正文的就直接放回,不送翻。
 // 返回放没放回。调用方持 enrichMu。
 func restoreShelvedTranslationLocked(key, target string) bool {
-	e, ok := enrichCache[key]
+	e, ok := enrichCache.get(key)
 	if !ok || target == "" || len(e.LyricsTrShelf) == 0 || translationUsable(e, target) {
 		return false
 	}
@@ -128,7 +127,7 @@ func restoreShelvedTranslationLocked(key, target string) bool {
 		return false
 	}
 	restored := e.restoreShelvedTranslation(target)
-	enrichCache[key] = e
+	enrichCache.set(key, e)
 	enrichDirty = true
 	if restored {
 		log.Printf("translate: %s restored its kept %s translation", key, target)
@@ -160,10 +159,11 @@ func shelveStaleTranslations() []string {
 	enrichMu.Lock()
 	var changedKeys []string
 	shelved, restored, pruned := 0, 0, 0
-	for key, e := range enrichCache {
+	for key, e := range enrichCache.lean() {
 		if e.LyricsTr.IsZero() && len(e.LyricsTrShelf) == 0 {
 			continue
 		}
+		e = enrichCache.at(key)
 		trChanged := e.shelveForeignMachineTranslation(target)
 		if trChanged {
 			shelved++
@@ -175,7 +175,7 @@ func shelveStaleTranslations() []string {
 			trChanged = true
 		}
 		if trChanged || n > 0 {
-			enrichCache[key] = e
+			enrichCache.set(key, e)
 		}
 		if trChanged {
 			changedKeys = append(changedKeys, key)

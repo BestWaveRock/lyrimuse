@@ -34,7 +34,7 @@ import (
 //                   开着随机时按 shuffleCandidates 交一批。
 //   VOX          —— 读它沙盒容器里的播放列表库(见 voxqueue.go)。
 //   Pine Player  —— App 经辅助功能读它界面上的播放列表(见 pinequeue.go);随机开没开读不出,从换歌行为推断。
-//   reAMP        —— App 读它退出时存的 playlist.m3u(见 reampqueue.go),当前这首不在里面就退回。
+//   Reamp        —— App 读它退出时存的 playlist.m3u(见 reampqueue.go),当前这首不在里面就退回。
 //   Serato DJ    —— 没有队列,读历史库里 DJ 挑出来待放的 Prepare 面板(见 seratoqueue.go),面板空就退回。
 //   Spotube      —— 读它存在本机的队列文件(见 spotubequeue.go),存的就是播放顺序;循环档不落盘。
 //   any-listen   —— 读它库里的播放队列和播放顺序设置(见 anylistenqueue.go),当前这首不在队列里就退回。
@@ -170,7 +170,7 @@ func upcomingFromQueue(artist, title, album, bundleID string, durationSecs float
 	return browserUpcoming(artist, title, bundleID, durationSecs, n)
 }
 
-// queueStreamHasCachedFile:Cog、foobar2000、reAMP 放网络电台流时传进来的时长不是正数(播放器原始报的;App 补上缓存曲长的,
+// queueStreamHasCachedFile:Cog、foobar2000、Reamp 放网络电台流时传进来的时长不是正数(播放器原始报的;App 补上缓存曲长的,
 // 调用方按 App 的 stream 标记换回 0,见 snapshot.upcomingDurationSecs),而 local_file 仍可能是按歌手歌名记下的同名本机文件;队列定位按文件认会认成列表里那个文件那一行,预取它后面的几首。
 // 流的后面没有可推的下一首,退回同专辑预取(流没有专辑,等于不预取)。见 02 章决策 278。
 func queueStreamHasCachedFile(bundleID string, durationSecs float64) bool {
@@ -360,7 +360,7 @@ func upcomingNeedsResolve(t upcomingTrack) bool {
 	key := enrichKey(t.artist, t.title, t.album)
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	if _, ok := enrichCache[key]; ok {
+	if enrichCache.has(key) {
 		return false
 	}
 	if _, ok := canonicalEnrichKey(key); ok {
@@ -383,7 +383,7 @@ func queueUpcomingEnrich(tracks []upcomingTrack, gen uint64) {
 		eligible := func(claim bool) bool {
 			enrichMu.Lock()
 			cachedKey := key
-			_, exists := enrichCache[key]
+			exists := enrichCache.has(key)
 			if !exists {
 				// 宽松再找一次:队列里的曲目名来自**播放器自己的曲库**,跟解析时写进缓存的
 				// 拼法在繁简、中英文空格、多歌手分隔符上系统性不一致(同 albumprefetch.go

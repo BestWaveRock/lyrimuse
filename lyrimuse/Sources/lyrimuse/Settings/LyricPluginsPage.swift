@@ -428,6 +428,7 @@ struct LyricPluginsPage: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11))
                 .foregroundStyle(.orange)
+                .accessibilityHidden(true)
             Text(banner.text)
                 .font(.system(size: 12))
                 .fixedSize(horizontal: false, vertical: true)
@@ -484,9 +485,8 @@ struct LyricPluginsPage: View {
         alert.alertStyle = .warning
         alert.messageText = String(format: L10n.t("删除「%@」？"), request.name)
         alert.informativeText = L10n.t("脚本及其存储的数据将从这台 Mac 上删除")
-        let delete = alert.addButton(withTitle: L10n.t("删除"))
-        delete.hasDestructiveAction = true
-        alert.addButton(withTitle: L10n.t("取消")).keyEquivalent = "\u{1b}"
+        alert.addDestructiveButton(L10n.t("删除"))
+        alert.addCancelButton()
         if let count = request.count, count > 0 {
             alert.showsSuppressionButton = true
             alert.suppressionButton?.title = String(format: L10n.plural("同时清除该来源获取的歌词（%@ 首）", count: count), count.formatted())
@@ -551,7 +551,7 @@ private struct LyricPluginRow: View {
         .settingsHoverRow(cornerRadius: 10)
         .contentShape(Rectangle())
         .onTapGesture(perform: showDetail)
-        .contextMenu { LyricPluginActionMenu(plugin, store: store, showDetail: showDetail).contextMenuItems }
+        .actionContextMenu { LyricPluginActionMenu(plugin, store: store, showDetail: showDetail).contextMenuItems }
     }
 
     private func showDetail() { store.pendingSheet = .detail(plugin.id) }
@@ -564,7 +564,7 @@ private struct LyricPluginRow: View {
 @MainActor
 struct LyricPluginActionMenu {
     enum Item {
-        case action(String, destructive: Bool, () -> Void)
+        case action(String, symbol: String, destructive: Bool, () -> Void)
         case divider
     }
 
@@ -574,15 +574,16 @@ struct LyricPluginActionMenu {
          beforeDelete: @escaping () -> Void = {}) {
         var items: [Item] = []
         if let showDetail {
-            items.append(.action(L10n.t("详情…"), destructive: false, showDetail))
+            items.append(.action(L10n.t("详情…"), symbol: "info.circle", destructive: false, showDetail))
         }
         if store.canCheckForUpdate(plugin) {
             let title = store.pendingUpdate(plugin) != nil ? L10n.t("更新…") : L10n.t("检查更新")
-            items.append(.action(title, destructive: false) { store.checkForUpdate(plugin.id) })
+            let symbol = store.pendingUpdate(plugin) != nil ? "arrow.down.circle" : "arrow.triangle.2.circlepath"
+            items.append(.action(title, symbol: symbol, destructive: false) { store.checkForUpdate(plugin.id) })
         }
-        items.append(.action(L10n.t("在访达中显示"), destructive: false) { store.revealInFinder(plugin) })
+        items.append(.action(L10n.t("在访达中显示"), symbol: "folder", destructive: false) { store.revealInFinder(plugin) })
         items.append(.divider)
-        items.append(.action(L10n.t("删除…"), destructive: true) {
+        items.append(.action(L10n.t("删除…"), symbol: "trash", destructive: true) {
             beforeDelete()
             store.requestDelete(plugin.id)
         })
@@ -593,7 +594,8 @@ struct LyricPluginActionMenu {
     var glassEntries: [SettingsGlassMenuEntry] {
         items.map { item in
             switch item {
-            case let .action(title, destructive, perform): destructive ? .destructiveAction(title, perform) : .action(title, perform)
+            case let .action(title, symbol, destructive, perform):
+                destructive ? .destructiveAction(title, symbol: symbol, perform) : .action(title, symbol: symbol, perform)
             case .divider: .divider
             }
         }
@@ -603,8 +605,8 @@ struct LyricPluginActionMenu {
     @ViewBuilder var contextMenuItems: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
             switch item {
-            case let .action(title, destructive, perform):
-                Button(title, role: destructive ? .destructive : nil, action: perform)
+            case let .action(title, symbol, destructive, perform):
+                Button(title, systemImage: symbol, role: destructive ? .destructive : nil, action: perform)
             case .divider:
                 Divider()
             }
@@ -812,7 +814,7 @@ struct LyricPluginAddSheet: View {
 
     private var upToDateBox: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
             Text(L10n.t("已是最新版本"))
             if let version = existing?.meta?.version, !version.isEmpty {
                 Text(verbatim: version).foregroundStyle(.secondary).monospacedDigit()
@@ -829,6 +831,7 @@ struct LyricPluginAddSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(text: $address, prompt: Text(verbatim: "https://example.com/source.js")) { Text(L10n.t("脚本地址")) }
                 .labelsHidden()
+                .namedForAccessibility(L10n.t("脚本地址"))
                 .disabled(busy)
                 .focused($addressFocused)
                 .settingsGlassTextField(inSheet: true, focused: addressFocused)
@@ -856,6 +859,7 @@ struct LyricPluginAddSheet: View {
             Button(L10n.t("继续")) { startDownload() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(busy || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .settingsProminentGlassButton(tint: .accentColor, inSheet: true)
         }
         .settingsGlassButtons(inSheet: true)
     }
@@ -1053,12 +1057,28 @@ struct LyricPluginAddSheet: View {
                 Button(primary, action: action)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!enabled)
+                    .settingsProminentGlassButton(tint: .accentColor, inSheet: true)
+            } else if isBusy {
+                Button(L10n.t("取消")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             } else {
-                Button(isBusy ? L10n.t("取消") : L10n.t("好")) { dismiss() }
+                Button(L10n.t("好")) { dismiss() }
                     .keyboardShortcut(.defaultAction)
+                    .settingsProminentGlassButton(tint: .accentColor, inSheet: true)
+                    .background { escapeDismiss }
             }
         }
         .settingsGlassButtons(inSheet: true)
+    }
+
+    /// 「好」已经占了回车,一颗按钮只认一个快捷键:Esc 由这颗看不见的接。
+    private var escapeDismiss: some View {
+        Button("") { dismiss() }
+            .keyboardShortcut(.cancelAction)
+            .buttonStyle(.plain)
+            .opacity(0)
+            .focusable(false)
+            .accessibilityHidden(true)
     }
 
     // MARK: 流程
@@ -1673,7 +1693,7 @@ struct LyricPluginDetailSheet: View {
             rows.append(.init(label: L10n.t("签名"), value: L10n.t("未签名")))
         }
         if let date = plugin.meta?.installedDate {
-            rows.append(.init(label: L10n.t("添加时间"), value: date.formatted(date: .numeric, time: .omitted)))
+            rows.append(.init(label: L10n.t("添加时间"), value: date.formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: L10n.locale))))
         }
         rows += sourceRows(plugin)
         if let row = lastCheckRow(plugin) { rows.append(row) }
@@ -1697,7 +1717,7 @@ struct LyricPluginDetailSheet: View {
     /// 现在装着的这一份(之后更新过)时只写时刻。
     private func lastCheckRow(_ plugin: InstalledLyricPlugin) -> LyricPluginFacts.Row? {
         guard store.canCheckForUpdate(plugin), let record = store.updateRecords[plugin.id], let date = record.checkedDate else { return nil }
-        let when = date.formatted(date: .numeric, time: .shortened)
+        let when = date.formatted(Date.FormatStyle(date: .numeric, time: .shortened, locale: L10n.locale))
         guard let finding = record.finding(installedSHA256: plugin.meta?.sha256) else {
             return .init(label: L10n.t("上次检查"), value: when)
         }
@@ -1749,6 +1769,18 @@ struct LyricPluginDetailSheet: View {
     }
 }
 
+private struct LyricPluginScrollKey: EnvironmentKey {
+    static let defaultValue: @MainActor (String) -> Void = { _ in }
+}
+
+private extension EnvironmentValues {
+    /// 把 `LyricPluginFittedScroll` 里带这个 id 的视图滚到顶。
+    var lyricPluginScroll: @MainActor (String) -> Void {
+        get { self[LyricPluginScrollKey.self] }
+        set { self[LyricPluginScrollKey.self] = newValue }
+    }
+}
+
 /// 高度跟着内容走、到 `maxHeight` 为止,再多就滚动。附着式面板按内容定高,里面直接放 ScrollView 会塌成最小高度,
 /// 所以量出内容的高度再定框。
 /// 卡片的投影(`settingsCardBackground(inSheet:)`,半径 16)要落在滚动区里面,不然被滚动区的边界齐刷刷切掉、卡间留下横带:
@@ -1764,11 +1796,17 @@ private struct LyricPluginFittedScroll<Content: View>: View {
     static var inset: EdgeInsets { EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20) }
 
     var body: some View {
+        ScrollViewReader { reader in
+            scroller.environment(\.lyricPluginScroll) { id in withAnimation(.easeInOut(duration: 0.25)) { reader.scrollTo(id, anchor: .top) } }
+        }
+    }
+
+    private var scroller: some View {
         let inset = Self.inset
         let limit = maxHeight + inset.top + inset.bottom
         let overflows = contentHeight > limit
         let scroller = overflows && scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
-        ScrollView {
+        return ScrollView {
             content
                 .padding(EdgeInsets(top: inset.top, leading: inset.leading, bottom: inset.bottom, trailing: max(0, inset.trailing - scroller)))
                 .background(GeometryReader { proxy in
@@ -1871,9 +1909,9 @@ private struct LyricPluginSettingRow: View {
                 } else {
                     Group {
                         if decl.isSecret {
-                            SecureField(decl.placeholder ?? "", text: $draft)
+                            SecureField(decl.placeholder ?? "", text: $draft).namedForAccessibility(decl.label)
                         } else {
-                            TextField(decl.placeholder ?? "", text: $draft)
+                            TextField(decl.placeholder ?? "", text: $draft).namedForAccessibility(decl.label)
                         }
                     }
                     .focused($fieldFocused)
@@ -1929,8 +1967,11 @@ private struct LyricPluginTestSection: View {
     @State private var result: Result<LyricPluginTestReport, LyricPluginEngine.Failure>?
     @State private var showRequests = false
     @FocusState private var focus: Field?
+    @Environment(\.lyricPluginScroll) private var scrollTo
 
     private enum Field { case title, artist }
+
+    private static let scrollID = "lyric-plugin-test"
 
     var body: some View {
         LyricPluginPanelCard(title: L10n.t("测试")) {
@@ -1938,11 +1979,13 @@ private struct LyricPluginTestSection: View {
             HStack(alignment: .bottom, spacing: 8) {
                 labeled(L10n.t("歌名")) {
                     TextField(L10n.t("歌名"), text: $title)
+                        .namedForAccessibility(L10n.t("歌名"))
                         .focused($focus, equals: .title)
                         .settingsGlassTextField(inSheet: true, focused: focus == .title)
                 }
                 labeled(L10n.t("歌手（可选）")) {
                     TextField(L10n.t("歌手（可选）"), text: $artist)
+                        .namedForAccessibility(L10n.t("歌手（可选）"))
                         .focused($focus, equals: .artist)
                         .settingsGlassTextField(inSheet: true, focused: focus == .artist)
                 }
@@ -1966,6 +2009,13 @@ private struct LyricPluginTestSection: View {
             }
         }
         }
+        // 滚动的落点比卡片高出一截:滚动区顶上那一圈是渐隐的,卡片顶贴着边会被遮淡。
+        .overlay(alignment: .top) {
+            Color.clear.frame(width: 1, height: 16)
+                .id(Self.scrollID)
+                .alignmentGuide(.top) { $0[.bottom] }
+                .allowsHitTesting(false)
+        }
         .onAppear {
             let now = PlaybackCoordinator.shared
             if title.isEmpty { title = now.title }
@@ -1973,7 +2023,17 @@ private struct LyricPluginTestSection: View {
             if let report = store.debugTestReports[id] { result = .success(report) }
         }
         .onChange(of: store.debugTestReports[id]) { _, report in
-            if let report { result = .success(report) }
+            if let report { finish(.success(report)) }
+        }
+    }
+
+    /// 结果排在面板最底下,出来之后滚到测试卡,不用自己往下翻。等面板按新高度排完再滚。
+    private func finish(_ outcome: Result<LyricPluginTestReport, LyricPluginEngine.Failure>) {
+        result = outcome
+        running = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            scrollTo(Self.scrollID)
         }
     }
 
@@ -1994,15 +2054,13 @@ private struct LyricPluginTestSection: View {
 
     private func run() {
         if let report = store.debugTestReports[id] {
-            result = .success(report)
+            finish(.success(report))
             return
         }
         running = true
         let title = title.trimmingCharacters(in: .whitespaces), artist = artist.trimmingCharacters(in: .whitespaces)
         Task {
-            let outcome = await LyricPluginEngine.test(id: id, title: title, artist: artist)
-            result = outcome
-            running = false
+            finish(await LyricPluginEngine.test(id: id, title: title, artist: artist))
         }
     }
 }
@@ -2038,7 +2096,7 @@ private struct LyricPluginTestResultView: View {
                     LyricPluginCodeBox(code: nil, detail: preview.joined(separator: "\n"))
                     Text(L10n.t("仅显示前几行"))
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
             if !text.limits.isEmpty {
@@ -2077,7 +2135,7 @@ private struct LyricPluginTestResultView: View {
                         }
                         Text(L10n.t("请求地址可能包含令牌，分享截图前请注意遮盖"))
                             .font(.system(size: 10.5))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     .textSelection(.enabled)
                     .padding(.top, 4)
@@ -2194,7 +2252,7 @@ struct LyricPluginTestText {
         }
         if let count = report.requestCount, count > 0 { parts.append(String(format: L10n.plural("%@ 个请求", count: count), count.formatted())) }
         if let ms = report.elapsedMs {
-            parts.append(String(format: L10n.t("%@ 秒"), (Double(ms) / 1000).formatted(.number.precision(.fractionLength(1)))))
+            parts.append(String(format: L10n.t("%@ 秒"), (Double(ms) / 1000).formatted(.number.precision(.fractionLength(1)).locale(L10n.locale))))
         }
         return parts.joined(separator: " · ")
     }

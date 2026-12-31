@@ -846,6 +846,19 @@ if [ -f "$FAT_DIR/$BERGAMOT_NAME" ]; then
   codesign --force --sign "$SIGN_ID" "$APP_DIR/Contents/Resources/$BERGAMOT_NAME"
 fi
 
+# 播放器读数小程序:App 常驻它读 Apple Music / Spotify 等的播放状态,缺了会退回 osascript(每个多占约 25MB)。
+# 最低系统版本和先合并再签的理由同下面 nowplaying-clients 那段。
+READER_SLICES=()
+for arch in $ARCHES; do
+  reader_out="$FAT_DIR/player-reader-$arch"
+  clang -Os -arch "$arch" -mmacosx-version-min=14.0 -Wno-multichar -Wno-four-char-constants -framework CoreServices \
+    -o "$reader_out" native/player-reader/player-reader.c
+  READER_SLICES+=("$reader_out")
+done
+rm -f "$APP_DIR/Contents/Resources/player-reader"
+merge_slices "$APP_DIR/Contents/Resources/player-reader" "${READER_SLICES[@]}"
+codesign --force --sign "$SIGN_ID" "$APP_DIR/Contents/Resources/player-reader"
+
 # 「按 bundle id 直接问某个播放器在放什么」的小 helper(焦点被别的 App 占走时用)。
 #
 # 形态跟别处都不一样,是被逼的:这些 MediaRemote 私有接口只对 **Apple 平台二进制**回话——
@@ -1166,12 +1179,14 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <!-- 关掉 libmalloc 的大块缓存:释放的大块(重解歌词缓存索引留下的几十 MB 缓冲)当场还给系统,
-         不在进程里攒着算进占用。只在经 LaunchServices 启动时生效(open、登录项、更新后重启),
-         不认这个变量的系统上没有效果。见 15 章决策 22。 -->
+         不在进程里攒着算进占用。MallocSpaceEfficient 让小块按省内存的方式排,碎片少一截。只在经 LaunchServices 启动时生效(open、登录项、更新后重启),
+         不认这两个变量的系统上没有效果。见 15 章决策 22、222。 -->
     <key>LSEnvironment</key>
     <dict>
         <key>MallocLargeCache</key>
         <string>0</string>
+        <key>MallocSpaceEfficient</key>
+        <string>1</string>
     </dict>
     <!-- 「发现新播放器」那条通知带两个按钮(加入信任列表/忽略),而默认的 banner 样式
          5 秒就自动消失、按钮要悬停才露出来。alert 样式常驻不走、按钮直接可见。

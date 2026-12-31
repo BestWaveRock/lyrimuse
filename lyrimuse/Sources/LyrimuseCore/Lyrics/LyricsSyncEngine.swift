@@ -3741,7 +3741,8 @@ public final class LyricsSyncEngine {
             }, budget: budget, options: breakOptions(for: surface))
             guard let last = segs.last else { return }
             if surface == .liveActivity {
-                segs = LiveActivityText.paced(segs, endMs: gapLineEndMs(at: last.lastLine) ?? gapLineStartMs(at: last.lastLine + 1))
+                segs = LiveActivityText.paced(segs, endMs: gapLineEndMs(at: last.lastLine) ?? gapLineStartMs(at: last.lastLine + 1),
+                                              minMs: budget.minSegmentMs ?? LiveActivityText.minSegmentMs)
             }
             surfaceBreaks[surface]?.segments += segs
             surfaceBreaks[surface]?.starts += segs.map(segmentStartMs)
@@ -3997,6 +3998,59 @@ public final class LyricsSyncEngine {
             out.compactNextText = after.plainText
             out.compactNextSide = after.side
             out.compactNextLine = after
+        }
+        return out
+    }
+
+    /// 实时活动点开后的卡片要的:当前这一整句(胶囊那边可能拆成了几段)和它前后几句。
+    public struct LiveActivityCardLines: Equatable {
+        /// 前奏、间奏里没有。
+        public var line: SyncedLyricLine?
+        /// 都按从早到晚排,空行、只有符号的行不算。
+        public var before: [String] = []
+        public var after: [String] = []
+        /// 胶囊把这一句拆成了哪几段、此刻是第几段;没拆时空。
+        public var parts: [String] = []
+        public var partIndex = 0
+
+        public init(line: SyncedLyricLine? = nil, before: [String] = [], after: [String] = [], parts: [String] = [], partIndex: Int = 0) {
+            (self.line, self.before, self.after, self.parts, self.partIndex) = (line, before, after, parts, partIndex)
+        }
+    }
+
+    /// `tick` 是同一刻 `surfaceTick(.liveActivity, …)` 的结果。
+    public func liveActivityCardLines(_ tick: SurfaceLyrics, before: Int, after: Int) -> LiveActivityCardLines {
+        var out = LiveActivityCardLines()
+        guard let segs = surfaceBreaks[.liveActivity]?.segments, !segs.isEmpty else { return out }
+        // 前面到哪一行为止、后面从哪一行起。
+        var above = -1, below = 0
+        if tick.isCredit {
+            out.line = tick.compactLine
+            above = (tick.compactLineIndex).map { segs[min(max($0 - 1, 0), segs.count - 1)].lastLine } ?? -1
+            below = displayLineCount
+        } else if let k = tick.compactLineIndex, segs.indices.contains(k) {
+            out.line = segs[k].part == nil ? tick.compactLine : buildLine(segs[k].firstLine)
+            if let part = segs[k].part {
+                out.parts = segs[max(k - part.index, 0)..<min(k - part.index + part.count, segs.count)].compactMap(\.part?.text)
+                out.partIndex = part.index
+            }
+            above = segs[k].firstLine - 1
+            below = segs[k].lastLine + 1
+        } else if let k = tick.lineIndex, segs.indices.contains(k) {
+            above = segs[k].lastLine
+            below = above + 1
+        }
+        func text(_ i: Int) -> String? {
+            let text = displayLineText(i).trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty || Self.isSymbolOnlyLine(text) ? nil : text
+        }
+        while above >= 0, out.before.count < before {
+            if let text = text(above) { out.before.insert(text, at: 0) }
+            above -= 1
+        }
+        while below < displayLineCount, out.after.count < after {
+            if let text = text(below) { out.after.append(text) }
+            below += 1
         }
         return out
     }

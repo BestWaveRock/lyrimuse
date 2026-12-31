@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"regexp"
 	"strings"
 )
 
@@ -42,10 +41,10 @@ import (
 //
 // 源头(qrcToYRC)已经改成按标记位置切分、不再匹配词文本,新解析出来的 YRC 不会再有这种残缺。
 // 所以它满足水位闸的两个前提 —— 幂等、且运行期不再产生,跑一遍就够(见 startupmigration.go)。
-var qrcLeftoverTokenRe = regexp.MustCompile(`([()]+)\((\d+),(\d+)\)`)
+var qrcLeftoverTokenRe = lazyRE(`([()]+)\((\d+),(\d+)\)`)
 
 // yrcTwoNumberTokenRe:计时行里残留的两数字词条(正常的逐字词条是三个数字),收了口的和没收口、紧接着下一个标记的。
-var yrcTwoNumberTokenRe = regexp.MustCompile(`\(\d+,\d+[()]`)
+var yrcTwoNumberTokenRe = lazyRE(`\(\d+,\d+[()]`)
 
 // yrcHasTwoNumberTokens:计时行(`[行始,行长]` 开头)里还有没有两数字词条。`[kana:…]` 这类行的两数字是它的
 // 正常写法,不看。
@@ -122,7 +121,7 @@ func migrateQRCLeftoverTokens() {
 	pins := lyricsPinnedKeys() // 读文件,不能压在 enrichMu 里(见 lyricsPinnedKeys 头注)
 	enrichMu.Lock()
 	fixed, dropped := 0, 0
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		repaired, ok := repairQRCLeftoverTokens(e.LyricsYRC.String())
 		if ok {
 			e.LyricsYRC = bt(repaired)
@@ -136,7 +135,7 @@ func migrateQRCLeftoverTokens() {
 		if !ok && !drop {
 			continue
 		}
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 	}
 	if dropped > 0 {
 		log.Printf("qrc leftover-token repair: dropped unrecoverable word timing of %d entries, they will be fetched again", dropped)

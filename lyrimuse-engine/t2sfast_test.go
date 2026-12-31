@@ -1,6 +1,8 @@
 package main
 
 import (
+	"hash/maphash"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -34,8 +36,8 @@ func toSimplifiedT2SReference(s string) string {
 			continue
 		}
 		r := runes[i]
-		if repl, ok := t2sCharMap[string(r)]; ok {
-			b.WriteString(repl)
+		if repl, ok := t2sCharMap.get(r); ok {
+			b.WriteRune(repl)
 		} else if std, ok := hanVariantMap[r]; ok {
 			b.WriteRune(std)
 		} else {
@@ -75,23 +77,14 @@ func TestNormLooseMemo(t *testing.T) {
 			t.Errorf("normLoose(%q) = %q / %q, want %q", in, first, again, want)
 		}
 	}
-	normLooseMemoMu.Lock()
 	saved := normLooseMemo
-	normLooseMemo = make(map[string]string, normLooseMemoMax)
-	for i := 0; len(normLooseMemo) < normLooseMemoMax; i++ {
-		normLooseMemo[strings.Repeat("k", 1)+string(rune(0x4e00+i))] = ""
+	normLooseMemo = newTextMemo(normLooseMemoMax)
+	for i := 0; normLooseMemo.size() < normLooseMemoMax; i++ {
+		normLooseMemo.put("k"+strconv.Itoa(i), "")
 	}
-	normLooseMemoMu.Unlock()
-	t.Cleanup(func() {
-		normLooseMemoMu.Lock()
-		normLooseMemo = saved
-		normLooseMemoMu.Unlock()
-	})
+	t.Cleanup(func() { normLooseMemo = saved })
 	normLoose("溢出之后")
-	normLooseMemoMu.RLock()
-	n := len(normLooseMemo)
-	normLooseMemoMu.RUnlock()
-	if n != 1 {
+	if n := normLooseMemo.size(); n != 1 {
 		t.Errorf("满了应整张清掉再记,现在 %d 条", n)
 	}
 }
@@ -99,9 +92,9 @@ func TestNormLooseMemo(t *testing.T) {
 // lyricsFileFold 的记忆跟现算一致(第二次起走记忆)。
 func TestLyricsFileFoldMemo(t *testing.T) {
 	for _, k := range []string{"A|Song|B", "陈奕迅|浮夸|U87", "AC/DC|Back In Black|Back In Black"} {
-		want := strings.ToLower(sanitizeLyricsFilename(k))
+		want := maphash.String(lyricsFoldSeed, strings.ToLower(sanitizeLyricsFilename(k)))
 		if first, again := lyricsFileFold(k), lyricsFileFold(k); first != want || again != want {
-			t.Errorf("lyricsFileFold(%q) = %q / %q, want %q", k, first, again, want)
+			t.Errorf("lyricsFileFold(%q) = %x / %x, want %x", k, first, again, want)
 		}
 	}
 }

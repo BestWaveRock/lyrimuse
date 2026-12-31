@@ -7,7 +7,7 @@ import os
 /// 展开卡里的进度条 + 时间行,独立子视图,两件事:
 /// ① 拖动的三个交互状态(@GestureState/测宽/悬停)在这里自持:挂在 NotchLyricsView 根上的话,拖动时每个指针事件(60~120Hz)都
 ///    整卡重估,实际要变的只有这十来个视图;
-/// ② 逐帧时钟是 `FrameTimeline`(30Hz 上限,同其余逐字填色口径),只包住进度条和两个时间数字;中间那组歌词偏移按钮不在时钟里,
+/// ② 时钟是 `FrameTimeline`(`tickInterval`,一秒 10 次),只包住进度条和两个时间数字;中间那组歌词偏移按钮不在时钟里,
 ///    只随父视图更新(05 章决策 62)。
 ///
 /// 两种数据来源,跟「歌词窗口」的 progressSection 同一套三态口径:
@@ -44,6 +44,10 @@ struct NotchScrubber: View {
     @GestureState private var scrubbingFraction: Double?
     // 进度条那一块的实际宽度,拖拽换算比例用。
     @State private var scrubWidth: CGFloat = 0
+    /// 多久重画一次。整条几百点走完一首歌,一秒只挪一两个点,这一档每次挪不到半个像素;每一拍都要让所在窗口更新一遍,
+    /// 别跟逐字填色共用 `WordKaraokeGradient.refreshInterval`(14 章决策 405)。拖动时位置跟手指走,不等这个钟。
+    static let tickInterval: Double = 0.1
+
     /// 光标是否停在进度条那一小条上(只影响它自己的粗细,跟卡片展开无关)。
     @State private var hoveringScrubber = false
 
@@ -73,22 +77,15 @@ struct NotchScrubber: View {
     /// 进度条本体 + 下面那行时间。播放态和暂停态共用,只是位置的来源不同;`ticking` 为 false 时时钟停着。
     private func scrubberAndTimes(durationMs: Int, ticking: Bool,
                                   positionMs: @escaping (Date) -> Int) -> some View {
-        VStack(spacing: 3) {
-            FrameTimeline(minimumInterval: WordKaraokeGradient.refreshInterval, paused: !ticking) { now in
-                let fraction = CGFloat(Double(positionMs(now)) / Double(durationMs))
-                // 底轨和已播段画在同一个 Canvas 里:随进度变的只有绘制位置。别改回按进度设 frame 宽度(每帧重新布局),
-                // 也别改回满宽胶囊 offset 再套 clipShape(后台换曲后已播段整条不画,见 05 章决策 144)
-                Canvas { context, size in
-                    let bounds = CGRect(origin: .zero, size: size)
-                    let track = Capsule().path(in: bounds)
-                    context.fill(track, with: .color(tint.opacity(0.18)))
-
-                    let inset = ProgressFillGeometry.leadingOffset(containerWidth: size.width, fraction: fraction)
-                    let played = Capsule().path(in: bounds.offsetBy(dx: -inset, dy: 0))
-                    var clipped = context
-                    clipped.clip(to: track)
-                    clipped.fill(played, with: .color(tint.opacity(0.85)))
-                }
+        let playedColor = NSColor(tint.opacity(0.85))
+        let trackColor = NSColor(tint.opacity(0.18))
+        return VStack(spacing: 3) {
+            FrameTimeline(minimumInterval: Self.tickInterval, paused: !ticking) { now in
+                // 底轨和已播段是同一棵图层树,随进度变的只有已播段的位移。别画成 `Canvas`:那要 SwiftUI 用 GPU 逐拍重画,播放期间
+                // 多占约 40MB(05 章决策 239);别按进度设 frame 宽度(每帧重新布局);也别用满宽胶囊 offset 再套 clipShape
+                // (后台换曲后已播段整条不画,见 05 章决策 144)
+                ProgressFillLayer(color: playedColor, trackColor: trackColor,
+                                  fraction: Double(positionMs(now)) / Double(durationMs), animatesChange: false)
             }
             .frame(height: scrubberHeight)
             // 变粗只发生在 6pt 高的槽内,不推开下面的时间行和播放键。
@@ -133,8 +130,12 @@ struct NotchScrubber: View {
             )
             // 播放器不吃外部跳转指令(Amazon Music)、或者在放广告时只显示、不能拖,见 `PlaybackCoordinator.acceptsSeek`。
             .allowsHitTesting(seekable)
+            .overlay {
+                PlaybackProgressAccessibility(durationMs: durationMs, seekable: seekable) { positionMs(Date()) }
+                    .allowsHitTesting(false)
+            }
             HStack {
-                FrameTimeline(minimumInterval: WordKaraokeGradient.refreshInterval, paused: !ticking) { now in
+                FrameTimeline(minimumInterval: Self.tickInterval, paused: !ticking) { now in
                     Text(Self.timeString(ms: positionMs(now)))
                 }
                 Spacer()
@@ -144,7 +145,7 @@ struct NotchScrubber: View {
                     lyricsOffsetControls
                     Spacer()
                 }
-                FrameTimeline(minimumInterval: WordKaraokeGradient.refreshInterval, paused: !ticking) { now in
+                FrameTimeline(minimumInterval: Self.tickInterval, paused: !ticking) { now in
                     Text("-" + Self.timeString(ms: max(0, durationMs - positionMs(now))))
                 }
             }
@@ -226,6 +227,9 @@ struct NotchScrubber: View {
                     PlaybackCoordinator.shared.resetLyricsOffset()
                 }
                 .modifier(NotchControlHint(key: Self.resetHintKey, text: canReset ? L10n.t("点按归零") : nil, hovered: $hoveredHint))
+                .accessibilityAddTraits(canReset ? .isButton : [])
+                .accessibilityHint(canReset ? L10n.t("点按归零") : "")
+                .accessibilityAction { if canReset { PlaybackCoordinator.shared.resetLyricsOffset() } }
         }
     }
 
@@ -242,7 +246,7 @@ struct NotchScrubber: View {
     }
 
     private func nudgeHelp(_ verb: String) -> String {
-        "\(verb) \(AppSettings.formattedSeconds(ms: lyricsOffsetStepMs))\(L10n.t("秒"))"
+        "\(verb) \(AppSettings.stepSeconds(ms: lyricsOffsetStepMs))"
     }
 
     /// 悬停 / 按下的底色**只能画在 10×11 这个标签尺寸上**。

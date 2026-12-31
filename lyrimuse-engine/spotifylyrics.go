@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,7 +58,7 @@ const (
 	spotifyLyricsParserName = "spotify-lyrics-cache"
 )
 
-var spotifyLyricsKeyRe = regexp.MustCompile(`https://spclient\.wg\.spotify\.com/color-lyrics/v2/track/([0-9A-Za-z]{22})/`)
+var spotifyLyricsKeyRe = lazyRE(`https://spclient\.wg\.spotify\.com/color-lyrics/v2/track/([0-9A-Za-z]{22})/`)
 
 // spotifyLyricsCacheDirOverride 让单测指定缓存目录;空 = 本机 Spotify 的。
 var spotifyLyricsCacheDirOverride string
@@ -369,12 +368,12 @@ func spotifyLocalLyricsTrackID(artist, title, album string) (id, idAlbum string)
 	prefix := legacyEnrichKey(artist, title, "")
 	enrichMu.Lock()
 	defer enrichMu.Unlock()
-	if e, ok := enrichCache[exact]; ok && e.SpotifyTrackID != "" {
+	if e, ok := enrichCache.get(exact); ok && e.SpotifyTrackID != "" {
 		return e.SpotifyTrackID, album
 	}
 	bestKey := ""
-	for k, e := range enrichCache {
-		if e.SpotifyTrackID != "" && strings.HasPrefix(legacyOfEnrichKey(k), prefix) && (bestKey == "" || k < bestKey) {
+	for k, e := range enrichCache.matching(func(k string) bool { return strings.HasPrefix(legacyOfEnrichKey(k), prefix) }) {
+		if e.SpotifyTrackID != "" && (bestKey == "" || k < bestKey) {
 			bestKey, id = k, e.SpotifyTrackID
 		}
 	}

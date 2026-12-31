@@ -8,7 +8,6 @@ import (
 	"log"
 	"log/slog"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -1963,7 +1962,7 @@ func (p *poller) lfmNowPlayingEcho(artist, title string, now time.Time) bool {
 }
 
 // lfmEchoAndRe:两边带空白的单词 and(不分大小写)。
-var lfmEchoAndRe = regexp.MustCompile(`(?i)\s+and\s+`)
+var lfmEchoAndRe = lazyRE(`(?i)\s+and\s+`)
 
 // lfmEchoFold 把单词 and 换成 &,其余原样(之后的比较走 looseContains,& 和空白都会被折掉)。
 func lfmEchoFold(s string) string {
@@ -2390,6 +2389,7 @@ func run(ctx context.Context, cfg *config, lb *lbClient) error {
 	go startNotifyTestWatcher(ctx)                    // 推送页「测一下」,见 notifytest.go
 	go startLyricsRematchWatcher(ctx)                 // 「重新自动匹配」,见 lyricsrematch.go 顶部注释
 	go startPodcastTranscriptWatcher(ctx)             // 「播客」单集的本机文字稿,见 applepodcaststranscript.go
+	go startPodcastStreamWatcher(ctx)                 // 「播客」启动时会把正在下的音频删掉,先开着,见 applepodcastsstream.go
 	go startPluginCoverWatcher(ctx)                   // App 要显示的自定义歌词来源封面经来源的出口代取,见 plugincoverapp.go
 	go startPrefetchImporter(ctx)                     // 导入清单里的歌在后台逐首解析,见 prefetchimport.go
 	go startSongEntityShadow(ctx)                     // 歌曲实体表在后台建、出诊断报告,见 songentitystore.go

@@ -286,9 +286,9 @@ func (s lyricSourceScrub) entry(e *enrichEntry) (changed, reset bool) {
 
 // oneSourceInstrumentalVerdicts:entries 里自动标的、依据只有一家的纯音乐条目(InstrumentalOneSource;用户标的、撤过的
 // 没有这个记号)和各自最近一轮的判决,等着按判决明细认那一家是谁。调用方持 enrichMu。
-func oneSourceInstrumentalVerdicts(entries map[string]enrichEntry) map[string]*lyricsDecision {
+func oneSourceInstrumentalVerdicts(entries enrichMap) map[string]*lyricsDecision {
 	var out map[string]*lyricsDecision
-	for k, e := range entries {
+	for k, e := range entries.all() {
 		if !autoInstrumentalOnOneSource(e) || e.LyricsDecision == nil {
 			continue
 		}
@@ -345,7 +345,7 @@ func (s lyricSourceScrub) decisionInstrumentalOnlyFrom(d *lyricsDecision) bool {
 // 没认出来的传 nil)时,撤掉标记和复核账、补空的退避从头算,条目回到没找到歌词的样子,交给下次播放和补空扫描重新找。
 // 认过之后条目换了判决、标记变了的不动。必须在 entry 之前调:entry 会把判决换成去掉它的候选的拷贝。见 09 章决策 474。
 func dropRemovedSourceInstrumental(e *enrichEntry, was *lyricsDecision) bool {
-	if was == nil || e.LyricsDecision != was || !autoInstrumentalOnOneSource(*e) {
+	if was == nil || !sameDecision(e.LyricsDecision, was) || !autoInstrumentalOnOneSource(*e) {
 		return false
 	}
 	e.Instrumental, e.InstrumentalOneSource, e.InstrumentalRecheckCount = false, false, 0
@@ -369,7 +369,7 @@ func purgeRetiredLyricSources() {
 	enrichMu.Lock()
 	var resetKeys []string
 	scrubbed, unmarked := 0, 0
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		dropped := dropRemovedSourceInstrumental(&e, instrumental[k])
 		changed, reset := retiredScrub.entry(&e)
 		if !changed && !dropped {
@@ -379,7 +379,7 @@ func purgeRetiredLyricSources() {
 			unmarked++
 		}
 		cancelInFlightEnrichLocked(k)
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		scrubbed++
 		if reset {
 			resetKeys = append(resetKeys, k)
@@ -429,7 +429,7 @@ func removeEmptiedLyricsBody(key string) {
 	enrichSaveMu.Lock()
 	defer enrichSaveMu.Unlock()
 	enrichMu.Lock()
-	e, ok := enrichCache[key]
+	e, ok := enrichCache.get(key)
 	empty := ok && e.Lyrics.IsZero() && e.LyricsYRC.IsZero() && e.LyricsTr.IsZero() && e.LyricsRoma.IsZero() &&
 		e.PlainLyrics.IsZero() && e.LyricsBG.IsZero()
 	enrichMu.Unlock()

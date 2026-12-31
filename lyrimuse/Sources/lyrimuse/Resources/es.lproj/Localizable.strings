@@ -209,6 +209,7 @@
 "API Key 或区域有误" = "La API Key o la región no son correctas";
 "API Key 无效" = "La API Key no es válida";
 "API Key 无效或额度已用完" = "La API Key no es válida o se agotó la cuota";
+"API Key 无效，请核对后重试" = "API Key no válida. Compruébala e inténtalo de nuevo";
 "Aeri 接口" = "API de Aeri";
 "Amazon Music 专辑页" = "Página del álbum en Amazon Music";
 "Amazon Music 曲目 ID 一致" = "Mismo ID de pista de Amazon Music";
@@ -230,6 +231,7 @@
 "Apple Music 账号连接" = "Conexión de la cuenta de Apple Music";
 "Apple 各地商店署名" = "Crédito en las tiendas de Apple";
 "Apple 按曲名反查" = "Búsqueda en Apple por título";
+"Apple 播客" = "Apple Podcasts";
 "Apple 目录署名" = "Crédito del catálogo de Apple";
 "Apple 翻译" = "Traducción de Apple";
 "Bergamot 翻译模型" = "Modelos de Bergamot";
@@ -268,6 +270,11 @@
 "ISO 15919，如 ನಮಸ್ಕಾರ → namaskāra" = "ISO 15919, p. ej. ನಮಸ್ಕಾರ → namaskāra";
 "ISO 15919，如 നമസ്കാരം → namaskāraṁ" = "ISO 15919, p. ej. നമസ്കാരം → namaskāraṁ";
 "ISRC 一致" = "Mismo ISRC";
+"JavaScript 开关：上次检测通过（%@）" = "Opción JavaScript: verificada, funciona (%@)";
+"JavaScript 开关：已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效" = "Opción JavaScript: desactivada. Aún funciona solo porque el navegador no se ha reiniciado; dejará de funcionar al reiniciarlo";
+"JavaScript 开关：已开启" = "Opción JavaScript: activada";
+"JavaScript 开关：无法确认（无法读取该浏览器的配置文件）" = "Opción JavaScript: estado desconocido (no se puede leer el archivo de preferencias de este navegador)";
+"JavaScript 开关：未开启" = "Opción JavaScript: desactivada";
 "KKBOX 歌曲 ID 一致" = "Mismo ID de canción de KKBOX";
 "KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词" = "Letras guardadas en caché por KKBOX, Spotify, Amazon Music y LX Music";
 "LRCLIB 拒绝了请求（可能是所在网络或地区被拦截），并非这首歌曲无歌词" = "LRCLIB rechazó la solicitud (puede que tu red o tu región estén bloqueadas). No significa que la canción no tenga letra";
@@ -283,6 +290,7 @@
 "Last.fm 或 ListenBrainz" = "Last.fm o ListenBrainz";
 "Last.fm 拒绝了 API Key" = "Last.fm rechazó la API Key";
 "Last.fm 拒绝写入，Scrobble 已暂停，授权可能已在网站上被撤销" = "Last.fm rechaza los scrobbles, así que se han pausado. Puede que tu autorización se haya revocado en el sitio web de Last.fm";
+"Last.fm 暂时不可用，请稍后重试" = "Last.fm no está disponible en este momento. Inténtalo más tarde";
 "Last.fm 统计可用时使用 Last.fm，否则使用 ListenBrainz" = "Usa Last.fm si sus estadísticas están disponibles; si no, ListenBrainz";
 "Last.fm 账号" = "Cuenta de Last.fm";
 "Last.fm 账号建议" = "Sugerencias de la cuenta de Last.fm";
@@ -349,6 +357,7 @@
 "Scrobble 的播放器" = "Reproductores para scrobble";
 "Scrobble 短于 30 秒的曲目" = "Hacer scrobble de canciones de menos de 30 s";
 "Scrobble 规则" = "Reglas de scrobble";
+"Secret 有误，请核对后重试" = "Secret incorrecto. Compruébalo e inténtalo de nuevo";
 "SendKey 无效" = "SendKey no válida";
 "Server酱" = "ServerChan";
 "Slack Incoming Webhook：报告将发送到工作区中的指定频道" = "Webhook entrante de Slack. Los informes se publican en un canal de tu espacio de trabajo";
@@ -469,7 +478,6 @@
 "上次收听" = "Última escucha";
 "上次检查" = "Última comprobación";
 "上次检查：%@" = "Última comprobación: %@";
-"上次检测通过（%@）" = "Verificado, funciona (%@)";
 "上次自动匹配 %1$@ 首，找到 %2$@ 首" = "Última vez: %1$@ buscadas, %2$@ encontradas";
 "上次自动导入：%1$@，共 %2$@ 份" = "Última importación automática: %1$@, %2$@ archivos";
 "上次自动导入：%1$@，共 %2$@ 份#one" = "Última importación automática: %1$@, %2$@ archivo";
@@ -561,7 +569,7 @@
 "两耳都显示当前句" = "Ambos lados muestran la línea actual";
 "两首探测曲均无响应，该源目前可能不可用" = "Ninguna de las dos canciones de prueba respondió; puede que esta fuente no esté disponible ahora";
 "个人 API Key" = "API Key personal";
-"个人是一串数字，群组以 -100 开头" = "Un número para una persona; los grupos empiezan por -100";
+"个人是一串数字，群组以 -100 开头" = "Un número; los grupos empiezan por -100";
 "中" = "Mediano";
 "中国移动旗下的音乐平台" = "Servicio de música de China Mobile";
 "中文" = "Chino";
@@ -624,6 +632,7 @@
 "仅在机器人安全设置选择「加签」时需要填写，留空则按未加签处理" = "Solo hace falta si la seguridad del bot tiene activada la «Firma»; déjalo vacío para tratarlo como sin firma";
 "仅当前条目" = "Solo la entrada actual";
 "仅恢复主题、字体、颜色和悬停时不透明度" = "Solo restablece el tema, la fuente, los colores y la opacidad al pasar el puntero";
+"仅按钮" = "Solo botones";
 "仅搜索无歌词或仅有纯文本歌词的歌曲" = "Solo canciones sin letra o con letra en texto sin formato";
 "仅显示前几行" = "Solo se muestran las primeras líneas";
 "仅显示所用播放器和播放进度，不发送歌名、歌手、专辑、歌词、链接和「在播放器上收听」按钮" = "Solo muestra el reproductor que usas y el progreso. No se envían el título, el artista, el álbum, la letra, los enlaces ni el botón «Escuchar en el reproductor»";
@@ -855,6 +864,7 @@
 "内建屏幕" = "Integrada";
 "内建屏幕上会与灵动岛歌词重叠" = "Se superpone a la letra en el notch en la pantalla integrada";
 "内置 API Key" = "API Key integrada";
+"内置 API Key 已失效，可改用个人 API Key" = "La API Key integrada ya no funciona. Puedes usar una API Key personal";
 "内置 API Key 未开通 Pro" = "La API Key integrada requiere Pro";
 "内置 API Key 未开通 Pro，Scrobble 已暂停" = "La API Key integrada requiere Pro: scrobble en pausa";
 "内置 API Key 未开通 Pro，听歌报告读不到 Last.fm 数据" = "La API Key integrada no tiene Pro, así que los informes de escucha no pueden leer datos de Last.fm";
@@ -905,6 +915,7 @@
 "切换" = "Cambiar";
 "切换到其他歌曲前是否保存修改？" = "¿Guardar los cambios antes de pasar a otra canción?";
 "切换到播放器" = "Cambiar al reproductor";
+"切换到这些 App 时收起，露出 App 自己的触控栏，切走后展开" = "Se contrae al cambiar a una de estas apps para mostrar su propia Touch Bar, y se expande al cambiar a otra";
 "切换回 iCloud" = "Volver a iCloud";
 "切换迷你/完整尺寸" = "Cambiar a tamaño mini/completo";
 "切歌时新歌名从刘海下方滑出，数秒后收回" = "Al cambiar de canción, el nuevo título aparece bajo el notch durante unos segundos";
@@ -928,6 +939,7 @@
 "删除副本…" = "Eliminar copias…";
 "删除原文件" = "Eliminar originales";
 "删除后不再推送到这个渠道，推送记录会保留" = "Al eliminarlo, dejan de enviarse informes a este canal; el historial de envíos se conserva";
+"删除后，以下语言也无法翻译：%@" = "Al eliminarlo, tampoco se podrán traducir: %@";
 "删除失败" = "No se pudo eliminar";
 "删除失败，请重试" = "No se pudo eliminar. Inténtalo de nuevo";
 "删除本地记录…" = "Eliminar letras guardadas…";
@@ -964,6 +976,7 @@
 "剩余 %@ 次收听，可稍后继续" = "quedan %@ escuchas, puedes continuar más tarde";
 "剩余 %@ 次收听，可稍后继续#one" = "queda %@ escucha, puedes continuar más tarde";
 "剩余时长" = "Restante";
+"剩余时间" = "Tiempo restante";
 "副行" = "Segunda línea";
 "副行：%@" = "Segunda línea: %@";
 "功能清单" = "Lista de funciones";
@@ -1003,6 +1016,7 @@
 "占用空间：%@" = "Espacio usado: %@";
 "卡拉OK" = "Karaoke";
 "卡拉OK效果" = "Efecto karaoke";
+"卡片内容" = "Contenido de la tarjeta";
 "卡纳达语" = "Canarés";
 "印地语" = "Hindi";
 "即将完成" = "casi listo";
@@ -1015,6 +1029,7 @@
 "原文 + 读音" = "Original + romanización";
 "原文件没有改动" = "El archivo original no se modificó";
 "原来的 %@ 文件可以留作副本，删除前会先自动备份" = "Conserva los archivos %@ actuales como copias o elimínalos. Se hace una copia de seguridad antes de eliminar";
+"原生" = "Nativo";
 "去 GitHub" = "Ir a GitHub";
 "去 GitHub 点个 star" = "Dar una estrella en GitHub";
 "去年今日收听 %@ 次，以下为循环最多的歌曲" = "Hoy hace un año: %@ reproducciones, lo más repetido";
@@ -1071,6 +1086,7 @@
 "可在快捷指令、Raycast、Alfred 等工具中打开；将指针悬停在上方的快捷键上，可拷贝对应操作的链接" = "Ábrelos desde Atajos, Raycast, Alfred y herramientas similares. Pasa el puntero sobre un atajo de arriba para copiar el enlace de esa acción";
 "可拖到任意位置" = "Arrástrala a cualquier lugar";
 "可添加" = "Disponibles";
+"可能会挤掉几个菜单栏图标" = "Puede ocultar algunos iconos de la barra de menús";
 "可能是 QQ 音乐 iPad 版设置里开了「允许多应用同时播放」" = "Puede que «允许多应用同时播放» (reproducir junto con otras apps) esté activado en los ajustes de QQ Music para iPad";
 "可能是 QQ 音乐设置里没勾选「启用媒体键/远程控制事件」" = "Puede que «启用媒体键/远程控制事件» (teclas multimedia y control remoto) esté desactivado en los ajustes de QQ Music";
 "可能是网易云音乐 iPad 版设置里开了「允许与其他应用同时播放」" = "Puede que «允许与其他应用同时播放» (reproducir junto con otras apps) esté activado en los ajustes de NetEase Cloud Music para iPad";
@@ -1186,7 +1202,6 @@
 "在 Edge 菜单栏中依次选择「查看 › 开发人员 › 允许 Apple 事件中的 JavaScript」" = "En la barra de menús de Edge: Ver › Desarrollador › Permitir JavaScript de eventos de Apple";
 "在 GitHub 提交请求" = "Solicítalo en GitHub";
 "在 GitHub 新建 issue，自动附带版本、系统与播放器信息" = "Abre una incidencia en GitHub con tu versión, macOS y reproductor ya incluidos";
-"在 GitHub 查看这一版的发布说明" = "Notas de esta versión en GitHub";
 "在 GitHub 讨论区的问答分类中提问" = "Pregunta en la categoría Q&A de GitHub Discussions";
 "在 KKBOX 中显示专辑" = "Mostrar álbum en KKBOX";
 "在 KKBOX 中显示歌手" = "Mostrar artista en KKBOX";
@@ -1198,6 +1213,7 @@
 "在 ListenBrainz 上打开" = "Abrir en ListenBrainz";
 "在 ListenBrainz 上查看" = "Ver en ListenBrainz";
 "在 Lyrimuse 中提交 Spotify" = "Enviar Spotify desde Lyrimuse";
+"在 Mac 上打开 Lyrimuse「设置 › 歌词显示 › 歌词窗口 › 网页歌词」，重新扫描二维码" = "En el Mac, abre Ajustes › Mostrar letra › Ventana de letra › Letra web en Lyrimuse y vuelve a escanear el código QR";
 "在 MusicBrainz 上搜索" = "Buscar en MusicBrainz";
 "在 Telegram 中向 @BotFather 发送 /newbot 创建机器人，并将获得的 Token 填入「机器人 Token」。然后向机器人发送任意消息，在浏览器中打开 https://api.telegram.org/bot你的Token/getUpdates，chat 下的 id 即为 Chat ID" = "En Telegram, envía /newbot a @BotFather para crear un bot y pega el token que te dé en «Token del bot». Luego envía un mensaje a tu bot y abre https://api.telegram.org/bot<tu token>/getUpdates en un navegador. El id dentro de chat es tu ID del chat";
 "在 Whale 菜单栏中依次选择「View › Developer › Allow JavaScript from Apple Events」。Whale 的这些菜单项在中文系统下也显示为英文" = "En la barra de menús de Whale: View › Developer › Allow JavaScript from Apple Events";
@@ -1234,6 +1250,7 @@
 "在左侧选择句子后，图片会显示在这里" = "Elige líneas a la izquierda y la imagen aparecerá aquí";
 "在快捷指令中通过「打开 X-Callback URL」打开，歌名、歌手、专辑和当前歌词将作为参数返回" = "Ábrelo con «Abrir URL de X-Callback» en Atajos. El título, el artista, el álbum y la línea actual se devuelven como parámetros";
 "在手机或电脑上安装 ntfy，订阅一个他人难以猜到的主题名，然后将主题地址（如 https://ntfy.sh/你的主题）填入此处。使用自建服务器时填写其地址" = "Instala ntfy en tu teléfono o tu Mac, suscríbete a un tema difícil de adivinar e introduce aquí su URL (como https://ntfy.sh/tu-tema). Si usas un servidor propio, introduce su URL";
+"在指定 App 中收起" = "Contraer en las apps elegidas";
 "在播放器中播放任意歌曲，歌词将自动显示" = "Reproduce algo en tu reproductor y la letra aparecerá aquí";
 "在支持 HDR 的屏幕上提亮已唱部分，开启后更耗电" = "Ilumina la parte cantada en pantallas HDR. Consume más energía al activarlo";
 "在歌手前添加「演唱：」，在专辑前添加「专辑：」。歌名和歌手位于同一行时不添加" = "Añade “de” antes del artista y “en” antes del álbum. No se añade si el título y el artista comparten línea";
@@ -1299,6 +1316,7 @@
 "多行歌词" = "Letra en varias líneas";
 "夜幕卡片" = "Tarjeta nocturna";
 "大" = "Grande";
+"大字歌词" = "Letra grande";
 "大小写/空格" = "Mayúsculas/espacios";
 "大模型" = "Modelo de IA";
 "好" = "Aceptar";
@@ -1387,15 +1405,17 @@
 "封面" = "Ilustración";
 "封面与进度" = "Ilustración y progreso";
 "封面位置" = "Posición de la ilustración";
+"封面和歌词" = "Ilustración y letra";
 "封面色卡片，左耳封面，歌词在下方" = "Tarjeta del color de la ilustración, ilustración a la izquierda y letra debajo";
 "封面角标" = "Insignia en la ilustración";
+"封面配色" = "Colores de la ilustración";
 "将 %@ 次收听添加到 Last.fm？" = "¿Añadir %@ escuchas a Last.fm?";
 "将 %@ 次收听添加到 Last.fm？#one" = "¿Añadir %@ escucha a Last.fm?";
 "将「Lyrimuse」拷贝到剪贴板，用作申请页中的应用名称" = "Copia «Lyrimuse» para pegarlo como nombre de la app";
 "将仅在 ListenBrainz 上的收听添加到 Last.fm，两边都有的收听不会重复添加" = "Añade a Last.fm las escuchas que solo están en ListenBrainz; las que están en ambos no se añaden de nuevo";
 "将从 ListenBrainz 删除「%@」的这次收听，整点后生效" = "Esta escucha de «%@» se eliminará de ListenBrainz a la próxima hora en punto";
-"将删除全部 %d 条本地记录，包括手动编辑和从候选中采纳的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词" = "Se eliminarán los %d registros locales, incluidas las letras que editaste o elegiste entre las candidatas, junto con sus archivos de letra exportados. Antes se hace una copia de seguridad automática, que puedes restaurar con «Restaurar desde copia automática» en este menú. Al reproducirse, se volverá a buscar la letra de las canciones";
-"将删除全部 %d 条本地记录，包括手动编辑和从候选中采纳的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词#one" = "Se eliminará %d registro local, incluida la letra que editaste o elegiste entre las candidatas, junto con su archivo de letra exportado. Antes se hace una copia de seguridad automática, que puedes restaurar con «Restaurar desde copia automática» en este menú. Al reproducirse, se volverá a buscar la letra de las canciones";
+"将删除全部 %d 条本地记录，包括手动编辑和从候选中采用的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词" = "Se eliminarán los %d registros locales, incluidas las letras que editaste o elegiste entre las candidatas, junto con sus archivos de letra exportados. Antes se hace una copia de seguridad automática, que puedes restaurar con «Restaurar desde copia automática» en este menú. Al reproducirse, se volverá a buscar la letra de las canciones";
+"将删除全部 %d 条本地记录，包括手动编辑和从候选中采用的歌词，已导出的歌词文件也会一并删除。清空前会自动备份，可通过此菜单中的「从自动备份恢复」找回。之后播放的歌曲会重新匹配歌词#one" = "Se eliminará %d registro local, incluida la letra que editaste o elegiste entre las candidatas, junto con su archivo de letra exportado. Antes se hace una copia de seguridad automática, que puedes restaurar con «Restaurar desde copia automática» en este menú. Al reproducirse, se volverá a buscar la letra de las canciones";
 "将删除动态封面和联网查询的缓存并立即重启，用到时会重新获取；设置、歌词与播放记录不受影响" = "Se eliminarán las ilustraciones animadas y las consultas en caché, y Lyrimuse se reiniciará de inmediato; se volverán a obtener cuando hagan falta. Los ajustes, las letras y el historial de escucha se conservan";
 "将删除本机的全部账号凭证、密钥与设置，下次启动时重新显示设置引导。备份与导出的文件不受影响，没有备份时请先备份" = "Borra todas las credenciales de cuentas, claves y ajustes de este Mac; el asistente de configuración se abrirá en el próximo inicio. Las copias de seguridad y los archivos exportados se conservan. Si no tienes copia, haz una antes";
 "将听歌报告推送到手机、群聊或自建服务" = "Envía los informes de escucha a tu teléfono, a chats de grupo o a tu propio servicio";
@@ -1434,6 +1454,7 @@
 "尚未修改" = "Aún sin cambios";
 "尚未加载" = "Aún sin cargar";
 "尚未在 %@ 上测试" = "No probado en %@";
+"尚未在浏览器中允许访问，请重试" = "No se ha permitido el acceso en el navegador. Inténtalo de nuevo";
 "尚未手动选定过歌词；此后选定的歌词将直接锁定" = "Aún no has elegido ninguna letra manualmente; a partir de ahora, la que elijas quedará bloqueada de inmediato";
 "尚未检查更新" = "Aún no se han buscado actualizaciones";
 "尚未添加" = "Ninguna añadida";
@@ -1588,6 +1609,7 @@
 "已改存为 %1$@，共 %2$@ 首" = "%2$@ canciones guardadas como %1$@";
 "已改存为 %@" = "Guardado como %@";
 "已改用自定义位置" = "Usando una ubicación personalizada";
+"已放时间" = "Tiempo transcurrido";
 "已断开" = "Desconectada";
 "已断开的屏幕" = "Pantalla desconectada";
 "已断开，恢复提交到 ListenBrainz" = "Desconectado. Reanuda el envío a ListenBrainz";
@@ -1763,7 +1785,7 @@
 "当前条目" = "Entrada actual";
 "当前条目无歌词" = "La entrada actual no tiene letra";
 "当前歌词" = "Línea actual";
-"当前歌词为手动修改或手动采纳，并非下方自动决策的结果" = "La letra actual la editaste o elegiste tú, no la decisión automática de abajo";
+"当前歌词为手动修改或手动采用，并非下方自动决策的结果" = "La letra actual la editaste o elegiste tú, no la decisión automática de abajo";
 "当前歌词的出处" = "Origen de la letra actual";
 "当前演唱的歌词" = "Línea que se está cantando";
 "当前版本的 Lyrimuse 无法识别此脚本的清单，未加载" = "Esta versión de Lyrimuse no reconoce el manifiesto de este script y no lo cargó";
@@ -1964,6 +1986,7 @@
 "授权已失效。请在「%@」中移除旧条目，重新添加当前运行的 Lyrimuse.app，然后重启 Lyrimuse" = "El permiso ya no es válido. En %@, elimina la entrada antigua, añade el Lyrimuse.app que estás usando y reinicia Lyrimuse";
 "授权已失效。请在「%@」中移除旧条目，重新添加当前运行的 Lyrimuse.app，选择「覆盖系统保护」，然后重启 Lyrimuse" = "El permiso ya no es válido. En %@, elimina la entrada antigua, añade el Lyrimuse.app que estás usando, elige «Anular protecciones del sistema» y reinicia Lyrimuse";
 "授权已失效，Scrobble 已暂停" = "Autorización revocada: scrobble en pausa";
+"授权已过期，请重试" = "La autorización ha caducado. Inténtalo de nuevo";
 "排名升降对比的是上一期（%@ – %@）" = "Los cambios de puesto se comparan con el periodo anterior (%@ – %@)";
 "排序" = "Ordenar";
 "排版" = "Diseño";
@@ -2038,6 +2061,7 @@
 "播放器音量" = "Volumen del reproductor";
 "播放控制" = "Controles";
 "播放控制位置" = "Posición de los controles";
+"播放控制触发区域" = "Zona para mostrar controles";
 "播放控制跟随主题" = "Controles a juego con el tema";
 "播放时显示动画，暂停时静止" = "Se anima mientras suena la música y se detiene en pausa";
 "播放本地歌曲时，把确定的歌词写进文件" = "Al reproducir una canción local, escribe la letra elegida en el archivo";
@@ -2171,6 +2195,8 @@
 "无法在沙箱中运行，出于安全考虑未加载" = "No se pudo ejecutar en el sandbox; por seguridad no se cargó";
 "无法完成同步" = "No se pudo completar la sincronización";
 "无法完成补交" = "No se pudo completar el envío";
+"无法建立安全连接" = "No se pudo establecer una conexión segura";
+"无法打开 Apple Music 登录页" = "No se pudo abrir la página de inicio de sesión de Apple Music";
 "无法打开「%1$@」：%2$@" = "No se pudo abrir «%1$@»: %2$@";
 "无法打开此文件夹：%@" = "No se pudo abrir esta carpeta: %@";
 "无法撤销，请重试" = "No se pudo deshacer. Inténtalo de nuevo";
@@ -2184,7 +2210,6 @@
 "无法注册此来源" = "No se pudo registrar esta fuente";
 "无法添加" = "No se pudo añadir";
 "无法确定歌手，不存入" = "Artista desconocido, no se guarda";
-"无法确认状态（无法读取该浏览器的配置文件）" = "Estado desconocido (no se puede leer el archivo de preferencias de este navegador)";
 "无法移动损坏的配置文件：%@" = "No se pudo apartar el archivo de configuración dañado: %@";
 "无法获取 Apple Music 接口的公共访问令牌（无法连接 music.apple.com），可能是网络问题，稍后重试通常可恢复" = "No se pudo obtener el token de acceso público de la API de Apple Music (no se puede acceder a music.apple.com). Suele ser un problema de red y se resuelve al reintentar más tarde";
 "无法获取「那年今日」：%@ 未响应" = "No se pudo cargar «Un día como hoy»: %@ no respondió";
@@ -2199,6 +2224,7 @@
 "无法读取 %@ 的歌词缓存，点按查看处理方法" = "No se puede leer la caché de letras de %@. Haz clic para ver qué hacer";
 "无法读取 Last.fm 收听记录，请选择 Last.fm 上没有的来源" = "No se pueden leer las escuchas de Last.fm. Elige las fuentes que no están en Last.fm";
 "无法读取所选文件" = "No se pudo leer el archivo seleccionado";
+"无法读取更新信息" = "No se pudo leer la información de actualización";
 "无法读取歌词记录" = "No se pudieron leer los registros de letras";
 "无法读取此备份：可能未开启 iCloud Drive，或该文件夹尚未同步" = "No se puede leer esta copia. Puede que iCloud Drive esté desactivado o que la carpeta aún no se haya sincronizado";
 "无法读取此文件" = "No se pudo leer este archivo";
@@ -2206,7 +2232,7 @@
 "无法读取该文件（需保存为 UTF-8 文本），未保存" = "No se pudo leer el archivo (guárdalo como texto UTF-8); no se guardó";
 "无法读取这个文件" = "No se pudo leer este archivo";
 "无法读取这份备份" = "No se pudo leer esta copia de seguridad";
-"无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采纳" = "No se puede leer la letra de esta canción (falta el archivo o está dañado), así que no se puede guardar para no sobrescribir lo que hay en el disco. Usa «Buscar letra» para adoptar una copia nueva";
+"无法读取这首歌曲的歌词内容（歌词文件缺失或损坏）。为避免覆盖磁盘上的内容，暂时无法保存修改。可通过「搜索候选歌词」重新采用" = "No se puede leer la letra de esta canción (falta el archivo o está dañado), así que no se puede guardar para no sobrescribir lo que hay en el disco. Usa «Buscar letra» para adoptar una copia nueva";
 "无法读取这首歌曲的解析记录" = "No se puede leer la decisión de letra de esta canción";
 "无法读取部分播放器的播放状态，其歌词无法随播放同步" = "No se puede leer el estado de reproducción de algunos reproductores, así que su letra no irá sincronizada";
 "无法运行测试" = "No se pudo ejecutar la prueba";
@@ -2219,6 +2245,8 @@
 "无法连接到此地址" = "No se pudo conectar con esta URL";
 "无法连接同步服务，网页上的状态未更新" = "No se puede acceder al servidor de sincronización, así que la página web no se actualiza";
 "无法连接所依赖的上游源（网易云音乐 / QQ 音乐），本轮未能查询" = "No se pudo conectar con sus fuentes de origen (NetEase / QQ Music), así que no se pudo buscar en esta ronda";
+"无法连接更新服务器" = "No se pudo conectar al servidor de actualizaciones";
+"无法连接服务器" = "No se pudo conectar con el servidor";
 "无源应答" = "Ninguna fuente respondió";
 "无源应答 %@ 首" = "%@ sin respuesta de fuentes";
 "无符合条件的歌曲" = "No hay canciones coincidentes";
@@ -2347,6 +2375,7 @@
 "更新…" = "Actualizar…";
 "更新「%@」" = "Actualizar «%@»";
 "更新与帮助" = "Actualizaciones y ayuda";
+"更新包无法解压" = "No se pudo descomprimir la actualización";
 "更新后原有授权已失效。请在系统设置中通过「−」移除 Lyrimuse，再通过「+」重新添加，然后点按「重启歌词引擎」" = "Tras la actualización, el permiso anterior ya no es válido. En Ajustes del Sistema, elimina Lyrimuse con «−», vuelve a añadirlo con «+» y haz clic en «Reiniciar motor de letras»";
 "更新地址" = "URL de actualización";
 "更新地址上的脚本属于其他来源" = "El script de la URL de actualización pertenece a otra fuente";
@@ -2573,6 +2602,7 @@
 "查看歌曲简介" = "Ver notas de la canción";
 "查看识别为同一首歌的其他条目，可拆分误识别的条目" = "Ver otras entradas identificadas como la misma canción y separar las identificadas por error";
 "查看详情 ›" = "Ver detalles ›";
+"查看这一版改了什么" = "Ver los cambios de esta versión";
 "查看进度详情" = "Ver detalles del progreso";
 "查看选用这份歌词的依据：当时的候选、得分与淘汰原因" = "Por qué se eligió esta letra: candidatas, puntuaciones y descartes en el momento de la decisión";
 "查询 %d 组" = "%d grupos de consultas";
@@ -2667,8 +2697,10 @@
 "歌词内容与 %@ 相同" = "Misma letra y tiempos de línea que %@";
 "歌词内容与其他歌词源高度一致（2 家及以上 250 · 1 家 150），版本不符的候选不计" = "El texto coincide con otras fuentes (2+ fuentes 250 · 1 fuente 150); las candidatas de otra versión no cuentan";
 "歌词列表" = "Lista de letras";
-"歌词占满整条触控栏；需要调节亮度、音量等时，请先点按左端的 ✕ 收起歌词" = "La letra ocupa toda la Touch Bar. Para acceder al brillo, el volumen y otros botones del sistema, toca primero ✕ a la izquierda para contraer la letra";
+"歌词占满整条触控栏；需要调节亮度、音量等时，请先收起歌词" = "La letra ocupa toda la Touch Bar. Para acceder al brillo, el volumen y otros botones del sistema, contrae primero la letra";
 "歌词同步" = "Letra sincronizada";
+"歌词和副行" = "Letra y segunda línea";
+"歌词和按钮" = "Letra y botones";
 "歌词在下方" = "Letra debajo";
 "歌词在两耳" = "Letra a los lados";
 "歌词在中间" = "Letra en el centro";
@@ -2773,6 +2805,7 @@
 "正在导入监视文件夹中的新文件…" = "Importando archivos nuevos de la carpeta vigilada…";
 "正在导出收听历史" = "Exportando historial de escucha";
 "正在应用到歌词引擎…" = "Aplicando al motor de letras…";
+"正在打开登录页…" = "Abriendo la página de inicio de sesión…";
 "正在搜索歌词…" = "Buscando letra…";
 "正在搜索：%@" = "Buscando: %@";
 "正在播放" = "Reproduciendo";
@@ -2890,9 +2923,11 @@
 "没听出来，歌词未调整" = "No se pudo reconocer. La letra no cambia";
 "没有写入这个文件的权限" = "No hay permiso para escribir en este archivo";
 "没有可翻译为当前译文语言的模型" = "Ningún modelo puede traducir a tu idioma de traducción";
+"没有安装更新的权限" = "No hay permiso para instalar la actualización";
 "没有封面时显示「%@」" = "Muestra «%@» si no hay ilustración";
 "没有封面时显示所选图标" = "Muestra el icono elegido si no hay ilustración";
 "没有要补交的收听" = "No hay escuchas pendientes";
+"没有访问权限" = "Sin permiso de acceso";
 "没能写入歌曲文件" = "No se pudo escribir en el archivo de la canción";
 "没能取到真实数据（网络或后台服务未响应），先用测试数据示意" = "No se pudieron obtener datos reales (la red o el servicio en segundo plano no responde), así que se muestran datos de ejemplo";
 "没能移到「应用程序」文件夹" = "No se pudo mover Lyrimuse a Aplicaciones";
@@ -3077,6 +3112,7 @@
 "确定要清空全部电台校准吗？" = "¿Borrar todas las calibraciones de radio?";
 "确认无歌词后才收起，找到歌词后自动展开；搜索期间照常显示" = "Solo se contrae tras confirmar que no hay letra y se expande de nuevo al encontrarla. Se sigue mostrando durante la búsqueda";
 "确认重置" = "Sí, restablecer";
+"磁盘空间不足" = "No hay suficiente espacio en disco";
 "磁盘空间不足，需要 %@" = "No hay suficiente espacio en disco. Se necesitan %@";
 "示例" = "Ejemplo";
 "示例歌曲" = "Canción de ejemplo";
@@ -3370,6 +3406,7 @@
 "菜单栏歌词" = "Letra en la barra de menús";
 "菜单栏正中" = "Centro";
 "菜单栏正中：歌词显示在菜单栏中间，避开 App 菜单、右侧图标和刘海" = "Centro: la letra aparece en medio de la barra de menús, sin tapar los menús de las apps, los iconos de la derecha ni el notch";
+"菜单栏胶囊" = "Cápsula de la barra de menús";
 "落后 %d 分" = "Por detrás: %d pts";
 "薄" = "Fino";
 "行上按 %1$@ 次计，明细合计 %2$@ 次" = "La fila cuenta %1$@; el desglose suma %2$@";
@@ -3469,7 +3506,6 @@
 "该组合已分配给「%@」" = "Esa combinación ya está asignada a «%@»";
 "该组合已被 macOS 占用" = "macOS ya usa esa combinación";
 "该组合是本 App 菜单中「%@」的快捷键" = "Esa combinación es el atajo de teclado de «%@» en el menú de esta app";
-"该选项已关闭。当前仍可使用是因为浏览器尚未重启，重启后将失效" = "Esta opción está desactivada. Aún funciona solo porque el navegador no se ha reiniciado; dejará de funcionar al reiniciarlo";
 "详情…" = "Detalles…";
 "语言" = "Idioma";
 "语言不符" = "Idioma distinto";
@@ -3480,6 +3516,7 @@
 "请先在此卡片中填写：%@" = "Rellena %@ primero";
 "请先填写 API Key" = "Se requiere la API Key";
 "请先填写 Secret" = "Se requiere el Secret";
+"请先将 Lyrimuse 移到「应用程序」文件夹" = "Primero mueve Lyrimuse a Aplicaciones";
 "请先播放一首歌曲，再选择「搜索歌词…」" = "Reproduce una canción y vuelve a elegir «Buscar letra…»";
 "请启用歌词引擎，并开启以下权限；未开启的权限仅影响对应功能" = "Activa el motor de letras y los permisos siguientes; un permiso desactivado solo afecta a su propia función";
 "请在 @BotFather 中核对 Token" = "Comprueba el token con @BotFather";
@@ -3505,6 +3542,7 @@
 "请检查令牌或账号" = "Revisa el token o la cuenta";
 "请检查网络和地址" = "Comprueba la red y la URL";
 "请检查网络；在部分网络环境下，Telegram 需开启系统代理才能连接" = "Comprueba la red. En algunas redes, Telegram solo es accesible a través del proxy del sistema";
+"请检查记录文件的读取权限" = "Comprueba que Lyrimuse tenga permiso para leer el archivo de registros";
 "请求地址可能包含令牌，分享截图前请注意遮盖" = "Las URL de las solicitudes pueden incluir tokens; ocúltalos antes de compartir una captura";
 "请求权限" = "Solicitar acceso";
 "请求系统授权" = "Solicitar acceso";
@@ -3617,6 +3655,7 @@
 "这一期的第一天" = "Primer día de este periodo";
 "这一期还没有收听记录，先用测试数据示意" = "Aún no hay escuchas en este periodo, así que se muestran datos de ejemplo";
 "这不是普通的音频文件" = "No es un archivo de audio normal";
+"这个 API Key 已被 Last.fm 停用" = "Last.fm ha suspendido esta API Key";
 "这个地址看起来是%@的。要换平台，请删除这个渠道后重新添加" = "Esta URL parece de %@. Para cambiar de plataforma, elimina este canal y vuelve a añadirlo";
 "这个播放器放的是另一个母版，换用它自家平台的歌词才对得上" = "Este reproductor emite otro máster, así que la letra de su propia plataforma es la que encaja";
 "这个文件有多个硬链接，写入会把它们拆开" = "Este archivo tiene varios enlaces físicos y escribir en él los separaría";
@@ -3686,6 +3725,7 @@
 "连接正常" = "Conexión correcta";
 "连接账号" = "Conectar";
 "连接账号…" = "Conectar cuenta…";
+"连接超时，请稍后重试" = "Se agotó el tiempo de conexión. Inténtalo más tarde";
 "连续收听 %d 次，点按展开每一次" = "Reproducida %d veces seguidas. Haz clic para ver cada una";
 "连续混音版，与原版编排不同" = "Mezcla continua, con un arreglo distinto del original";
 "迷你尺寸" = "Tamaño mini";
@@ -3728,6 +3768,7 @@
 "选择灵动岛样式" = "Elige un estilo para el notch";
 "选择用于播放此网站的浏览器" = "Elige el navegador que usas para este sitio";
 "选择要分享的句子" = "Elige las líneas que quieres compartir";
+"选择要收起触控栏歌词的 App，可多选" = "Elige las apps en las que se contrae la letra de la Touch Bar (puedes seleccionar varias)";
 "选择要监视的歌词文件夹" = "Elige la carpeta de letras que quieres vigilar";
 "选择要识别的版本" = "Elige qué versiones detectar";
 "透明" = "Transparente";
@@ -3902,6 +3943,7 @@
 "音乐 App" = "Apps de música";
 "音叉" = "Diapasón";
 "音浪" = "Onda de audio";
+"音浪和歌词" = "Onda de audio y letra";
 "音符" = "Nota";
 "音量" = "Volumen";
 "音频输出" = "Salida de audio";

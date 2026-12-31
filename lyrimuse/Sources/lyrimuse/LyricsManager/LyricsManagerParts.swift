@@ -153,6 +153,12 @@ enum LyricsPreviewHighlight: Equatable {
                 candidateEmbeddedMs: embeddedOffsetMs, isCurrent: isCurrent)
         }
     }
+
+    /// 点时间跳转时交的总偏移:在用的那份交 nil,由播放侧按目标位置换算(听声音对出来的偏移前后段可能不一样)。
+    @MainActor
+    var seekOffsetMs: Int? {
+        if case .ownTimeline(_, isCurrent: false) = self { offsetMs } else { nil }
+    }
 }
 
 /// `.ownTimeline` 那种当前句:每 0.1 秒按播放位置(锚点外推,暂停时取冻结位置)加偏移在行的时间里找一次,行号变了才发布,
@@ -404,6 +410,7 @@ struct LyricsManagerOptionList: View {
         VStack(alignment: .leading, spacing: 6) {
             if searchable {
                 TextField(L10n.t("搜索"), text: $query)
+                    .namedForAccessibility(L10n.t("搜索"))
                     .settingsGlassTextField()
             }
             ScrollView {
@@ -888,6 +895,7 @@ struct LyricsManagerFact: View {
             Image(systemName: icon)
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             Text(text).lineLimit(1)
         }
         .font(.system(size: 12.5))
@@ -909,6 +917,7 @@ struct LyricsManagerTag: View {
             Image(systemName: icon)
                 .environment(\.locale, latinIcon ? Locale(identifier: "en") : .current)
                 .font(.system(size: 9.5, weight: .semibold))
+                .accessibilityHidden(true)
             Text(text).lineLimit(1)
         }
         .font(.system(size: 11, weight: .medium))
@@ -1063,13 +1072,14 @@ struct LyricsManagerOffsetControl: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "timer").foregroundStyle(.secondary)
+            Image(systemName: "timer").foregroundStyle(.secondary).accessibilityHidden(true)
             Text(L10n.t("时间轴")).foregroundStyle(.secondary)
             Button { onStep(-1) } label: {
                 Image(systemName: "minus").frame(width: 18, height: 18).contentShape(Rectangle())
             }
-            .help(String(format: L10n.t("延后 %@ 秒显示"), stepText))
+            .iconButtonName(String(format: L10n.t("延后 %@ 秒显示"), stepText))
             TextField("0.0", text: $text)
+                .accessibilityLabel(L10n.t("时间轴"))
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
                 .monospacedDigit()
@@ -1085,7 +1095,7 @@ struct LyricsManagerOffsetControl: View {
             Button { onStep(1) } label: {
                 Image(systemName: "plus").frame(width: 18, height: 18).contentShape(Rectangle())
             }
-            .help(String(format: L10n.t("提前 %@ 秒显示"), stepText))
+            .iconButtonName(String(format: L10n.t("提前 %@ 秒显示"), stepText))
             if isNonZero {
                 Button(L10n.t("重置"), action: onReset)
                     .foregroundStyle(Color.accentColor)
@@ -1189,6 +1199,8 @@ struct LyricsManagerPreviewList: View {
                                     language: AppLanguageObserver.shared.appLanguage,
                                     playback: playback, position: position, comparePosition: comparePosition,
                                     seek: seekBox.with(onSeek), frameClock: frameClock, karaokeLease: karaokeLease))
+            // 系统「键盘导航」开着时,行里可选的文字会把 Tab 卡在第一句:整块不进 Tab 顺序,点选拷贝照旧(11 章决策 222)。
+            .focusable(false)
             .background(FrameClockHost(clock: frameClock, pausesWhenOccluded: true).frame(width: 0, height: 0))
             .onChange(of: current) { _, _ in
                 scrollToCurrent(animated: true)
@@ -1228,9 +1240,18 @@ struct LyricsManagerPreviewList: View {
             .onDisappear { LyricsPreviewDebugState.remove(debugID) }
     }
 
-    /// 几百行以上的内容(播客、听书的转录)只建视口附近的行;普通歌曲给 nil,整份常驻。见 11 章决策 204。
+    private static var isIntel: Bool {
+        #if arch(x86_64)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    /// 几百行以上的内容(播客、听书的转录)只建视口附近的行;普通歌曲给 nil,整份常驻(Intel 机器从 80 行起就只建附近的)。
+    /// 见 11 章决策 204。
     private func rowPlan(_ id: LyricsPreviewRowsID) -> LyricsPreviewRowPlan? {
-        guard LyricsLayerRowWindow.isPartial(rows: rows.count) else { return nil }
+        guard rows.count >= LyricsLayerRowWindow.previewPartialRows(isIntel: Self.isIntel) else { return nil }
         let rows = rows, compare = compare, mode = mode, showsTimeColumn = showsTimeColumn
         return LyricsPreviewRowPlan(
             id: id,
@@ -2279,6 +2300,7 @@ struct LyricsManagerLineEditor: View {
                     .textFieldStyle(.plain)
                     .focused(focus, equals: field)
                     .onKeyPress(phases: [.down, .repeat]) { handleKey($0, at: field) }
+                    .accessibilityLabel(L10n.t("歌词"))
             } else {
                 // 行高钉成输入框的行高:中文回落字体的行高比系统字体高 1pt,不钉住的话点进去那一句会跳一下。
                 Text(text.isEmpty ? " " : text)
@@ -2398,7 +2420,7 @@ struct LyricsManagerLineEditor: View {
         let label = line.timeMs.map(LyricsPreviewText.timeLabel) ?? ""
         if timeLocked {
             HStack(spacing: 4) {
-                Image(systemName: "lock.fill").font(.system(size: 8.5))
+                Image(systemName: "lock.fill").font(.system(size: 8.5)).accessibilityHidden(true)
                 Text(label).font(.system(size: 13).monospacedDigit())
             }
             .foregroundStyle(isCurrent ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
@@ -2406,6 +2428,7 @@ struct LyricsManagerLineEditor: View {
         } else if editingStamps == index {
             // 回车:合法才改上、收起;不合法响一声,留在框里接着改。Esc 放弃。焦点离开见 body 里那条 onChange。
             TextField("", text: $stampDraft)
+                .accessibilityLabel(L10n.t("时间"))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12).monospacedDigit())
                 .focused($stampFieldFocused)

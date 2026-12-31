@@ -4,7 +4,7 @@
 
 [English](feature-list.md) · [简体中文](feature-list.zh-CN.md) · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · [Español](feature-list.es.md) · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · Italiano · [Português (Brasil)](feature-list.pt-BR.md) · [Tiếng Việt](feature-list.vi.md) · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · [Türkçe](feature-list.tr.md) · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse è un’app per Mac open source (GPL-3.0) per testi sincronizzati parola per parola, per macOS 14 o versioni successive su Apple Silicon e Intel. Mostra il testo di Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC e di YouTube Music o Spotify Web in riproduzione in un browser: fluttuante sulla scrivania, accanto al notch, nella barra dei menu, sulla Touch Bar o in una finestra testo completa, con traduzioni e pronuncia (pinyin, jyutping cantonese, Tâi-lô del min nan, romaji giapponese, romanizzazione del coreano). Fa lo scrobble su Last.fm e ListenBrainz e può mostrare su Discord cosa stai ascoltando. L’interfaccia è disponibile in inglese, cinese semplificato, cinese tradizionale, giapponese, coreano, spagnolo, francese, tedesco, italiano, portoghese brasiliano, vietnamita, russo, ucraino, thailandese, turco e hindi.
+Lyrimuse è un’app per Mac open source (GPL-3.0) per testi sincronizzati parola per parola, per macOS 14 o versioni successive su Apple Silicon e Intel. Mostra il testo di Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC e di YouTube Music o Spotify Web in riproduzione in un browser: fluttuante sulla scrivania, accanto al notch, nella barra dei menu, sulla Touch Bar o in una finestra testo completa, con traduzioni e pronuncia (pinyin, jyutping cantonese, Tâi-lô del min nan, romaji giapponese, romanizzazione del coreano). Fa lo scrobble su Last.fm e ListenBrainz e può mostrare su Discord cosa stai ascoltando. L’interfaccia è disponibile in inglese, cinese semplificato, cinese tradizionale, giapponese, coreano, spagnolo, francese, tedesco, italiano, portoghese brasiliano, vietnamita, russo, ucraino, thailandese, turco e hindi.
 
 Questo elenco riporta ogni funzione di Lyrimuse: cosa fa, dove si trova nelle impostazioni e se è attiva o no dopo l’installazione; in fondo ci sono tutte le impostazioni della finestra Impostazioni. Viene mantenuto insieme al codice e aggiornato a ogni modifica.
 
@@ -42,6 +42,7 @@ Queste funzioni restano disattivate dopo l’installazione. Attivale prima nelle
 | [Testo nella barra dei menu](#feature-menu-bar-lyrics) | Impostazioni › Visualizzazione testo › Barra dei menu › Testo nella barra dei menu |
 | [Testo sulla Touch Bar](#feature-touch-bar-lyrics) | Impostazioni › Visualizzazione testo › Touch Bar › Testo Touch Bar |
 | [La Touch Bar si fa da parte mentre scrivi](#feature-touch-bar-collapse-while-typing) | Impostazioni › Visualizzazione testo › Touch Bar › Comportamento › Comprimi durante la digitazione |
+| [La Touch Bar si fa da parte nelle app scelte](#feature-touch-bar-collapse-in-apps) | Impostazioni › Visualizzazione testo › Touch Bar › Comportamento › Comprimi nelle app scelte |
 | [Evidenziazione HDR nella finestra testo](#feature-lyrics-window-hdr) | Impostazioni › Visualizzazione testo › Finestra testo › Colore › Evidenziazione HDR |
 | [La finestra Mini si nasconde in pausa o a tutto schermo](#feature-mini-window-auto-hide) | Impostazioni › Visualizzazione testo › Finestra testo › Comportamento › Nascondi in pausa |
 | [Sfondo Spotify Canvas](#feature-spotify-canvas) | Impostazioni › Visualizzazione testo › Finestra testo › Sfondo › Spotify Canvas |
@@ -143,7 +144,7 @@ Quando un file audio contiene un intero album o una raccolta, controlla prima il
 
 ### Usa i testi già salvati dal player
 
-I testi che Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music e Any Listen hanno già salvato su questo Mac si possono usare direttamente: la stessa versione mostrata dal player, e più in fretta (per Apple Music e Spotify, solo i brani di cui il player ha mostrato il testo). QQ Music legge il testo parola per parola dalla cache locale del client QQ. Per NetEase Cloud Music il brano viene riconosciuto dalla libreria locale del player, così si recupera proprio quella versione senza cercarla. Per reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA e VLC, e con Apple Music, LX Music, Any Listen o Spotube quando riproducono un file locale della libreria o dell’elenco locale, si usa il testo contenuto nel file in riproduzione o in un file .lrc con lo stesso nome. QQ Music, Kuwo, NetEase Cloud Music e Kugou richiedono che Lyrimuse abbia “Accesso completo al disco” in Impostazioni di Sistema; senza, i testi vengono comunque trovati online.
+I testi che Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music e Any Listen hanno già salvato su questo Mac si possono usare direttamente: la stessa versione mostrata dal player, e più in fretta (per Apple Music e Spotify, solo i brani di cui il player ha mostrato il testo). QQ Music legge il testo parola per parola dalla cache locale del client QQ. Per NetEase Cloud Music il brano viene riconosciuto dalla libreria locale del player, così si recupera proprio quella versione senza cercarla. Per Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA e VLC, e con Apple Music, LX Music, Any Listen o Spotube quando riproducono un file locale della libreria o dell’elenco locale, si usa il testo contenuto nel file in riproduzione o in un file .lrc con lo stesso nome. QQ Music, Kuwo, NetEase Cloud Music e Kugou richiedono che Lyrimuse abbia “Accesso completo al disco” in Impostazioni di Sistema; senza, i testi vengono comunque trovati online.
 
 - Disattivata di default
 - Impostazioni: Player › Permessi e servizi › Accesso completo al disco
@@ -359,10 +360,23 @@ Una capsula in stile Dynamic Island accanto al notch, in alto sullo schermo; ce 
 
 ### Attività in tempo reale
 
-L’illustrazione e la riga attuale appaiono come attività in tempo reale di macOS: nella Dynamic Island sui MacBook Pro che ce l’hanno, o in una capsula nella barra dei menu sugli altri Mac. Le parole si illuminano mentre vengono cantate. Fai clic per aprire una scheda con titolo, artista, riga attuale e avanzamento. Scompare dopo 30 secondi di pausa. Richiede macOS 27.3 o versioni successive e un Mac con Apple Silicon.
+L’illustrazione e la riga attuale appaiono come attività in tempo reale di macOS: nella Dynamic Island sui MacBook Pro che ce l’hanno, o in una capsula nella barra dei menu sugli altri Mac. Le parole si illuminano mentre vengono cantate. Fai clic per aprire una scheda con titolo, artista, riga attuale e avanzamento. La scheda ha tre stili e puoi scegliere che cosa mostra. Ogni lato della capsula può mostrare l’illustrazione, un’onda audio animata, il testo, il titolo e l’artista o il tempo. Scompare dopo 30 secondi di pausa. Richiede macOS 27.3 o versioni successive e un Mac con Apple Silicon.
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Attività in tempo reale › Attività in tempo reale
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Stile
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Righe
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Seconda riga
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Illustrazione
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Titolo e artista
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Testo
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Colori dell’illustrazione
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Barra di avanzamento
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Contenuto della scheda › Tempo
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Capsula nella barra dei menu
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Capsula nella barra dei menu › Sinistra
+- Impostazioni: Visualizzazione testo › Attività in tempo reale › Capsula nella barra dei menu › Destra
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ Mentre il cursore è in un campo di testo, il testo sulla Touch Bar può comprim
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Touch Bar › Comportamento › Comprimi durante la digitazione
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### La Touch Bar si fa da parte nelle app scelte
+
+Scegli delle app, per esempio un lettore video: il testo sulla Touch Bar si comprime quando passi a una di queste, così compare la sua Touch Bar, e si riespande quando passi ad altro.
+
+- Disattivata di default
+- Impostazioni: Visualizzazione testo › Touch Bar › Comportamento › Comprimi nelle app scelte
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Blocca il testo fluttuante dov’è, o richiedi una pressione prolungata prima d
 
 ### Controlli al passaggio del mouse
 
-Quando punti il testo fluttuante compare una fila di pulsanti rapidi. Anche il testo nella barra dei menu può mostrare i controlli di riproduzione al passaggio del mouse. I controlli del testo fluttuante possono usare i colori del tema.
+Quando punti il testo fluttuante compare una fila di pulsanti rapidi. Anche il testo nella barra dei menu può mostrare i controlli di riproduzione al passaggio del mouse. I controlli del testo fluttuante possono usare i colori del tema. Nel testo fluttuante possono anche comparire solo quando punti i pulsanti.
 
 - Attiva di default
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Mostra controlli al passaggio
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Area per mostrare controlli
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Colore › Adatta controlli al tema
 - Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Mostra controlli al passaggio
 - Impostazioni: Visualizzazione testo › Barra dei menu › Comportamento › Mostra controlli al passaggio
@@ -719,7 +743,7 @@ Il testo in un browser web. “Testo web” mostra esattamente ciò che mostra l
 
 ### Trentuno player, scegline più di uno o rilevali automaticamente
 
-Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, reAMP in stile Winamp, VOX, player locale lossless e hi-res, Pine Player, player locale gratuito che riproduce quasi ogni formato, foobar2000, il classico player locale arrivato da Windows, Cog, player locale open source che riproduce anche i formati chiptune e tracker, Swinsian, player locale pensato per librerie di grandi dimensioni, Plexamp, il lettore musicale di Plex per il proprio server, MyGo Music, player open source che riproduce file locali e aggiunge altre fonti tramite plugin, Audirvana, player hi-res per audiofili, Serato DJ, software per DJ molto usato dai DJ professionisti, IINA, lettore multimediale open source basato su mpv, VLC, lettore multimediale open source di VideoLAN, Kaset, l’app di YouTube Music, Pear Desktop, un’app desktop open source per YouTube Music, Aeri (in precedenza ytm-rs), un client nativo di YouTube Music scritto in Rust, Spotube, un client musicale open source con il catalogo fornito dai plugin, WeRead per gli audiolibri, e Apple Podcasts, integrata in macOS (gli episodi non sono trattati come brani, ma se Podcasts ha in cache la trascrizione di un episodio, la mostra parola per parola). Scegline più di uno insieme, o lascia il rilevamento automatico per seguire ciò che macOS mostra come “In riproduzione”. Funziona anche la radio di Apple Music, con nome e logo della stazione mentre parla il conduttore. Gli episodi dei podcast di Spotify mostrano titolo, nome del programma e copertina, e se Spotify ha una trascrizione sincronizzata, appare parola per parola.
+Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, Reamp in stile Winamp, VOX, player locale lossless e hi-res, Pine Player, player locale gratuito che riproduce quasi ogni formato, foobar2000, il classico player locale arrivato da Windows, Cog, player locale open source che riproduce anche i formati chiptune e tracker, Swinsian, player locale pensato per librerie di grandi dimensioni, Plexamp, il lettore musicale di Plex per il proprio server, MyGo Music, player open source che riproduce file locali e aggiunge altre fonti tramite plugin, Audirvana, player hi-res per audiofili, Serato DJ, software per DJ molto usato dai DJ professionisti, IINA, lettore multimediale open source basato su mpv, VLC, lettore multimediale open source di VideoLAN, Kaset, l’app di YouTube Music, Pear Desktop, un’app desktop open source per YouTube Music, Aeri (in precedenza ytm-rs), un client nativo di YouTube Music scritto in Rust, Spotube, un client musicale open source con il catalogo fornito dai plugin, WeRead per gli audiolibri, e Apple Podcasts, integrata in macOS (gli episodi non sono trattati come brani, ma se Podcasts ha in cache la trascrizione di un episodio, la mostra parola per parola). Scegline più di uno insieme, o lascia il rilevamento automatico per seguire ciò che macOS mostra come “In riproduzione”. Funziona anche la radio di Apple Music, con nome e logo della stazione mentre parla il conduttore. Gli episodi dei podcast di Spotify mostrano titolo, nome del programma e copertina, e se Spotify ha una trascrizione sincronizzata, appare parola per parola.
 
 - Impostazioni: Player › App musicali
 - Impostazioni: Player › App musicali › Scegli quali versioni rilevare
@@ -757,7 +781,7 @@ I player che non sono in elenco si possono aggiungere dalla cartella Applicazion
 
 ### Permessi, solo dove servono
 
-Apple Music, Spotify, Kaset, VOX, Swinsian e Audirvana richiedono il permesso “Automazione” per leggere cosa è in riproduzione. QQ Music, Kuwo, NetEase Cloud Music e Kugou richiedono “Accesso completo al disco” per i testi salvati e le code, Soda Music, VOX e Cog per le code; Kuwo lo usa anche per i preferiti e le illustrazioni locali. Apple Podcasts lo richiede per mostrare parola per parola le trascrizioni degli episodi. StreetVoice lo usa per la durata, il testo e la pagina di ogni brano. La calibrazione dell’avanzamento per Amazon Music, Pine Player, Cog e IINA, la playlist di Pine Player, i pulsanti Casuale, Ripeti e Preferito di QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, reAMP, Pine Player, foobar2000, Cog, Any Listen e IINA, il volume di foobar2000 e di Cog e i pulsanti di riproduzione di QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen e IINA quando un’altra app occupa “In riproduzione” richiedono “Accessibilità”. I player web richiedono “Automazione” per il browser e la sua opzione “Consenti JavaScript da Apple Events”. Firefox e i browser basati su Firefox non richiedono né l’una né l’altra, solo l’estensione Lyrimuse. Serato DJ richiede l’accesso alla “Rete locale” la prima volta. Dopo aver attivato il server API di Pear Desktop e fatto clic su “Consenti” in Pear Desktop, Lyrimuse riconosce video musicali e podcast e prepara i testi dei brani successivi. Dopo aver attivato Stream Deck in “Collegamenti”, nelle impostazioni di Aeri, Lyrimuse legge e imposta Casuale, Ripeti, Preferito e volume, e la posizione è più precisa. Gli altri player non richiedono nulla. In Impostazioni vedi lo stato attuale di ciascuno. VLC usa il permesso “Automazione” solo per il volume e per i pulsanti di riproduzione quando un’altra app occupa “In riproduzione”. I pulsanti Casuale e Ripeti di VLC e la lettura della sua playlist per preparare i testi successivi funzionano solo se Lyrimuse ha già “Accessibilità”.
+Apple Music, Spotify, Kaset, VOX, Swinsian e Audirvana richiedono il permesso “Automazione” per leggere cosa è in riproduzione. QQ Music, Kuwo, NetEase Cloud Music e Kugou richiedono “Accesso completo al disco” per i testi salvati e le code, Soda Music, VOX e Cog per le code; Kuwo lo usa anche per i preferiti e le illustrazioni locali. Apple Podcasts lo richiede per mostrare parola per parola le trascrizioni degli episodi. StreetVoice lo usa per la durata, il testo e la pagina di ogni brano. La calibrazione dell’avanzamento per Amazon Music, Pine Player, Cog e IINA, la playlist di Pine Player, i pulsanti Casuale, Ripeti e Preferito di QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, Reamp, Pine Player, foobar2000, Cog, Any Listen e IINA, il volume di foobar2000 e di Cog e i pulsanti di riproduzione di QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen e IINA quando un’altra app occupa “In riproduzione” richiedono “Accessibilità”. I player web richiedono “Automazione” per il browser e la sua opzione “Consenti JavaScript da Apple Events”. Firefox e i browser basati su Firefox non richiedono né l’una né l’altra, solo l’estensione Lyrimuse. Serato DJ richiede l’accesso alla “Rete locale” la prima volta. Dopo aver attivato il server API di Pear Desktop e fatto clic su “Consenti” in Pear Desktop, Lyrimuse riconosce video musicali e podcast e prepara i testi dei brani successivi. Dopo aver attivato Stream Deck in “Collegamenti”, nelle impostazioni di Aeri, Lyrimuse legge e imposta Casuale, Ripeti, Preferito e volume, e la posizione è più precisa. Gli altri player non richiedono nulla. In Impostazioni vedi lo stato attuale di ciascuno. VLC usa il permesso “Automazione” solo per il volume e per i pulsanti di riproduzione quando un’altra app occupa “In riproduzione”. I pulsanti Casuale e Ripeti di VLC e la lettura della sua playlist per preparare i testi successivi funzionano solo se Lyrimuse ha già “Accessibilità”.
 
 - Impostazioni: Player › Permessi e servizi › Permesso Automazione
 - Impostazioni: Player › Permessi e servizi › Accesso completo al disco
@@ -769,7 +793,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian e Audirvana richiedono il permesso �
 
 ### Controlli di riproduzione e spostamento nel brano
 
-Riproduci, metti in pausa, passa a un altro brano e trascina la barra di avanzamento dalla finestra testo o dal notch espanso. Casuale, Ripeti, Preferito e volume dipendono dal player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC e YouTube Music nel browser ne supportano alcuni o tutti, mentre NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music hanno Preferito, e LX Music anche il volume dopo aver attivato Open API nelle sue impostazioni. Riproduzione, pausa, cambio brano e Preferito possono avere scorciatoie globali. Quando qualcosa come un video nel browser occupa “In riproduzione”, riproduzione, pausa e cambio brano per QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen e IINA passano dai loro menu o dalla loro barra di riproduzione, e non è possibile spostarsi nel brano. Per VLC passano dal suo AppleScript.
+Riproduci, metti in pausa, passa a un altro brano e trascina la barra di avanzamento dalla finestra testo o dal notch espanso. Casuale, Ripeti, Preferito e volume dipendono dal player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC e YouTube Music nel browser ne supportano alcuni o tutti, mentre NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music hanno Preferito, e LX Music anche il volume dopo aver attivato Open API nelle sue impostazioni. Riproduzione, pausa, cambio brano e Preferito possono avere scorciatoie globali. Quando qualcosa come un video nel browser occupa “In riproduzione”, riproduzione, pausa e cambio brano per QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen e IINA passano dai loro menu o dalla loro barra di riproduzione, e non è possibile spostarsi nel brano. Per VLC passano dal suo AppleScript.
 
 - Impostazioni: Visualizzazione testo › Notch › Espanso › Mostra controlli
 - Impostazioni: Scorciatoie da tastiera › Riproduci/Pausa
@@ -1095,7 +1119,7 @@ Al massimo una volta al giorno invia versione, macOS, funzioni attive e riepilog
 
 ## Tutte le impostazioni
 
-Tutte le impostazioni della finestra Impostazioni, per posizione: 408 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
+Tutte le impostazioni della finestra Impostazioni, per posizione: 424 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
 
 ### Testo › Fonte
 
@@ -1245,6 +1269,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 408 in tutto. 
 - **Sfuma al passaggio del mouse**
 - **Opacità al passaggio**
 - **Mostra controlli al passaggio**
+- **Area per mostrare controlli**
 - **Nascondi negli screenshot**
 - **Nascondi in pausa**
 - **Nascondi se non c’è testo**
@@ -1380,6 +1405,26 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 408 in tutto. 
 ### Visualizzazione testo › Attività in tempo reale
 
 - **Attività in tempo reale**: Il testo appare nella Dynamic Island o, sui Mac che non ce l’hanno, nella barra dei menu
+- **Stile**
+- **Contenuto della scheda**
+- **Capsula nella barra dei menu**
+
+### Visualizzazione testo › Attività in tempo reale › Contenuto della scheda
+
+- **Righe**
+- **Seconda riga**
+- **Illustrazione**
+- **Titolo e artista**
+- **Testo**
+- **Colori dell’illustrazione**
+- **Barra di avanzamento**
+- **Tempo**
+
+### Visualizzazione testo › Attività in tempo reale › Capsula nella barra dei menu
+
+- **Sinistra**
+- **Destra**
+- **Larghezza**
 
 ### Visualizzazione testo › Touch Bar
 
@@ -1396,14 +1441,14 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 408 in tutto. 
 ### Visualizzazione testo › Touch Bar › Layout
 
 - **Allineamento**
+- **Control Strip**: Aggiungi, rimuovi o riordina i pulsanti di luminosità, volume e gli altri pulsanti di sistema a destra della Touch Bar in Impostazioni di Sistema › Tastiera › Impostazioni Touch Bar…
 - **Mostra illustrazione**
 - **Posizione illustrazione**
 - **Mostra controlli**: Precedente, Riproduci/Pausa e Successivo, più un pulsante impostazioni
 - **Posizione controlli**
 - **Mostra pulsante “Altro”**: Toccalo per passare a posizione di riproduzione, calibrazione del testo, Preferito, Casuale/Ripeti e volume. Le voci non supportate dal player attuale sono nascoste
-- **Nascondi Control Strip se espanso**: Il testo occupa tutta la Touch Bar. Per raggiungere luminosità, volume e altri pulsanti di sistema, tocca prima ✕ a sinistra per chiudere il testo
+- **Nascondi Control Strip se espanso**: Il testo occupa tutta la Touch Bar. Per raggiungere luminosità, volume e altri pulsanti di sistema, chiudi prima il testo
 - **Nascondi pulsante Contrai**: Il pulsante Contrai non compare più a sinistra del testo. Contrai dall’estremità sinistra della pagina “Altro” o con la scorciatoia da tastiera
-- **Control Strip**: Aggiungi, rimuovi o riordina i pulsanti di luminosità, volume e gli altri pulsanti di sistema a destra della Touch Bar in Impostazioni di Sistema › Tastiera › Impostazioni Touch Bar…
 
 ### Visualizzazione testo › Touch Bar › Colore
 
@@ -1418,6 +1463,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 408 in tutto. 
 - **Ritardo prima di comprimere**
 - **Comprimi per strumentali e senza testo**: Si comprime solo dopo aver confermato che non c’è testo e si espande di nuovo quando viene trovato. Resta visibile durante la ricerca
 - **Comprimi durante la digitazione**: Si comprime mentre il cursore è in un campo di testo, così compaiono i candidati del metodo di input e i suggerimenti, e si espande all’uscita dal campo. Richiede il permesso “Accessibilità”
+- **Comprimi nelle app scelte**: Si comprime quando passi a una di queste app, così compare la sua Touch Bar, e si espande quando passi ad altro
 
 ### Visualizzazione testo › Finestra testo
 

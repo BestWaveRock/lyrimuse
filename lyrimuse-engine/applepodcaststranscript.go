@@ -11,13 +11,13 @@ import (
 	"log"
 	neturl "net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/internal/spawn"
 )
 
 // Apple Podcasts 单集的文字稿:「播客」App 放到有文字稿的单集时,自己把逐词时间轴的 TTML 下载到本机。这里只读它落在本机的
@@ -58,7 +58,7 @@ var (
 )
 
 // podcastEpisodeIDPattern 是「播客」的单集商店 id;Spotify 的单集 ID 是 22 位(spotifyEpisodeIDPattern),两种长度不重叠。
-var podcastEpisodeIDPattern = regexp.MustCompile(`^[0-9]{1,20}$`)
+var podcastEpisodeIDPattern = lazyRE(`^[0-9]{1,20}$`)
 
 // applePodcastsTranscriptDir 是「播客」放文字稿资源的目录;没授权时为 ""。
 func applePodcastsTranscriptDir() string {
@@ -178,6 +178,9 @@ type podcastTranscriptJob struct {
 // next 是收到新请求后的那一次。「播客」的同一集再来要材料时沿用找到过的文字稿:原件这时可能已经被系统清掉了。
 func (j podcastTranscriptJob) next(req podcastTranscriptRequest) podcastTranscriptJob {
 	clearPodcastMaterials(req.Episode)
+	if podcastEpisodeIDPattern.MatchString(req.Episode) {
+		podcastStream.claim(req.Episode)
+	}
 	n := podcastTranscriptJob{align: req.Align, finder: podcastMaterialsFinder{episode: req.Episode}}
 	if j.reply.Found && j.reply.Episode == req.Episode && podcastEpisodeIDPattern.MatchString(req.Episode) {
 		n.reply = j.reply
@@ -348,7 +351,7 @@ func queryPodcastTranscriptURLCache(dir, episode string) []byte {
 	ctx, cancel := context.WithTimeout(context.Background(), podcastTranscriptQueryTimeout)
 	defer cancel()
 	uri := (&neturl.URL{Scheme: "file", Path: filepath.Join(tmp, "Cache.db"), RawQuery: "mode=ro"}).String()
-	out, err := exec.CommandContext(ctx, "/usr/bin/sqlite3", "-json", uri, sql).Output()
+	out, err := spawn.CommandContext(ctx, "/usr/bin/sqlite3", "-json", uri, sql).Output()
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
 		return nil
 	}

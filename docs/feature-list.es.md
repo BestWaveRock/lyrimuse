@@ -4,7 +4,7 @@
 
 [English](feature-list.md) · [简体中文](feature-list.zh-CN.md) · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · Español · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · [Italiano](feature-list.it.md) · [Português (Brasil)](feature-list.pt-BR.md) · [Tiếng Việt](feature-list.vi.md) · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · [Türkçe](feature-list.tr.md) · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse es una app de código abierto (GPL-3.0) para Mac con letra sincronizada palabra por palabra, para macOS 14 o posterior en Apple Silicon e Intel. Muestra la letra de Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, y de YouTube Music o Spotify Web en el navegador: como letra flotante en el escritorio, en el notch, en la barra de menús, en la Touch Bar o en la ventana de letra, con traducción y romanización (pinyin, jyutping cantonés, Tâi-lô del min nan, romaji japonés, romanización coreana). Hace scrobble en Last.fm y ListenBrainz, y puede mostrar en Discord lo que escuchas. La interfaz está en chino simplificado, chino tradicional, inglés, japonés, coreano, español, francés, alemán, italiano, portugués de Brasil, vietnamita, ruso, ucraniano, tailandés, turco e hindi.
+Lyrimuse es una app de código abierto (GPL-3.0) para Mac con letra sincronizada palabra por palabra, para macOS 14 o posterior en Apple Silicon e Intel. Muestra la letra de Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, KKBOX, StreetVoice, Amazon Music, LX Music, Kaset, Pear Desktop, Aeri, Spotube, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, MyGo Music, Audirvana, Serato DJ, IINA, Any Listen, VLC, y de YouTube Music o Spotify Web en el navegador: como letra flotante en el escritorio, en el notch, en la barra de menús, en la Touch Bar o en la ventana de letra, con traducción y romanización (pinyin, jyutping cantonés, Tâi-lô del min nan, romaji japonés, romanización coreana). Hace scrobble en Last.fm y ListenBrainz, y puede mostrar en Discord lo que escuchas. La interfaz está en chino simplificado, chino tradicional, inglés, japonés, coreano, español, francés, alemán, italiano, portugués de Brasil, vietnamita, ruso, ucraniano, tailandés, turco e hindi.
 
 Esta lista recoge cada función de Lyrimuse: qué hace, dónde está en Ajustes y si viene activada o desactivada al instalarla; al final aparecen todos los ajustes de la ventana Ajustes. Se mantiene junto con el código y se actualiza cada vez que cambian las funciones.
 
@@ -42,6 +42,7 @@ Estas funciones siguen desactivadas después de instalar. Actívalas primero en 
 | [Letra en la barra de menús](#feature-menu-bar-lyrics) | Ajustes › Mostrar letra › Barra de menús › Letra en la barra de menús |
 | [Letra en la Touch Bar](#feature-touch-bar-lyrics) | Ajustes › Mostrar letra › Touch Bar › Letra en la Touch Bar |
 | [La Touch Bar se aparta al escribir](#feature-touch-bar-collapse-while-typing) | Ajustes › Mostrar letra › Touch Bar › Comportamiento › Contraer al escribir |
+| [La Touch Bar se aparta en las apps elegidas](#feature-touch-bar-collapse-in-apps) | Ajustes › Mostrar letra › Touch Bar › Comportamiento › Contraer en las apps elegidas |
 | [Resaltado HDR en la ventana de letra](#feature-lyrics-window-hdr) | Ajustes › Mostrar letra › Ventana de letra › Color › Resaltado HDR |
 | [Ocultar la ventana mini en pausa o pantalla completa](#feature-mini-window-auto-hide) | Ajustes › Mostrar letra › Ventana de letra › Comportamiento › Ocultar en pausa |
 | [Fondo de Spotify Canvas](#feature-spotify-canvas) | Ajustes › Mostrar letra › Ventana de letra › Fondo › Spotify Canvas |
@@ -143,7 +144,7 @@ Cuando un archivo de audio reúne un álbum o recopilatorio completo, consulta p
 
 ### Usar la letra que tu reproductor ya guardó
 
-La letra que Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music y Any Listen ya guardaron en este Mac se usa directamente: es la misma versión que muestra el reproductor, y llega antes (en Apple Music y Spotify, solo en canciones cuya letra ya mostró el reproductor). QQ Music lee la letra palabra por palabra de la caché local del cliente de QQ. En NetEase Cloud Music, la canción se reconoce por la biblioteca local del reproductor, así que se toma esa misma versión sin buscar. Con reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA y VLC, y cuando Apple Music reproduce un archivo local de su biblioteca o LX Music, Any Listen o Spotube una canción de su lista local, se usa la letra incrustada en el archivo o un .lrc del mismo nombre. QQ Music, Kuwo, NetEase Cloud Music y Kugou necesitan que actives «Acceso total al disco» para Lyrimuse en Ajustes del Sistema; sin él, la letra se sigue buscando en internet.
+La letra que Apple Music, Spotify, Kugou, Kuwo, Bodian Music, KKBOX, Amazon Music, LX Music y Any Listen ya guardaron en este Mac se usa directamente: es la misma versión que muestra el reproductor, y llega antes (en Apple Music y Spotify, solo en canciones cuya letra ya mostró el reproductor). QQ Music lee la letra palabra por palabra de la caché local del cliente de QQ. En NetEase Cloud Music, la canción se reconoce por la biblioteca local del reproductor, así que se toma esa misma versión sin buscar. Con Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, MyGo Music, Audirvana, Serato DJ, IINA y VLC, y cuando Apple Music reproduce un archivo local de su biblioteca o LX Music, Any Listen o Spotube una canción de su lista local, se usa la letra incrustada en el archivo o un .lrc del mismo nombre. QQ Music, Kuwo, NetEase Cloud Music y Kugou necesitan que actives «Acceso total al disco» para Lyrimuse en Ajustes del Sistema; sin él, la letra se sigue buscando en internet.
 
 - Desactivada por omisión
 - Ajustes: Reproductor › Permisos y servicios › Acceso total al disco
@@ -359,10 +360,23 @@ Una cápsula pegada al notch, arriba en la pantalla; también funciona en Mac si
 
 ### Actividades en directo
 
-La ilustración y la línea actual aparecen como una actividad en directo de macOS: en la Dynamic Island de los MacBook Pro que la tienen o, en los demás Mac, como una cápsula en la barra de menús. Las palabras se iluminan a medida que se cantan. Haz clic para abrir una tarjeta con el título, el artista, la línea actual y el progreso. Desaparece tras 30 segundos en pausa. Requiere macOS 27.3 o posterior y un Mac con Apple Silicon.
+La ilustración y la línea actual aparecen como una actividad en directo de macOS: en la Dynamic Island de los MacBook Pro que la tienen o, en los demás Mac, como una cápsula en la barra de menús. Las palabras se iluminan a medida que se cantan. Haz clic para abrir una tarjeta con el título, el artista, la línea actual y el progreso. La tarjeta tiene tres estilos y puedes elegir qué muestra. Cada lado de la cápsula puede mostrar la ilustración, una onda de audio animada, la letra, el título y el artista o el tiempo. Desaparece tras 30 segundos en pausa. Requiere macOS 27.3 o posterior y un Mac con Apple Silicon.
 
 - Desactivada por omisión
 - Ajustes: Mostrar letra › Actividades en directo › Actividades en directo
+- Ajustes: Mostrar letra › Actividades en directo › Estilo
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Líneas
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Segunda línea
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Ilustración
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Título y artista
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Letra
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Colores de la ilustración
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Barra de progreso
+- Ajustes: Mostrar letra › Actividades en directo › Contenido de la tarjeta › Tiempo
+- Ajustes: Mostrar letra › Actividades en directo › Cápsula de la barra de menús
+- Ajustes: Mostrar letra › Actividades en directo › Cápsula de la barra de menús › Izquierda
+- Ajustes: Mostrar letra › Actividades en directo › Cápsula de la barra de menús › Derecha
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ Mientras el cursor está en un campo de texto, la letra de la Touch Bar puede co
 
 - Desactivada por omisión
 - Ajustes: Mostrar letra › Touch Bar › Comportamiento › Contraer al escribir
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### La Touch Bar se aparta en las apps elegidas
+
+Elige apps, como un reproductor de vídeo, y la letra de la Touch Bar se contrae al cambiar a una de ellas para mostrar su propia Touch Bar, y vuelve a expandirse al cambiar a otra.
+
+- Desactivada por omisión
+- Ajustes: Mostrar letra › Touch Bar › Comportamiento › Contraer en las apps elegidas
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Bloqueada, la letra flotante no se puede arrastrar; o bien exige mantener pulsad
 
 ### Mostrar controles al pasar el puntero
 
-Con el puntero sobre la letra flotante aparece una fila de botones rápidos. La letra de la barra de menús también puede mostrar controles de reproducción al pasar el puntero. Los controles de la letra flotante pueden usar los colores del tema.
+Con el puntero sobre la letra flotante aparece una fila de botones rápidos. La letra de la barra de menús también puede mostrar controles de reproducción al pasar el puntero. Los controles de la letra flotante pueden usar los colores del tema. En la letra flotante también pueden aparecer solo al señalar los botones.
 
 - Activada por omisión
 - Ajustes: Mostrar letra › Letra flotante › Comportamiento › Mostrar controles al pasar el puntero
+- Ajustes: Mostrar letra › Letra flotante › Comportamiento › Zona para mostrar controles
 - Ajustes: Mostrar letra › Letra flotante › Color › Controles a juego con el tema
 - Ajustes: Mostrar letra › Ventana de letra › Comportamiento › Mostrar controles al pasar el puntero
 - Ajustes: Mostrar letra › Barra de menús › Comportamiento › Mostrar controles al pasar el puntero
@@ -719,7 +743,7 @@ Muestra la letra en un navegador. «Letra web» muestra lo mismo que la ventana 
 
 ### 31 reproductores, varios a la vez o detección automática
 
-Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, reAMP (al estilo de Winamp), VOX (reproductor local centrado en audio sin pérdida y de alta resolución), Pine Player (reproductor local gratuito compatible con casi cualquier formato), foobar2000 (veterano reproductor local llegado de Windows), Cog (reproductor local de código abierto que también reproduce formatos chiptune y tracker), Swinsian (reproductor local pensado para bibliotecas grandes), Plexamp (el reproductor de música de Plex para tu propio servidor), MyGo Music (reproductor de código abierto para archivos locales que añade otras fuentes mediante plugins), Audirvana (reproductor de alta resolución para audiófilos), Serato DJ (software de DJ muy usado por DJs profesionales), IINA (reproductor multimedia de código abierto basado en mpv), VLC (reproductor multimedia de código abierto de VideoLAN), Kaset, una app de YouTube Music, Pear Desktop, una app de escritorio de código abierto para YouTube Music, Aeri (antes ytm-rs), un cliente nativo de YouTube Music escrito en Rust, Spotube, un cliente de música de código abierto cuyo catálogo viene de plugins, WeRead para audiolibros, y Apple Podcasts, integrada en macOS (sus episodios no se tratan como canciones, pero si Podcasts tiene en caché la transcripción de un episodio, la muestra palabra por palabra). Puedes elegir varios a la vez o dejar la detección automática, que sigue al reproductor que aparece en «Reproduciendo» de macOS. Admite la radio de Apple Music: cuando habla el locutor, muestra el nombre y el logotipo de la emisora. Los episodios de podcast de Spotify muestran el título, el nombre del programa y la portada, y si Spotify tiene la transcripción sincronizada, aparece palabra por palabra.
+Apple Music, Spotify, QQ Music, NetEase Cloud Music, Kugou, Kuwo, Bodian Music, Soda Music, LX Music, Any Listen, KKBOX, StreetVoice, Amazon Music, Reamp (al estilo de Winamp), VOX (reproductor local centrado en audio sin pérdida y de alta resolución), Pine Player (reproductor local gratuito compatible con casi cualquier formato), foobar2000 (veterano reproductor local llegado de Windows), Cog (reproductor local de código abierto que también reproduce formatos chiptune y tracker), Swinsian (reproductor local pensado para bibliotecas grandes), Plexamp (el reproductor de música de Plex para tu propio servidor), MyGo Music (reproductor de código abierto para archivos locales que añade otras fuentes mediante plugins), Audirvana (reproductor de alta resolución para audiófilos), Serato DJ (software de DJ muy usado por DJs profesionales), IINA (reproductor multimedia de código abierto basado en mpv), VLC (reproductor multimedia de código abierto de VideoLAN), Kaset, una app de YouTube Music, Pear Desktop, una app de escritorio de código abierto para YouTube Music, Aeri (antes ytm-rs), un cliente nativo de YouTube Music escrito en Rust, Spotube, un cliente de música de código abierto cuyo catálogo viene de plugins, WeRead para audiolibros, y Apple Podcasts, integrada en macOS (sus episodios no se tratan como canciones, pero si Podcasts tiene en caché la transcripción de un episodio, la muestra palabra por palabra). Puedes elegir varios a la vez o dejar la detección automática, que sigue al reproductor que aparece en «Reproduciendo» de macOS. Admite la radio de Apple Music: cuando habla el locutor, muestra el nombre y el logotipo de la emisora. Los episodios de podcast de Spotify muestran el título, el nombre del programa y la portada, y si Spotify tiene la transcripción sincronizada, aparece palabra por palabra.
 
 - Ajustes: Reproductor › Apps de música
 - Ajustes: Reproductor › Apps de música › Elige qué versiones detectar
@@ -757,7 +781,7 @@ Los reproductores que no están en la lista se pueden elegir en «Aplicaciones»
 
 ### Permisos solo cuando hacen falta
 
-Apple Music, Spotify, Kaset, VOX, Swinsian y Audirvana necesitan el permiso de «Automatización» para leer el estado de reproducción; QQ Music, Kuwo, NetEase Cloud Music y Kugou necesitan «Acceso total al disco» para usar su letra local y su cola, y Soda Music, VOX y Cog lo necesitan para leer su cola; Kuwo también lo usa para sus favoritos y sus ilustraciones locales. Apple Podcasts lo necesita para mostrar palabra por palabra las transcripciones de los episodios. StreetVoice lo usa para la duración, la letra y la página de cada canción. La calibración del progreso de Amazon Music, Pine Player, Cog y IINA, la lista de Pine Player, los botones de aleatorio, repetición y favorito de QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, reAMP, Pine Player, foobar2000, Cog, Any Listen y IINA, el volumen de foobar2000 y de Cog y, cuando otra app ocupa «Reproduciendo», los botones de reproducción de QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen y IINA requieren el permiso de «Accesibilidad». Los reproductores web necesitan el permiso de «Automatización» para el navegador y activar en él «Permitir JavaScript de Apple Events». Firefox y los navegadores basados en él no necesitan ninguna de las dos cosas, solo la extensión de Lyrimuse. Serato DJ necesita acceso a la «Red local» la primera vez. Si activas el servidor API de Pear Desktop y haces clic en «Permitir» en Pear Desktop, Lyrimuse distingue videoclips y pódcasts y prepara la letra de las siguientes canciones. Si activas Stream Deck en «Conexiones», en los ajustes de Aeri, Lyrimuse lee y cambia su aleatorio, repetición, favorito y volumen, y sincroniza con más precisión. Los demás reproductores no necesitan permisos. Ajustes indica el estado actual de cada uno. VLC solo usa el permiso de «Automatización» para el volumen y para los botones de reproducción mientras otra app ocupa «En reproducción». Los botones de aleatorio y repetición de VLC y la lectura de su lista de reproducción para preparar la letra siguiente solo funcionan si Lyrimuse ya tiene el permiso de «Accesibilidad».
+Apple Music, Spotify, Kaset, VOX, Swinsian y Audirvana necesitan el permiso de «Automatización» para leer el estado de reproducción; QQ Music, Kuwo, NetEase Cloud Music y Kugou necesitan «Acceso total al disco» para usar su letra local y su cola, y Soda Music, VOX y Cog lo necesitan para leer su cola; Kuwo también lo usa para sus favoritos y sus ilustraciones locales. Apple Podcasts lo necesita para mostrar palabra por palabra las transcripciones de los episodios. StreetVoice lo usa para la duración, la letra y la página de cada canción. La calibración del progreso de Amazon Music, Pine Player, Cog y IINA, la lista de Pine Player, los botones de aleatorio, repetición y favorito de QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Kugou Music, Soda Music, Amazon Music, Reamp, Pine Player, foobar2000, Cog, Any Listen y IINA, el volumen de foobar2000 y de Cog y, cuando otra app ocupa «Reproduciendo», los botones de reproducción de QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen y IINA requieren el permiso de «Accesibilidad». Los reproductores web necesitan el permiso de «Automatización» para el navegador y activar en él «Permitir JavaScript de Apple Events». Firefox y los navegadores basados en él no necesitan ninguna de las dos cosas, solo la extensión de Lyrimuse. Serato DJ necesita acceso a la «Red local» la primera vez. Si activas el servidor API de Pear Desktop y haces clic en «Permitir» en Pear Desktop, Lyrimuse distingue videoclips y pódcasts y prepara la letra de las siguientes canciones. Si activas Stream Deck en «Conexiones», en los ajustes de Aeri, Lyrimuse lee y cambia su aleatorio, repetición, favorito y volumen, y sincroniza con más precisión. Los demás reproductores no necesitan permisos. Ajustes indica el estado actual de cada uno. VLC solo usa el permiso de «Automatización» para el volumen y para los botones de reproducción mientras otra app ocupa «En reproducción». Los botones de aleatorio y repetición de VLC y la lectura de su lista de reproducción para preparar la letra siguiente solo funcionan si Lyrimuse ya tiene el permiso de «Accesibilidad».
 
 - Ajustes: Reproductor › Permisos y servicios › Permiso de automatización
 - Ajustes: Reproductor › Permisos y servicios › Acceso total al disco
@@ -769,7 +793,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian y Audirvana necesitan el permiso de �
 
 ### Controles de reproducción y saltar a otro punto
 
-Reproduce, pausa, cambia de canción y arrastra la barra de progreso desde la ventana de letra o el notch expandido. Aleatorio, repetición, favorito y volumen dependen del reproductor: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC y YouTube Music en el navegador admiten algunos o todos; NetEase Cloud Music, Kugou Music, Soda Music, LX Music y MyGo Music admiten favorito, y LX Music también el volumen si activas Open API en sus ajustes. Reproducir, pausar, cambiar de canción y favorito también admiten atajos globales. Cuando otra app, como un vídeo del navegador, ocupa «Reproduciendo» en el sistema, reproducir, pausar y cambiar de canción en QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen y IINA pasan por sus propios menús o barra de reproducción, y no se puede saltar a otro punto arrastrando el progreso. En VLC van por su AppleScript.
+Reproduce, pausa, cambia de canción y arrastra la barra de progreso desde la ventana de letra o el notch expandido. Aleatorio, repetición, favorito y volumen dependen del reproductor: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Bodian Music, Amazon Music, Reamp, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop, Aeri, IINA, Any Listen, VLC y YouTube Music en el navegador admiten algunos o todos; NetEase Cloud Music, Kugou Music, Soda Music, LX Music y MyGo Music admiten favorito, y LX Music también el volumen si activas Open API en sus ajustes. Reproducir, pausar, cambiar de canción y favorito también admiten atajos globales. Cuando otra app, como un vídeo del navegador, ocupa «Reproduciendo» en el sistema, reproducir, pausar y cambiar de canción en QQ Music, Kuwo Music, Bodian Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog, MyGo Music, Any Listen y IINA pasan por sus propios menús o barra de reproducción, y no se puede saltar a otro punto arrastrando el progreso. En VLC van por su AppleScript.
 
 - Ajustes: Mostrar letra › Notch › Expandido › Mostrar controles de reproducción
 - Ajustes: Atajos de teclado › Reproducir/Pausa
@@ -1095,7 +1119,7 @@ Como máximo una vez al día, envía al servidor del propio autor la versión, e
 
 ## Todos los ajustes
 
-Todos los ajustes de la ventana Ajustes, según dónde están: 408 en total. Escribe un nombre en el campo de búsqueda de la parte superior de la barra lateral de Ajustes para ir directamente a él.
+Todos los ajustes de la ventana Ajustes, según dónde están: 424 en total. Escribe un nombre en el campo de búsqueda de la parte superior de la barra lateral de Ajustes para ir directamente a él.
 
 ### Letra › Fuente
 
@@ -1245,6 +1269,7 @@ Todos los ajustes de la ventana Ajustes, según dónde están: 408 en total. Esc
 - **Atenuar al pasar el puntero**
 - **Opacidad al pasar el puntero**
 - **Mostrar controles al pasar el puntero**
+- **Zona para mostrar controles**
 - **Ocultar en capturas**
 - **Ocultar en pausa**
 - **Ocultar si no hay letra**
@@ -1380,6 +1405,26 @@ Todos los ajustes de la ventana Ajustes, según dónde están: 408 en total. Esc
 ### Mostrar letra › Actividades en directo
 
 - **Actividades en directo**: La letra aparece en la Dynamic Island o, en los Mac que no la tienen, en la barra de menús
+- **Estilo**
+- **Contenido de la tarjeta**
+- **Cápsula de la barra de menús**
+
+### Mostrar letra › Actividades en directo › Contenido de la tarjeta
+
+- **Líneas**
+- **Segunda línea**
+- **Ilustración**
+- **Título y artista**
+- **Letra**
+- **Colores de la ilustración**
+- **Barra de progreso**
+- **Tiempo**
+
+### Mostrar letra › Actividades en directo › Cápsula de la barra de menús
+
+- **Izquierda**
+- **Derecha**
+- **Ancho**
 
 ### Mostrar letra › Touch Bar
 
@@ -1396,14 +1441,14 @@ Todos los ajustes de la ventana Ajustes, según dónde están: 408 en total. Esc
 ### Mostrar letra › Touch Bar › Diseño
 
 - **Alineación**
+- **Control Strip**: Añade, quita o reordena los botones de brillo, volumen y otros del sistema a la derecha de la Touch Bar en Ajustes del Sistema › Teclado › Ajustes de la Touch Bar…
 - **Mostrar ilustración**
 - **Posición de la ilustración**
 - **Mostrar controles de reproducción**: Anterior, Reproducir/Pausa y Siguiente, más un botón de ajustes
 - **Posición de los controles**
 - **Mostrar botón «Más»**: Tócalo para cambiar a posición de reproducción, calibración de letra, favorito, aleatorio/repetir y volumen. Se ocultan los elementos que el reproductor actual no admite
-- **Ocultar Control Strip al expandir**: La letra ocupa toda la Touch Bar. Para acceder al brillo, el volumen y otros botones del sistema, toca primero ✕ a la izquierda para contraer la letra
+- **Ocultar Control Strip al expandir**: La letra ocupa toda la Touch Bar. Para acceder al brillo, el volumen y otros botones del sistema, contrae primero la letra
 - **Ocultar botón Contraer**: El botón Contraer deja de aparecer a la izquierda de la letra. Contrae desde el extremo izquierdo de la página «Más» o con el atajo
-- **Control Strip**: Añade, quita o reordena los botones de brillo, volumen y otros del sistema a la derecha de la Touch Bar en Ajustes del Sistema › Teclado › Ajustes de la Touch Bar…
 
 ### Mostrar letra › Touch Bar › Color
 
@@ -1418,6 +1463,7 @@ Todos los ajustes de la ventana Ajustes, según dónde están: 408 en total. Esc
 - **Tiempo antes de contraer**
 - **Contraer en instrumentales y sin letra**: Solo se contrae tras confirmar que no hay letra y se expande de nuevo al encontrarla. Se sigue mostrando durante la búsqueda
 - **Contraer al escribir**: Se contrae mientras el cursor está en un campo de texto para mostrar los candidatos del método de entrada y las sugerencias de escritura, y se expande al salir. Requiere el permiso de «Accesibilidad»
+- **Contraer en las apps elegidas**: Se contrae al cambiar a una de estas apps para mostrar su propia Touch Bar, y se expande al cambiar a otra
 
 ### Mostrar letra › Ventana de letra
 

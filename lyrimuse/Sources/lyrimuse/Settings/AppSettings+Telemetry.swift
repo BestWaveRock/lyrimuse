@@ -12,7 +12,7 @@ extension AppSettings {
     /// 枚举类设置里有意不报取值的(`setting_values`)。别的枚举类设置都要登记进 Core `TelemetrySettingChoices.values`,
     /// selftest telemetry 组扫源码核对;新加枚举设置时两处选一处加。
     /// `updateSource` 的取值随心跳的 `update.source_setting` 发,这里不重复。
-    static let telemetryUnreportedChoiceSettings: Set<String> = ["listeningStatsSource", "updateSource"]
+    static let telemetryUnreportedChoiceSettings: Set<String> = ["listeningStatsSource", "updateSource", "liveActivityCardStyle", "liveActivityPillStyle", "overlayHoverControlsTrigger"]
 
     /// 此刻各项设置的值,拿去后台比、取多选一的取值。
     func telemetrySettingSnapshot() -> TelemetrySettingSnapshot {
@@ -85,6 +85,12 @@ extension AppSettings {
             ("showLyricsInMenuBar", showLyricsInMenuBar),
             ("showLyricsInTouchBar", showLyricsInTouchBar),
             ("showLiveActivity", showLiveActivity),
+            ("liveActivityCardStyle", liveActivityCardStyle),
+            ("liveActivityCardOptions", liveActivityCardOptions),
+            ("liveActivityCardLines", liveActivityCardLines),
+            ("liveActivityPillStyle", liveActivityPillStyle),
+            ("liveActivityPillWidths", liveActivityPillWidths),
+            ("liveActivityPillSides", liveActivityPillSides),
             ("touchBarLyricsKaraoke", touchBarLyricsKaraoke),
             ("touchBarLyricsColorMode", touchBarLyricsColorMode),
             ("touchBarLyricsColorHex", touchBarLyricsColorHex),
@@ -105,6 +111,7 @@ extension AppSettings {
             ("touchBarPauseCollapseDelaySecs", touchBarPauseCollapseDelaySecs),
             ("touchBarCollapseWhenNoLyrics", touchBarCollapseWhenNoLyrics),
             ("touchBarCollapseWhileTyping", touchBarCollapseWhileTyping),
+            ("touchBarCollapseInApps", touchBarCollapseInApps),
             ("menuBarLyricsMaxChars", menuBarLyricsMaxChars),
             ("menuBarLyricsWidth", menuBarLyricsWidth),
             ("menuBarLyricsAlignment", menuBarLyricsAlignment),
@@ -160,6 +167,7 @@ extension AppSettings {
             ("overlayHoverOpacity", overlayHoverOpacity),
             ("overlayDragNeedsLongPress", overlayDragNeedsLongPress),
             ("overlayShowHoverControls", overlayShowHoverControls),
+            ("overlayHoverControlsTrigger", overlayHoverControlsTrigger),
             ("overlayFollowsActiveScreen", overlayFollowsActiveScreen),
             ("overlayPlacementMode", overlayPlacementMode),
             ("appearanceMode", appearanceMode),

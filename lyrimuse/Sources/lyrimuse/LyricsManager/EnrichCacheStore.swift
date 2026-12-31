@@ -137,7 +137,7 @@ public final class EnrichCacheStore: ObservableObject {
         let resolvedAt: Date?
         // ---- 预计算归一化键 ----
         // rebuild 时每条算一次存着,排序比较器、筛选谓词、专辑归并字典这些热路径只做字符串比较。别改回
-        // 逐次现算 toSimplified(ICU CFStringTransform)+ lowercased:上千条数据一次交互就是上万次 ICU 调用。
+        // 逐次现算 toSimplified + lowercased:上千条数据一次交互就是上万次转换。
         /// toSimplified(primaryArtist(展示歌手名)).lowercased() —— 歌手筛选/排序用。
         let normPrimaryArtist: String
         /// toSimplified(album).lowercased() —— 专辑筛选/排序/归并字典的键。
@@ -310,13 +310,18 @@ public final class EnrichCacheStore: ObservableObject {
 
     /// 整份记录文件读不出来(内容坏了、没有读的权限)。跟「真的没有记录」分开:那时列表也是空的,但歌词文件多半还在。
     struct UnreadableLibrary: Equatable {
+        /// `.damaged`(内容坏了)或 `.unreadable`(读不了,多半是没有权限)。
+        var outcome: LyricsLibraryReadOutcome
         /// 歌词文件夹里还有歌词文件。
         var keepsLyricsFiles: Bool
         /// 有自动备份可以恢复。
         var hasBackups: Bool
+        var offersRestore: Bool { outcome.isRestorable && hasBackups }
     }
     /// 上一次整份读盘失败时的情形,读成功就清(11 章决策 218)。
     @Published private(set) var unreadable: UnreadableLibrary?
+    /// 「⋯」里能不能从自动备份恢复:读得出来时随时可以,读不了时恢复不了(`LyricsLibraryReadOutcome.isRestorable`)。
+    var allowsRestore: Bool { unreadable?.outcome.isRestorable ?? true }
     /// 列表中间已经在说读不出来时,底下的红字只留写入失败。
     var footerError: String? { unreadable == nil ? lastError : editError }
     /// 解不开的那一版记录文件:没换过就不用每次轮询都整份再解一遍。
@@ -349,7 +354,7 @@ public final class EnrichCacheStore: ObservableObject {
     /// 有备份 —— 那比没有备份更危险。
     @Published private(set) var lastAutoSnapshotURL: URL?
 
-    private static let cacheURL = LyrimusePaths.configFile("lyrimuse-enrich-cache.json")
+    static let cacheURL = LyrimusePaths.configFile("lyrimuse-enrich-cache.json")
     // 读 FeatureSettingsStore 的计算属性,而不是编译期定死的 static let——用户可在
     // "歌词"设置分类里自定义文件夹位置,这里必须跟引擎那边(main.go 读
     // features.LyricsDir)认的是同一个位置,否则列歌词文件的修改时间、找导出的文件、
@@ -580,7 +585,8 @@ public final class EnrichCacheStore: ObservableObject {
             box.bytes = snapshot.bytes
             guard var obj = snapshot.obj else {
                 box.parseFailed = snapshot.parseFailed
-                box.unreadable = UnreadableLibrary(keepsLyricsFiles: !LyricsBackupStore.hasNoLyricsFiles(in: lyricsDir),
+                box.unreadable = UnreadableLibrary(outcome: snapshot.parseFailed ? .damaged : .unreadable,
+                                                   keepsLyricsFiles: !LyricsBackupStore.hasNoLyricsFiles(in: lyricsDir),
                                                    hasBackups: !LyricsBackupStore.autoSnapshots().isEmpty)
                 return
             }
@@ -619,13 +625,12 @@ public final class EnrichCacheStore: ObservableObject {
             }
         }.value
         if let snapshot = box.raw, let bundle = box.bundle {
-            raw = snapshot
-            reloadBase = box.base
+            replaceSnapshot(raw: snapshot, base: box.base)
             lastLoadedFingerprint = box.fingerprint
             loadedOverlayFingerprints = (box.pendingFingerprint, box.playingFingerprint)
             isReleased = false
             if loadError != nil { loadError = nil }
-            if unreadable != nil { unreadable = nil }
+            clearUnreadable()
             damagedFingerprint = nil
             applySummaries(bundle)
             setLibraryDigest(box.digest)
@@ -635,8 +640,7 @@ public final class EnrichCacheStore: ObservableObject {
                 readMS: box.readMS, parseMS: box.parseMS, buildMS: box.buildMS,
                 totalMS: LyricsManagerBaseline.ms(since: reloadStart))
         } else {
-            raw = EnrichRawSnapshot()
-            reloadBase = nil
+            replaceSnapshot(raw: EnrichRawSnapshot(), base: nil)
             lastLoadedFingerprint = nil
             // 内存里没有可用快照(见 isReleased 的注释):删除按传入的 key 交给引擎,不按空的 raw 算成「没有可删的」。
             isReleased = true
@@ -648,6 +652,15 @@ public final class EnrichCacheStore: ObservableObject {
             applySummaries(SummariesBundle(summaries: [], albumDisplayMap: [:], distinctArtists: [], distinctAlbums: []))
             setLibraryDigest(nil)
         }
+    }
+
+    /// 读成功了。原来是读不了的,顺带重启引擎(见 `needsEngineRestartOnceReadable`),不然列表回来了、改动却一直存不进去。
+    private func clearUnreadable() {
+        guard let was = unreadable else { return }
+        unreadable = nil
+        guard was.outcome.needsEngineRestartOnceReadable else { return }
+        logger.notice("library readable again, restarting the engine so it loads the cache")
+        Task { _ = await EngineRestartCoordinator.shared.requestRestart() }
     }
 
     /// 增量补读一次的结果,在后台算好、回主线程一次换上。
@@ -680,13 +693,12 @@ public final class EnrichCacheStore: ObservableObject {
                                                 cacheURL: cacheURL, lyricsDir: lyricsDir)
         }.value
         guard let result = box.result else { return false }
-        raw = result.raw
-        reloadBase = result.base
+        replaceSnapshot(raw: result.raw, base: result.base)
         lastLoadedFingerprint = result.fingerprint
         loadedOverlayFingerprints = (result.pendingFingerprint, result.playingFingerprint)
         isReleased = false
         if loadError != nil { loadError = nil }
-        if unreadable != nil { unreadable = nil }
+        clearUnreadable()
         damagedFingerprint = nil
         if let bundle = result.bundle {
             applySummaries(bundle)
@@ -937,6 +949,11 @@ public final class EnrichCacheStore: ObservableObject {
         return native
     }
 
+    /// 条目里的一段正文,同样转成原生的:详情页拿到之后要拆行、比较、算指纹,桥接的那份每一遍都慢几十倍。没有时为空。
+    private nonisolated static func nativeText(_ value: Any?) -> String {
+        nativeKey(value as? String ?? "")
+    }
+
     /// summaries 及其派生物(归并字典/筛选下拉候选)的一次性构建结果。
     private struct SummariesBundle {
         var summaries: [Summary]
@@ -956,6 +973,7 @@ public final class EnrichCacheStore: ObservableObject {
     /// 把一份构建结果发布出去。跟 buildSummaries 拆开:构建是纯函数,在 reload 的后台任务里跑;
     /// 发布必须在 MainActor。
     private func applySummaries(_ bundle: SummariesBundle) {
+        let old = BackgroundRelease(summaries, albumDisplayMap, distinctArtists, distinctAlbums, looseKeyIndex, summaryIndex, songVersionCounts)
         summaries = bundle.summaries
         summariesGeneration &+= 1
         albumDisplayMap = bundle.albumDisplayMap
@@ -966,6 +984,15 @@ public final class EnrichCacheStore: ObservableObject {
         summaryIndex = bundle.summaryIndex
         songVersionCounts = bundle.songVersionCounts
         if extraSources != bundle.extraSources { extraSources = bundle.extraSources }
+        old.inBackground()
+    }
+
+    /// 换上另一份原样内容;旧的几万段字节交后台析构(15 章决策 218)。
+    private func replaceSnapshot(raw next: EnrichRawSnapshot, base: ReloadBase?) {
+        let old = BackgroundRelease(raw, reloadBase)
+        raw = next
+        reloadBase = base
+        old.inBackground()
     }
 
     /// 界面开始看这份快照(见 `snapshotHolders`)。取消正在倒数的清理。
@@ -1007,13 +1034,12 @@ public final class EnrichCacheStore: ObservableObject {
         guard !Task.isCancelled, snapshotHolders.isEmpty,
               editsInFlight == 0, !isReleased else { return }
         let count = raw.count
-        raw = EnrichRawSnapshot()
-        reloadBase = nil
+        replaceSnapshot(raw: EnrichRawSnapshot(), base: nil)
         lastLoadedFingerprint = nil
         isReleased = true
         applySummaries(SummariesBundle(summaries: [], albumDisplayMap: [:], distinctArtists: [], distinctAlbums: []))
-        // 刚放掉的是几十万个小块;不催一下,分配器会把空出来的页攥在手里,footprint 不降。
-        _ = malloc_zone_pressure_relief(nil, 0)
+        // 刚放掉的是几十万个小块;不催一下,分配器会把空出来的页攥在手里,footprint 不降。要等后台真放完再催。
+        BackgroundRelease.afterPending { _ = malloc_zone_pressure_relief(nil, 0) }
         logger.notice("snapshot released (\(count, privacy: .public) entries)")
     }
 
@@ -1453,10 +1479,10 @@ public final class EnrichCacheStore: ObservableObject {
         let complete = hydrate(key, fallbackToMainCache: fallbackToMainCache)
         let entry = raw[key] ?? [:]
         let result = (
-            entry["lyrics"] as? String ?? "",
-            entry["lyrics_tr"] as? String ?? "",
-            entry["lyrics_roma"] as? String ?? "",
-            entry["lyrics_yrc"] as? String ?? "",
+            Self.nativeText(entry["lyrics"]),
+            Self.nativeText(entry["lyrics_tr"]),
+            Self.nativeText(entry["lyrics_roma"]),
+            Self.nativeText(entry["lyrics_yrc"]),
             complete
         )
         // 基线埋点(见 LyricsManagerBaseline):记录直接从内存里拿这份数据要多久。
@@ -1512,7 +1538,7 @@ public final class EnrichCacheStore: ObservableObject {
     /// 这一条的纯文本兜底(`plain_lyrics`,没有时间戳),没有时为空。正文要先补回来,同 `detail(for:)`。
     public func plainLyrics(for key: String) -> String {
         _ = hydrate(key)
-        return raw[key]?["plain_lyrics"] as? String ?? ""
+        return Self.nativeText(raw[key]?["plain_lyrics"])
     }
 
     /// 这一条导出到歌词文件夹里的文件,`.lrc` 优先;磁盘上一个都没有为 nil。文件名有普通名和带哈希的消歧名两种

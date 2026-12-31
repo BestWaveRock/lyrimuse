@@ -1,10 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"hash/crc32"
 	"io"
 	"log"
 	"log/slog"
@@ -38,7 +38,7 @@ import (
 //
 // ## 主缓存也是精简形态
 //
-// 主缓存跟索引写的是**同一种**精简条目(正文小文件确认写好了的那些,见 `leanEnrichSnapshot`),四块正文
+// 主缓存跟索引写的是**同一种**精简条目(正文小文件确认写好了的那些,见 `leanEntryForDisk`),四块正文
 // 只在正文小文件里,加载时补回(enrichbodyload.go)。于是索引跟主缓存内容一样,不再单独编码、单独写一遍,
 // 而是主缓存落盘之后做一个指向它的硬链接(`linkEnrichIndex`)。App 读哪一份都一样。
 //
@@ -59,7 +59,7 @@ import (
 var enrichBodyCRCs map[string]uint32
 
 // enrichBodyCRCsDir:enrichBodyCRCs 记的是哪个目录里的文件。主缓存只在「小文件确认写好了」时才写精简条目
-// (leanEnrichSnapshot),而这份记录就是那个「确认」:目录换了(测试 / 换了配置目录)还拿旧目录的记录,
+// (leanEntryForDisk),而这份记录就是那个「确认」:目录换了(测试 / 换了配置目录)还拿旧目录的记录,
 // 新目录里一个文件都没写,主缓存却会写成精简条目,正文就丢了。所以目录一变就重新种。
 var enrichBodyCRCsDir string
 
@@ -121,39 +121,42 @@ func enrichBodiesDirFor(cachePath string) string {
 // 免得「a|bc」和「ab|c」撞成同一个值。背景人声(LyricsBG)只在非空时接在五个字段后面算进去:没有背景
 // 人声的条目校验值跟加这个字段之前一样,存量正文文件不用重写。App 侧 EnrichCacheSlim.bodyCRC 同一算法。
 //
-// 每次整份落盘都要给全部条目算一遍(几千条、上百 MB 正文),所以正文拷进池里复用的缓冲区再算,
-// 别写成 hash.Write([]byte(s)):经接口调用的转换每次都在堆上复制一整份正文,实测一次落盘因此多分配
-// 一百多 MB。见 09 章决策 112。
+// 每次整份落盘都要给全部条目算一遍,由各块记着的校验值合成,不读正文(crccombine.go)。
 func enrichBodyCRC(e enrichEntry) uint32 {
-	if e.Lyrics.IsZero() && e.LyricsTr.IsZero() && e.LyricsRoma.IsZero() && e.LyricsYRC.IsZero() && e.PlainLyrics.IsZero() &&
-		e.LyricsBG.IsZero() {
-		return 0
+	var pieces [bodyFieldCount]crcPiece
+	for f, t := range e.bodyFieldsOf() {
+		pieces[f] = t.piece()
 	}
-	return bodyCRCOf([bodyFieldCount]string{e.Lyrics.String(), e.LyricsTr.String(), e.LyricsRoma.String(), e.LyricsYRC.String(),
-		e.PlainLyrics.String(), e.LyricsBG.String()})
+	return bodyCRCOfPieces(&pieces)
+}
+
+func bodyCRCOfPieces(pieces *[bodyFieldCount]crcPiece) uint32 {
+	n, any := len(pieces), false
+	if pieces[bodyFieldBG].n == 0 {
+		n--
+	}
+	var c crcSeq
+	for _, p := range pieces[:n] {
+		any = any || p.n > 0
+		c.add(p)
+		c.byte(0)
+	}
+	switch {
+	case !any:
+		return 0
+	case c == 0:
+		return 1 // 极小概率算出 0,跟「没有正文」区分开
+	}
+	return uint32(c)
 }
 
 // bodyCRCOf 六块正文(顺序同 bodyField)的校验值,算法同 enrichBodyCRC;全空为 0。
 func bodyCRCOf(fields [bodyFieldCount]string) uint32 {
-	if fields == [bodyFieldCount]string{} {
-		return 0
+	var pieces [bodyFieldCount]crcPiece
+	for f, s := range fields {
+		pieces[f] = crcPieceOf(s)
 	}
-	bp := enrichBodyCRCBufs.Get().(*[]byte)
-	var c uint32
-	n := len(fields)
-	if fields[bodyFieldBG] == "" {
-		n--
-	}
-	for _, s := range fields[:n] {
-		b := append(append((*bp)[:0], s...), 0)
-		c = crc32.Update(c, crc32.IEEETable, b)
-		*bp = b
-	}
-	enrichBodyCRCBufs.Put(bp)
-	if c != 0 {
-		return c
-	}
-	return 1 // 极小概率算出 0,跟「没有正文」区分开
+	return bodyCRCOfPieces(&pieces)
 }
 
 // sanitizeEnrichBody 把正文里的非法 UTF-8 字节换成 U+FFFD(跟 json 落盘的结果一样),并按换过的内容重算校验值;
@@ -170,43 +173,6 @@ func sanitizeEnrichBody(b enrichBody) (enrichBody, bool) {
 		b.CRC = bodyCRCOf(b.fields())
 	}
 	return b, changed
-}
-
-// enrichBodyCRCBufs:enrichBodyCRC 的拷贝缓冲区。加载时正文小文件是并发校验的,不能共用一块。
-var enrichBodyCRCBufs = sync.Pool{New: func() any { b := make([]byte, 0, 64<<10); return &b }}
-
-// enrichBodyCRCMemo 上次算校验值时每首的六块正文(按 bodyBlob 指针认)和结果。内容相同的正文共用一个 bodyBlob,
-// 指针没变就是内容没变,直接用上次的值,不必把退回的正文读回来再算。调用方持 enrichSaveMu。
-var enrichBodyCRCMemo map[string]bodyCRCMemo
-
-type bodyCRCMemo struct {
-	blobs [bodyFieldCount]*bodyBlob
-	crc   uint32
-}
-
-func bodyBlobsOf(e *enrichEntry) (out [bodyFieldCount]*bodyBlob) {
-	for i, t := range e.bodyFieldsOf() {
-		out[i] = t.b
-	}
-	return out
-}
-
-// noteBodyCRC 记下 e 这六块正文的校验值是 crc(补正文时用文件里记的)。
-func noteBodyCRC(k string, e *enrichEntry, crc uint32) {
-	if enrichBodyCRCMemo == nil {
-		enrichBodyCRCMemo = map[string]bodyCRCMemo{}
-	}
-	enrichBodyCRCMemo[k] = bodyCRCMemo{blobs: bodyBlobsOf(e), crc: crc}
-}
-
-func enrichBodyCRCMemoized(k string, e *enrichEntry) uint32 {
-	blobs := bodyBlobsOf(e)
-	if m, ok := enrichBodyCRCMemo[k]; ok && m.blobs == blobs {
-		return m.crc
-	}
-	crc := enrichBodyCRC(*e)
-	noteBodyCRC(k, e, crc)
-	return crc
 }
 
 // locateEntryBodies 条目上跟 body(path 那份小文件)里同一块逐字节相同的正文,记成就在那里(见 bodytext.go)。
@@ -331,15 +297,10 @@ func seedEnrichBodyCRCs() {
 }
 
 // writeEnrichBodies 写正文有变化的那几首的小文件,返回全部 key 的校验值(给索引用)。调用方持 enrichSaveMu。
-func writeEnrichBodies(snapshot map[string]enrichEntry) map[string]uint32 {
-	crcs := make(map[string]uint32, len(snapshot))
-	for k := range enrichBodyCRCMemo {
-		if _, ok := snapshot[k]; !ok {
-			delete(enrichBodyCRCMemo, k)
-		}
-	}
-	for k, e := range snapshot {
-		crc := enrichBodyCRCMemoized(k, &e)
+func writeEnrichBodies(snapshot enrichMap) map[string]uint32 {
+	crcs := make(map[string]uint32, snapshot.size())
+	for k, e := range snapshot.all() {
+		crc := enrichBodyCRC(e)
 		if s, ok := enrichBodySanitizedCRCs[k]; ok && s.raw == crc {
 			crc = s.file
 		}
@@ -365,7 +326,7 @@ func writeEnrichBodies(snapshot map[string]enrichEntry) map[string]uint32 {
 		if crc == 0 {
 			continue
 		}
-		e := snapshot[k]
+		e := snapshot.at(k)
 		if enrichBodyCRCs[k] == crc {
 			// 被清洗过的那几块原文跟文件永远对不上:同一份校验值试过一次就不再每次存盘重读这份小文件。
 			if hasUnlocatedResidentBody(&e) && enrichBodyLocateTried[k] != crc {
@@ -382,7 +343,7 @@ func writeEnrichBodies(snapshot map[string]enrichEntry) map[string]uint32 {
 		}
 		body, err := enrichBodyOf(e, crc)
 		if err == nil {
-			// 校验值来自按 blob 指针的备忘,写之前按要写的内容核一遍:对不上就别把一份自相矛盾的小文件写下去。
+			// 校验值由各块记着的合成,写之前按要写的内容核一遍:对不上就别把一份自相矛盾的小文件写下去。
 			want := crc
 			if s, ok := enrichBodySanitizedCRCs[k]; ok && s.file == crc {
 				want = s.raw
@@ -435,18 +396,15 @@ func writeEnrichBodies(snapshot map[string]enrichEntry) map[string]uint32 {
 	return crcs
 }
 
-// leanEnrichSnapshot 主缓存落盘的那一份:正文小文件确认写好了的条目(`enrichBodyCRCs` 记的正是这一次的
-// 校验值)换成精简条目,其余(没有正文 / 小文件这次没写成)原样整块写 —— 正文绝不能只落在一个没写成的地方。
+// leanEntryForDisk 主缓存、索引落盘的那一条:正文小文件确认写好了的(`enrichBodyCRCs` 记的正是这一次的校验值)换成
+// 精简条目,其余(没有正文 / 小文件这次没写成)原样整块写 —— 正文绝不能只落在一个没写成的地方。没写成的也别记上新
+// 校验值:下一个进程从索引种回「已经写过」,写出指向旧正文文件的精简条目,加载时静默回退成旧内容。
 // 调用方持 enrichSaveMu,在 writeEnrichBodies 之后调。
-func leanEnrichSnapshot(snapshot map[string]enrichEntry, crcs map[string]uint32) map[string]enrichEntry {
-	out := make(map[string]enrichEntry, len(snapshot))
-	for k, e := range snapshot {
-		if crc := crcs[k]; crc != 0 && enrichBodyCRCs != nil && enrichBodyCRCs[k] == crc {
-			e = leanForIndex(e, crc)
-		}
-		out[k] = e
+func leanEntryForDisk(k string, e enrichEntry, crcs map[string]uint32) enrichEntry {
+	if crc := crcs[k]; crc != 0 && enrichBodyCRCs != nil && enrichBodyCRCs[k] == crc {
+		return leanForIndex(e, crc)
 	}
-	return out
+	return e
 }
 
 // enrichDiskFullFormat:这次加载时盘上的主缓存还有条目把正文整块写在里面(老格式)。enrichSaveMu 保护
@@ -506,7 +464,7 @@ func copyFileAtomic(src, dst string) error {
 // linkEnrichIndex 让索引成为主缓存的硬链接:主缓存已经是精简形态,两份内容一样,不必再编码、再写一遍。
 // 同一个 inode,mtime 天然一致,App 照旧按「索引不比主缓存旧」读它。文件系统不支持硬链接(或出了错)就
 // 照旧单独写一份(`writeEnrichIndex`)。调用方持 enrichSaveMu,在主缓存改名落盘之后调。
-func linkEnrichIndex(snapshot map[string]enrichEntry, crcs map[string]uint32) {
+func linkEnrichIndex(snapshot enrichMap, crcs map[string]uint32) {
 	path := enrichIndexPath()
 	if path == "" {
 		return
@@ -523,26 +481,17 @@ func linkEnrichIndex(snapshot map[string]enrichEntry, crcs map[string]uint32) {
 
 // writeEnrichIndex 写精简索引(流式,同 writeEnrichSnapshot 的格式)。调用方持 enrichSaveMu。
 // 只在做不了硬链接时用(见 linkEnrichIndex)。
-func writeEnrichIndex(snapshot map[string]enrichEntry, crcs map[string]uint32) {
+func writeEnrichIndex(snapshot enrichMap, crcs map[string]uint32) {
 	path := enrichIndexPath()
 	if path == "" {
 		return
-	}
-	// 只有正文小文件这次确实写成了的条目才换成精简形态、带上校验值(同 leanEnrichSnapshot):没写成的也记上新
-	// 校验值的话,下一个进程从这份索引种回「已经写过」,写出指向旧正文文件的精简条目,加载时静默回退成旧内容。
-	lean := make(map[string]enrichEntry, len(snapshot))
-	for k, e := range snapshot {
-		if crc := crcs[k]; crc != 0 && enrichBodyCRCs != nil && enrichBodyCRCs[k] == crc {
-			e = leanForIndex(e, crc)
-		}
-		lean[k] = e
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.*")
 	if err != nil {
 		slog.Error("enrich index: create temp", "err", err)
 		return
 	}
-	if err := writeEnrichSnapshot(tmp, lean); err != nil {
+	if err := writeEnrichSnapshot(tmp, snapshot, crcs); err != nil {
 		tmp.Close()
 		os.Remove(tmp.Name())
 		slog.Error("enrich index: write", "err", err)
@@ -567,6 +516,17 @@ func writeFileAtomic(path string, b []byte) error {
 	return err
 }
 
+// writeFileAtomicFrom 同 writeFileAtomic,内容由 fill 边编边写,不用先在内存里攒出整份。fill 可能被调两次(缓存目录被删掉、建回来
+// 再写);它报错就不留下任何文件。
+func writeFileAtomicFrom(path string, fill func(io.Writer) error) error {
+	err := writeFileAtomicOnceFrom(path, fill)
+	if err != nil && recreateCacheDirFor(path, err) {
+		err = writeFileAtomicOnceFrom(path, fill)
+	}
+	noteFileErr("write", path, err)
+	return err
+}
+
 // writeFileAtomicUnlogged 同 writeFileAtomic,失败不记日志。缓存目录被删掉了就建回来再写一次(recreateCacheDirFor)。
 func writeFileAtomicUnlogged(path string, b []byte) error {
 	err := writeFileAtomicOnce(path, b)
@@ -577,11 +537,23 @@ func writeFileAtomicUnlogged(path string, b []byte) error {
 }
 
 func writeFileAtomicOnce(path string, b []byte) error {
+	return writeFileAtomicOnceFrom(path, func(w io.Writer) error {
+		_, err := w.Write(b)
+		return err
+	})
+}
+
+func writeFileAtomicOnceFrom(path string, fill func(io.Writer) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.*")
 	if err != nil {
 		return err
 	}
-	if _, err := tmp.Write(b); err != nil {
+	w := bufio.NewWriterSize(tmp, 64<<10)
+	err = fill(w)
+	if err == nil {
+		err = w.Flush()
+	}
+	if err != nil {
 		tmp.Close()
 		os.Remove(tmp.Name())
 		return err
@@ -666,14 +638,14 @@ func sweepKeyedDir(dir, label string) {
 	enrichSaveMu.Lock()
 	defer enrichSaveMu.Unlock()
 	enrichMu.Lock()
-	live := make(map[string]bool, len(enrichCache))
-	for k := range enrichCache {
+	live := make(map[string]bool, enrichCache.size())
+	for k := range enrichCache.keys() {
 		live[decisionSidecarName(k)] = true
 	}
 	var gone map[string]bool
 	if dir == enrichBodiesDir() {
 		for k := range enrichBodyCRCs {
-			if _, ok := enrichCache[k]; !ok {
+			if !enrichCache.has(k) {
 				if gone == nil {
 					gone = map[string]bool{}
 				}

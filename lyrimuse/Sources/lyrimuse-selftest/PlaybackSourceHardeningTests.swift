@@ -251,7 +251,7 @@ private func playbackStateTests() {
     expectEqual(MediaControlClient.pollSnapshotTimeout(fallbackPlayer: nil), 5, "状态查询超时: 还没接受过快照照旧 5s")
 }
 
-/// 在播但头一拍没有时长(网页 / 汽水换歌常这样):那一拍不记账,下一拍有了时长按换歌处理 —— 学到的锚点滞后照样预置。
+/// 在播但头一拍没有时长(网页换歌常这样):那一拍不记账,下一拍有了时长按换歌处理 —— 学到的锚点滞后照样预置。
 @MainActor
 private func replayNoDurationFirstTick() {
     let defaults = InMemoryUserDefaults.make()!
@@ -261,14 +261,14 @@ private func replayNoDurationFirstTick() {
         browserProbeReopenAfterResume: { _ in }, spotifyProbeTrackChanged: { _, _ in }, spotifyProbeConsume: { _, _, _ in nil },
         spotifyProbeRequestConfirmation: { _ in }, latestAnchorPublishedWhilePaused: { false })
     let source = LocalPlaybackSource.makeForPositionReplay(environment: env)
-    let soda = PlaybackPlayer.soda.bundleIdentifier
+    let player = "com.example.unlisted-player"
     let t0 = Date(timeIntervalSince1970: 1_790_300_000)
     func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
     func snap(_ title: String, anchor: Double, elapsed: Double, duration: Double?) -> MediaControlSnapshot {
         .forReplay(title: title, artist: "Fujii Kaze", album: "Prema", duration: duration, elapsedTime: elapsed,
-                   playing: true, playbackRate: 1, bundleIdentifier: soda, anchorElapsedTime: anchor)
+                   playing: true, playbackRate: 1, bundleIdentifier: player, anchorElapsedTime: anchor)
     }
-    // 先学到汽水的锚点滞后 0.43(同 PositionReplayTests 的 replaySodaAnchorLag)。
+    // 先学到锚点滞后 0.43(同 PositionReplayTests 里没登记的播放器那条)。
     let lag = 0.43
     for t in stride(from: 0.0, through: 98, by: 2) {
         source.replayPosition(snap("My Anata", anchor: 0, elapsed: 0.3 + t, duration: 104), now: at(t))
@@ -483,6 +483,9 @@ private func wiringContracts() {
                 && sourceHas(seekSender, "if route == .mediaControl, let pausedBundleID, startsPlayingAfterPausedSeek(bundleID: pausedBundleID) {")
                 && sourceHas(seekSender, "guard NowPlayingClientsProbe.snapshot(forBundleID: bundleID)?.playing == true else {"), true,
                 "自己跳转接线: 暂停中跳转之后核一次放没放起来,只核、只停发跳转的那一家")
+    expectEqual([sourceCount(seekSender, "mediaControlCall("), sourceCount(seekSender, "ProcessRunner.run(binaryPath, [command]")
+                 + sourceCount(seekSender, "ProcessRunner.run(binaryPath, [fallbackCommand]")], [3, 0],
+                "自己跳转接线: 发给 media-control 的两处都经过 mediaControlCall")
     expectEqual([PlaybackPlayer.qqMusic, .pinePlayer, .soda, .cog, .netease, .vlc].map {
                     MusicPlaybackController.startsPlayingAfterPausedSeek(bundleID: $0.bundleIdentifier) }
                 + [MusicPlaybackController.startsPlayingAfterPausedSeek(bundleID: QQIPadNowPlaying.bundleID),
@@ -792,7 +795,7 @@ private func wiringContracts() {
     for (file, needles) in [
         ("lyrimuse/UI/LyricsWindowView.swift", ["self?.controlsWithheldReason = $0", ".help(playback.controlsWithheldReason ?? L10n.t(\"上一首\"))"]),
         ("lyrimuse/UI/NotchLyricsView.swift", ["self?.controlsWithheldReason = $0", "NotchControlHint(key: hintKey, text: withheldReason", "hintKey: \"transport.next\""]),
-        ("lyrimuse/UI/LyricsOverlayView.swift", ["self?.controlsWithheldReason = $0", "case .next: return playback.controlsWithheldReason ?? L10n.t(\"下一首\")"]),
+        ("lyrimuse/UI/LyricsOverlayView.swift", ["self?.controlsWithheldReason = $0", "controlWithheldReason(id) ?? controlName(id)", "case .previous, .playPause, .next: return playback.controlsWithheldReason"]),
         ("lyrimuse/MenuBar/MenuBarPanel.swift", ["self?.controlsWithheldReason = $0", ".help(playback.controlsWithheldReason ?? \"\")"]),
         ("lyrimuse/MenuBar/MenuBarStatusItem.swift", ["self?.hoverControls.setWithheld(on)"]),
         ("lyrimuse/TouchBar/TouchBarLyricsController.swift", ["updateTransportEnabled(p.playbackControlsWithheldReason == nil, blocked: p.blockedCommands)"]),
@@ -1237,6 +1240,19 @@ private func scriptServerTests() {
     expectEqual(MediaControlClient.appleScriptServerNames.allSatisfy { sourceHas(MediaControlClient.appleScriptServerScript, "\($0): () =>") }
                     && Set(MediaControlClient.appleScriptServers.values.map { ObjectIdentifier($0) }).count == MediaControlClient.appleScriptServerNames.count,
                 true, "读数常驻: 请求名都在脚本的 handlers 里,各家是各自的进程")
+    let readerSource = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("native/player-reader/player-reader.c"), encoding: .utf8)) ?? ""
+    let osascript = MediaControlClient.appleScriptServerLaunch("music", readerPath: nil)
+    let reader = MediaControlClient.appleScriptServerLaunch("music", readerPath: "/x/player-reader")
+    let audirvana = MediaControlClient.appleScriptServerLaunch("audirvana", readerPath: "/x/player-reader")
+    expectEqual([osascript.executable, reader.executable, audirvana.executable],
+                ["/usr/bin/osascript", "/x/player-reader", "/usr/bin/osascript"],
+                "读数小程序: 包里有就用它,没有退回 osascript;Audirvana 一直走 osascript")
+    expectEqual(MediaControlClient.playerReaderNames.isSubset(of: MediaControlClient.appleScriptServerNames)
+                    && MediaControlClient.playerReaderNames.allSatisfy { sourceBytes(readerSource, contain: "{\"\($0)\", read") }
+                    && sourceBytes(readerSource, contain: "\\n__LYRIMUSE_SCRIPT_END__ 0\\n")
+                    && sourceBytes(readerSource, contain: "kAEWaitReply | kDontReconnect"), true,
+                "读数小程序(契约): 名单里每一家它都认;结束行跟常驻进程约的一样;事件带不重连")
     let runScript = sourceBody("private static func runPlayerScript(", in: (try? String(contentsOf: URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("LyrimuseCore/Local/MediaControlClient.swift"), encoding: .utf8)) ?? "")
@@ -1400,6 +1416,11 @@ private func scriptServerTests() {
                                    timeout: 10, captureStderr: true)
     expectEqual(syntax?.succeeded == true && syntax?.stderrText.contains("syntax OK") == true, true,
                 "常驻取数: perl 脚本编得过")
+    let helper = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("native/nowplaying-clients/nowplaying-clients.m"), encoding: .utf8)) ?? ""
+    expectEqual(sourceHas(helper, "void adapter_get_pooled(void *my_perl, void *cv)")
+                    && MediaControlClient.getServerScript.contains("dl_find_symbol($library, 'adapter_get_pooled')"), true,
+                "常驻取数: 适配器经带释放池的那一层调,两边的函数名对得上")
 
     // 接线:轮询快照、电台探测走 runGet;三家播放器的快照脚本走 runPlayerScript。
     let client = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

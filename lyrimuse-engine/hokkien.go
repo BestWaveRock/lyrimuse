@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"regexp"
 	"strings"
 	"unicode"
 )
@@ -40,7 +39,7 @@ const (
 )
 
 var (
-	lrcTagRe        = regexp.MustCompile(`\[[^\]]*\]`)
+	lrcTagRe        = lazyRE(`\[[^\]]*\]`)
 	cantoneseMarker = []rune("嘅咗唔冇啲喺嚟佢睇嘢咁")
 )
 
@@ -119,7 +118,7 @@ func migrateHokkienSongLanguage() {
 	enrichMu.Lock()
 	marked, cleared, generated, regenerated := 0, 0, 0, 0
 	prev := tailoPrevLRC()
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		if e.Lyrics.IsZero() || e.SongLanguage == songLanguageCantonese {
 			continue
 		}
@@ -151,7 +150,7 @@ func migrateHokkienSongLanguage() {
 			}
 		}
 		if changed {
-			enrichCache[k] = e
+			enrichCache.set(k, e)
 		}
 	}
 	if marked+generated+regenerated > 0 {

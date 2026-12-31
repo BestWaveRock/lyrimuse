@@ -291,48 +291,48 @@ struct LastfmStatsSection: View {
     static func appLinksMenu(_ links: ChartAppLinks?, artistName: String, track: LXMusicLinks.Track? = nil,
                              search: String? = nil) -> some View {
         if let url = links?.appleMusic {
-            Button(L10n.t("在 Apple Music 中打开")) { Self.openInMusic(url) }
+            Button(L10n.t("在 Apple Music 中打开"), systemImage: "arrow.up.forward.app") { Self.openInMusic(url) }
         } else if let url = links?.artistPages?.appleMusic {
-            Button(L10n.t("在 Apple Music 中打开")) { Self.openInMusic(url) }
+            Button(L10n.t("在 Apple Music 中打开"), systemImage: "arrow.up.forward.app") { Self.openInMusic(url) }
         } else if let links, links.artistMBID != nil || links.artistAlbum != nil {
-            Button(L10n.t("在 Apple Music 中打开")) {
+            Button(L10n.t("在 Apple Music 中打开"), systemImage: "arrow.up.forward.app") {
                 Self.openArtistInMusic(name: artistName, mbid: links.artistMBID, album: links.artistAlbum)
             }
         }
         if let url = links?.spotify ?? links?.artistPages?.spotify, Self.isInstalled(.spotify) {
-            Button(String(format: L10n.t("在 %@ 中打开"), "Spotify")) { SpotifyReveal.open(url) }
+            Button(String(format: L10n.t("在 %@ 中打开"), "Spotify"), systemImage: "arrow.up.forward.app") { SpotifyReveal.open(url) }
         } else if let mbid = links?.artistMBID, Self.isInstalled(.spotify) {
-            Button(String(format: L10n.t("在 %@ 中打开"), "Spotify")) { Self.openArtistInSpotify(mbid: mbid) }
+            Button(String(format: L10n.t("在 %@ 中打开"), "Spotify"), systemImage: "arrow.up.forward.app") { Self.openArtistInSpotify(mbid: mbid) }
         }
         if let url = links?.kkbox, Self.isInstalled(.kkbox) {
-            Button(String(format: L10n.t("在 %@ 中打开"), "KKBOX")) { ExternalOpener.open(url) }
+            Button(String(format: L10n.t("在 %@ 中打开"), "KKBOX"), systemImage: "arrow.up.forward.app") { ExternalOpener.open(url) }
         }
         // Kaset 只有「从这首开始放」一种外部入口(会换掉它当前的队列),所以写「播放」不写「打开」。
         if let url = links?.kaset, Self.isInstalled(.kaset) {
-            Button(String(format: L10n.t("在 %@ 中播放"), "Kaset")) { ExternalOpener.open(url) }
+            Button(String(format: L10n.t("在 %@ 中播放"), "Kaset"), systemImage: "play") { ExternalOpener.open(url) }
         }
         // Pear Desktop 经本机接口插在当前这首后面(「播放」再按一次下一首),不换掉它的队列;只在它开着、接口能用时出。
         if let pear = Self.pearTarget(links: links, track: track) {
-            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.pearDesktop.displayName)) { Self.playInPear(pear, now: true) }
-            Button(String(format: L10n.t("添加到 %@ 的稍后播放"), PlaybackPlayer.pearDesktop.displayName)) {
+            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.pearDesktop.displayName), systemImage: "play") { Self.playInPear(pear, now: true) }
+            Button(String(format: L10n.t("添加到 %@ 的稍后播放"), PlaybackPlayer.pearDesktop.displayName), systemImage: "text.line.last.and.arrowtriangle.forward") {
                 Self.playInPear(pear, now: false)
             }
         }
         // QQ 音乐同样只有「播放这一首」一种外部入口,点击时才去查链接要的数字歌曲 ID。
         if let mid = links?.qqSongMID, Self.isInstalled(.qqMusic) {
-            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.qqMusic.displayName)) { Self.playInQQMusic(mid: mid) }
+            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.qqMusic.displayName), systemImage: "play") { Self.playInQQMusic(mid: mid) }
         }
         if let track, Self.isInstalled(.lxMusic),
            let play = LXMusicLinks.searchPlayURL(track, playLater: false),
            let later = LXMusicLinks.searchPlayURL(track, playLater: true) {
-            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.lxMusic.displayName)) { ExternalOpener.open(play) }
-            Button(String(format: L10n.t("添加到 %@ 的稍后播放"), PlaybackPlayer.lxMusic.displayName)) {
+            Button(String(format: L10n.t("在 %@ 中播放"), PlaybackPlayer.lxMusic.displayName), systemImage: "play") { ExternalOpener.open(play) }
+            Button(String(format: L10n.t("添加到 %@ 的稍后播放"), PlaybackPlayer.lxMusic.displayName), systemImage: "text.line.last.and.arrowtriangle.forward") {
                 Self.openInBackground(later)
                 Task.detached(priority: .utility) { LXMusicPlayLater.record(track) }
             }
         }
         if let search, Self.isInstalled(.lxMusic), let url = LXMusicLinks.searchURL(keywords: search) {
-            Button(String(format: L10n.t("在 %@ 中搜索"), PlaybackPlayer.lxMusic.displayName)) { ExternalOpener.open(url) }
+            Button(String(format: L10n.t("在 %@ 中搜索"), PlaybackPlayer.lxMusic.displayName), systemImage: "magnifyingglass") { ExternalOpener.open(url) }
         }
     }
 
@@ -521,12 +521,12 @@ struct LastfmStatsSection: View {
                     // 说"失败"是吓人;而"这份内容是几分钟前的"才是用户真正需要知道的。
                     HStack(spacing: 3) {
                         if stats.baselineFailed {
-                            Image(systemName: "exclamationmark.circle").font(.system(size: 9))
+                            Image(systemName: "exclamationmark.circle").font(.system(size: 9)).accessibilityHidden(true)
                         }
                         Text(String(format: L10n.t("%@更新"), Self.coarseRelative(at)))
                     }
                     .font(.caption)
-                    .foregroundStyle(stats.baselineFailed ? .quaternary : .tertiary)
+                    .foregroundStyle(stats.baselineFailed ? .tertiary : .secondary)
                     .help(stats.baselineFailed
                           ? String(format: L10n.t("上次刷新失败，当前显示 %@ 的内容"), Self.absolute(at))
                           : String(format: L10n.t("上次刷新：%@"), Self.absolute(at)))
@@ -549,7 +549,7 @@ struct LastfmStatsSection: View {
                     }
                     .buttonStyle(.glassIcon())
                     .foregroundStyle(.secondary)
-                    .help(L10n.t("立即刷新"))
+                    .iconButtonName(L10n.t("立即刷新"))
                 }
             }
             if !recentCollapsed {
@@ -609,6 +609,7 @@ struct LastfmStatsSection: View {
                                 // 跟两边 26pt 的玻璃小圆钮同高。宽度按总页数的位数,4 位以内 30pt:5 位页码(20 万条以上)
                                 // 在 30pt 里放不下(见 12 章决策 125)。
                                 TextField("", text: $pageInput)
+                                    .accessibilityLabel(L10n.t("第"))
                                     .font(.caption)
                                     .monospacedDigit()
                                     .multilineTextAlignment(.center)
@@ -659,7 +660,7 @@ struct LastfmStatsSection: View {
             Self.collapsibleHeader(icon: "clock", title: L10n.t("最近记录"), collapsed: $recentCollapsed, fixedTitle: true) {
                 Text(L10n.t("本机上传的收听"))
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             if !recentCollapsed {
@@ -727,7 +728,7 @@ struct LastfmStatsSection: View {
             }
             RecentRowTrailingCell {
                 Text(Self.relative(row.date))
-                    .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     .help(Self.absolute(row.date))
             }
         }
@@ -735,6 +736,9 @@ struct LastfmStatsSection: View {
         .padding(.vertical, Self.recentRowVerticalPadding)
         .contentShape(Rectangle())
         .onTapGesture {
+            if let url = Self.trackURL(artist: row.artist, title: row.title) { ExternalOpener.open(url) }
+        }
+        .keyboardPressable {
             if let url = Self.trackURL(artist: row.artist, title: row.title) { ExternalOpener.open(url) }
         }
         .rowHoverHighlight()
@@ -845,7 +849,7 @@ struct LastfmStatsSection: View {
                 // 跟实时行的状态格是同一种尾格,「第 N 次听」那一列才在两种行之间对齐(见 RecentRowTrailingCell)。
                 RecentRowTrailingCell {
                     Text(Self.relative(date))
-                        .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         // 相对时间悬停给精确时刻 —— "1 小时前"想核对到分钟时不用去网站查
                         .help(Self.absolute(date))
                 }
@@ -857,6 +861,9 @@ struct LastfmStatsSection: View {
         .padding(.vertical, Self.recentRowVerticalPadding)
         .contentShape(Rectangle())
         .onTapGesture {
+            if let url = Self.trackURL(artist: t.artist, title: t.title) { ExternalOpener.open(url) }
+        }
+        .keyboardPressable {
             if let url = Self.trackURL(artist: t.artist, title: t.title) { ExternalOpener.open(url) }
         }
         .rowHoverHighlight()
@@ -1369,7 +1376,7 @@ private struct LiveScrobbleRow: View {
                             if let bitmap = ArtworkThumbnailCache.bitmap(for: img, pixelSide: Int((LastfmStatsSection.recentCoverSize * scale).rounded())) {
                                 Image(decorative: bitmap, scale: scale)
                             } else {
-                                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+                                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill).accessibilityHidden(true)
                             }
                         } else {
                             RoundedRectangle(cornerRadius: LastfmStatsSection.recentCoverRadius).fill(.quaternary)
@@ -1415,6 +1422,11 @@ private struct LiveScrobbleRow: View {
                         .padding(.horizontal, 6))
                 .contentShape(Rectangle())
                 .onTapGesture {
+                    if let url = LastfmStatsSection.trackURL(artist: live.artist, title: live.title) {
+                        ExternalOpener.open(url)
+                    }
+                }
+                .keyboardPressable {
                     if let url = LastfmStatsSection.trackURL(artist: live.artist, title: live.title) {
                         ExternalOpener.open(url)
                     }
@@ -1556,7 +1568,7 @@ private struct ChartRowContextMenu<Menu: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.contextMenu { menu() }
+            content.actionContextMenu { menu() }
         } else {
             content
         }
@@ -1906,6 +1918,7 @@ struct ListeningChartCard<Stats: ListeningStatsSource & ObservableObject>: View 
                           playcount: 0, imageURL: nil)
                 }, interactive: false)
                 .redacted(reason: .placeholder)
+                .accessibilityHidden(true)
             }
             }
         }
@@ -2003,6 +2016,7 @@ struct ListeningChartCard<Stats: ListeningStatsSource & ObservableObject>: View 
                     }
                 }
                 .redacted(reason: .placeholder)
+                .accessibilityHidden(true)
                 .padding(.leading, indent + 24).padding(.vertical, 4)
             } else if stats.artistTracksDidFail(period) {
                 HStack(spacing: 8) {
@@ -2046,7 +2060,7 @@ struct ListeningChartCard<Stats: ListeningStatsSource & ObservableObject>: View 
         } label: {
             HStack(spacing: 10) {
                 Text("\(index)")
-                    .font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.tertiary)
+                    .font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.secondary)
                     .frame(width: 14, alignment: .trailing)
                 HStack(spacing: 4) {
                     Text(t.name).font(.system(size: 12)).lineLimit(1)

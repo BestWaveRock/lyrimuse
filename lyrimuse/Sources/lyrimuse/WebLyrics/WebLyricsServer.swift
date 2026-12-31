@@ -161,7 +161,7 @@ final class WebLyricsServer: ObservableObject {
                 made = try NWListener(using: params)
             }
         } catch {
-            state = .failed(error.localizedDescription)
+            state = .failed(ErrorText.describe(error))
             log.error("listener create failed: \(error.localizedDescription, privacy: .public)")
             return
         }
@@ -179,7 +179,7 @@ final class WebLyricsServer: ObservableObject {
                     if case .posix(let code) = error, code == .EADDRINUSE {
                         self.state = .portInUse
                     } else {
-                        self.state = .failed(error.localizedDescription)
+                        self.state = .failed(ErrorText.describe(error))
                     }
                     self.log.error("listener failed: \(error.localizedDescription, privacy: .public)")
                     self.stopListening()
@@ -242,7 +242,11 @@ final class WebLyricsServer: ObservableObject {
                                       token: token, query: request.query) else {
             connection.respondAndClose(WebLyricsHTTP.response(
                 status: 403, reason: "Forbidden", contentType: "text/html; charset=utf-8",
-                body: Data(WebLyricsPages.messagePage(L10n.t("链接无效或已失效")).utf8)))
+                body: Data(WebLyricsPages.messagePage(
+                    L10n.t("链接无效或已失效"),
+                    // OBS 那条通道没有二维码。
+                    detail: channel == .screen
+                        ? L10n.t("在 Mac 上打开 Lyrimuse「设置 › 歌词显示 › 歌词窗口 › 网页歌词」，重新扫描二维码") : nil).utf8)))
             return
         }
         switch request.path {

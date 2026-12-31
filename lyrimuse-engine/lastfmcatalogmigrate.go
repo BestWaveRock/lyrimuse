@@ -30,7 +30,7 @@ func migrateLastfmCatalogStaleMatches() {
 	if !scope.all {
 		wanted = map[string]bool{}
 		enrichMu.Lock()
-		for k := range scope.entries() {
+		for k := range scope.entries().keys() {
 			artist, title, _ := splitEnrichKey(k)
 			wanted[lastfmCatalogArtistKey(artist)+"\n"+lastfmCatalogTitleKey(title)] = true
 		}
@@ -127,7 +127,7 @@ func hasHanScriptVariant(name string) bool {
 		return true
 	}
 	for _, r := range name {
-		if trad, ok := s2tCharMap[string(r)]; ok && trad != string(r) {
+		if trad, ok := s2tCharMap.get(r); ok && trad != r {
 			return true
 		}
 	}

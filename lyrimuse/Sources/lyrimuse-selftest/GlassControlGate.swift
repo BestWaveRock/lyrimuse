@@ -29,7 +29,7 @@ enum GlassControlGate {
 
     /// 这些调用的闭包里的控件由系统画(菜单项、弹窗按钮、工具栏),不挂玻璃。
     static let systemContainers: Set<String> = [
-        "Menu", "contextMenu", "alert", "confirmationDialog", "toolbar", "ToolbarItem", "ToolbarItemGroup",
+        "Menu", "contextMenu", "actionContextMenu", "alert", "confirmationDialog", "toolbar", "ToolbarItem", "ToolbarItemGroup",
         "CommandMenu", "CommandGroup", "commands", "swipeActions", "MenuBarExtra", "dialogSuppressionToggle",
         "accessibilityActions", "trackAppLinksMenu", "ChartRowContextMenu", "settingsIconMenu",
     ]
@@ -49,7 +49,7 @@ enum GlassControlGate {
         var slots: [String] = []
     }
 
-    static func scan(appSources: URL) -> Result {
+    static func load(appSources: URL) -> [SourceFile] {
         var files: [SourceFile] = []
         if let e = FileManager.default.enumerator(at: appSources, includingPropertiesForKeys: nil) {
             for case let url as URL in e where url.pathExtension == "swift" {
@@ -59,6 +59,10 @@ enum GlassControlGate {
             }
         }
         files.sort { $0.rel < $1.rel }
+        return files
+    }
+
+    static func scan(files: [SourceFile]) -> Result {
         let scanner = Walker(files: files)
         var result = Result()
         result.scanned = files.count

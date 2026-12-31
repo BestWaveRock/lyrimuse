@@ -33,8 +33,10 @@ struct MenuBarEditorStage: View {
             .editorToolbarGlassGroup()
             // 宽度调整条注入给预览条、浮在预览框底部那条通道里,不在这里 overlay 在外面:壁纸底要包住它,
             // 背景 / 高度 / 圆角只能由预览条一处算(见 MenuBarPreviewBar.lane)。
-            MenuBarPreviewBar(reservesWidthLane: true, opensSettingsPopovers: true) {
-                stageWidthBar.padding(.bottom, 8)
+            IsolatedPreview(height: MenuBarPreviewBar<EmptyView>.totalHeight(reservesWidthLane: true)) {
+                MenuBarPreviewBar(reservesWidthLane: true, opensSettingsPopovers: true) {
+                    stageWidthBar.padding(.bottom, 8)
+                }
             }
         }
         // 本机验证:`debug/menubar-popover?open=<浮层>` 从工具栏打开那个浮层,`off=1` 收起。
@@ -244,6 +246,7 @@ struct MenuBarEditorStage: View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.left.and.right")
                 .font(.system(size: 10, weight: .semibold))
+                .accessibilityHidden(true)
             Slider(value: Binding(
                 get: { widthThrottle.value(or: Double(settings.menuBarLyricsWidth)) },
                 set: { widthThrottle.update($0, commit: settings.setMenuBarLyricsWidth(fromSlider:)) }
@@ -1089,7 +1092,7 @@ struct MenuBarColorRows: View {
             title: L10n.t("卡拉OK效果"),
             help: L10n.t("随演唱进度为已唱部分着色，仅在歌曲有逐字时间轴时生效")
         ) {
-            Toggle("", isOn: $settings.menuBarLyricsKaraoke)
+            SettingsSwitch(isOn: $settings.menuBarLyricsKaraoke)
         }
         CardDivider()
         SettingsRow(
@@ -1097,7 +1100,7 @@ struct MenuBarColorRows: View {
             title: L10n.t("彩虹"),
             help: L10n.t("歌词换成从左往右流动的彩虹，浅色菜单栏上自动压暗；打开菜单反白期间恢复系统颜色")
         ) {
-            Toggle("", isOn: $settings.menuBarLyricsRainbow)
+            SettingsSwitch(isOn: $settings.menuBarLyricsRainbow)
         }
     }
 

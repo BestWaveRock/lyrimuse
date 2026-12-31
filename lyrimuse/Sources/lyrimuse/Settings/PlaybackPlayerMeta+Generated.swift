@@ -25,7 +25,7 @@ extension PlaybackPlayer {
         case .amazonMusic: return "Amazon Music"
         case .kaset: return "Kaset"
         case .pearDesktop: return "Pear Desktop"
-        case .reamp: return "reAMP"
+        case .reamp: return "Reamp"
         case .lxMusic: return L10n.t("洛雪音乐")
         case .vox: return "VOX"
         case .pinePlayer: return "Pine Player"
@@ -40,7 +40,7 @@ extension PlaybackPlayer {
         case .iina: return "IINA"
         case .anyListen: return "Any Listen"
         case .vlc: return "VLC"
-        case .applePodcasts: return "Apple Podcasts"
+        case .applePodcasts: return L10n.t("Apple 播客")
         case .ytmRs: return YtmRsEdition.displayName
         case .spotube: return "Spotube"
         case .auto: return L10n.t("自动识别")

@@ -4,7 +4,7 @@
 
 [English](feature-list.md) · 简体中文 · [繁體中文](feature-list.zh-Hant.md) · [日本語](feature-list.ja.md) · [한국어](feature-list.ko.md) · [Español](feature-list.es.md) · [Français](feature-list.fr.md) · [Deutsch](feature-list.de.md) · [Italiano](feature-list.it.md) · [Português (Brasil)](feature-list.pt-BR.md) · [Tiếng Việt](feature-list.vi.md) · [Русский](feature-list.ru.md) · [Українська](feature-list.uk.md) · [ไทย](feature-list.th.md) · [Türkçe](feature-list.tr.md) · [हिन्दी](feature-list.hi.md)
 
-Lyrimuse 是一款开源（GPL-3.0）的 macOS 逐字歌词 App，支持 macOS 14 及以上版本，兼容 Apple Silicon 和 Intel 芯片。它为 Apple Music、Spotify、QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、波点音乐、汽水音乐、KKBOX、街声、Amazon Music、洛雪音乐、Kaset、Pear Desktop、Aeri、Spotube、reAMP、VOX、Pine Player、foobar2000、Cog、Swinsian、Plexamp、MyGo Music、Audirvana、Serato DJ、IINA、Any Listen、VLC，以及浏览器中的 YouTube Music 和 Spotify 网页版显示逐字同步的歌词：可显示在桌面悬浮歌词、灵动岛、菜单栏、触控栏和歌词窗口中，并提供译文和读音标注（拼音、粤拼、台罗、日语罗马音、韩语罗马字），还可将收听记录打卡到 Last.fm 和 ListenBrainz，并在 Discord 上显示正在收听的歌曲。界面支持简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文、意大利文、巴西葡萄牙文、越南文、俄文、乌克兰文、泰文、土耳其文和印地文。
+Lyrimuse 是一款开源（GPL-3.0）的 macOS 逐字歌词 App，支持 macOS 14 及以上版本，兼容 Apple Silicon 和 Intel 芯片。它为 Apple Music、Spotify、QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、波点音乐、汽水音乐、KKBOX、街声、Amazon Music、洛雪音乐、Kaset、Pear Desktop、Aeri、Spotube、Reamp、VOX、Pine Player、foobar2000、Cog、Swinsian、Plexamp、MyGo Music、Audirvana、Serato DJ、IINA、Any Listen、VLC，以及浏览器中的 YouTube Music 和 Spotify 网页版显示逐字同步的歌词：可显示在桌面悬浮歌词、灵动岛、菜单栏、触控栏和歌词窗口中，并提供译文和读音标注（拼音、粤拼、台罗、日语罗马音、韩语罗马字），还可将收听记录打卡到 Last.fm 和 ListenBrainz，并在 Discord 上显示正在收听的歌曲。界面支持简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文、意大利文、巴西葡萄牙文、越南文、俄文、乌克兰文、泰文、土耳其文和印地文。
 
 这份清单列出 Lyrimuse 的每一项功能：做什么、在设置的哪里、装好后默认开着还是关着；最后附上设置窗口里的全部设置项。清单跟代码一起维护，功能有增减时同步更新。
 
@@ -42,6 +42,7 @@ Lyrimuse 是一款开源（GPL-3.0）的 macOS 逐字歌词 App，支持 macOS 1
 | [菜单栏歌词](#feature-menu-bar-lyrics) | 设置 › 歌词显示 › 菜单栏 › 菜单栏歌词 |
 | [触控栏歌词](#feature-touch-bar-lyrics) | 设置 › 歌词显示 › 触控栏 › 触控栏歌词 |
 | [打字时让出触控栏](#feature-touch-bar-collapse-while-typing) | 设置 › 歌词显示 › 触控栏 › 行为 › 输入时收起 |
+| [在指定 App 中让出触控栏](#feature-touch-bar-collapse-in-apps) | 设置 › 歌词显示 › 触控栏 › 行为 › 在指定 App 中收起 |
 | [歌词窗口 HDR 高亮](#feature-lyrics-window-hdr) | 设置 › 歌词显示 › 歌词窗口 › 颜色 › HDR 高亮 |
 | [迷你窗口在暂停或全屏时隐藏](#feature-mini-window-auto-hide) | 设置 › 歌词显示 › 歌词窗口 › 行为 › 暂停时隐藏 |
 | [Spotify Canvas 背景](#feature-spotify-canvas) | 设置 › 歌词显示 › 歌词窗口 › 背景 › Spotify Canvas |
@@ -143,7 +144,7 @@ Lyrimuse 是一款开源（GPL-3.0）的 macOS 逐字歌词 App，支持 macOS 1
 
 ### 直接使用播放器保存在本机的歌词
 
-Apple Music、Spotify、酷狗音乐、酷我音乐、波点音乐、KKBOX、Amazon Music、洛雪音乐和 Any Listen 保存在本机的歌词可直接使用，与播放器显示的版本一致，速度也更快（Apple Music 和 Spotify 只有在播放器中显示过歌词的歌曲才有）；QQ 音乐直接读取 QQ 客户端本机缓存里的逐字歌词；网易云音乐按本机曲库认出正在播放的是哪一首，省去搜索，直接取用同一版本的歌词；reAMP、VOX、Pine Player、foobar2000、Cog、Swinsian、MyGo Music、Audirvana、Serato DJ、IINA 和 VLC 播放时，以及 Apple Music 播放资料库中的本地文件、洛雪音乐播放本地列表中的歌曲、Any Listen 和 Spotube 播放本机文件时，使用文件内嵌的歌词或同名 .lrc 文件。QQ 音乐、酷我音乐、网易云音乐、酷狗音乐需要在系统设置中为 Lyrimuse 开启「完全磁盘访问权限」；未授权时仍可联网查找歌词。
+Apple Music、Spotify、酷狗音乐、酷我音乐、波点音乐、KKBOX、Amazon Music、洛雪音乐和 Any Listen 保存在本机的歌词可直接使用，与播放器显示的版本一致，速度也更快（Apple Music 和 Spotify 只有在播放器中显示过歌词的歌曲才有）；QQ 音乐直接读取 QQ 客户端本机缓存里的逐字歌词；网易云音乐按本机曲库认出正在播放的是哪一首，省去搜索，直接取用同一版本的歌词；Reamp、VOX、Pine Player、foobar2000、Cog、Swinsian、MyGo Music、Audirvana、Serato DJ、IINA 和 VLC 播放时，以及 Apple Music 播放资料库中的本地文件、洛雪音乐播放本地列表中的歌曲、Any Listen 和 Spotube 播放本机文件时，使用文件内嵌的歌词或同名 .lrc 文件。QQ 音乐、酷我音乐、网易云音乐、酷狗音乐需要在系统设置中为 Lyrimuse 开启「完全磁盘访问权限」；未授权时仍可联网查找歌词。
 
 - 默认关闭
 - 设置位置：播放器 › 权限与服务 › 完全磁盘访问权限
@@ -359,10 +360,23 @@ Spotify 会在部分播客单集中插入广告，文字稿的时间因此对不
 
 ### 实时活动
 
-以系统实时活动的形式显示封面和当前歌词：在配备系统灵动岛的 MacBook Pro 上显示在灵动岛中，在其他 Mac 上显示为菜单栏中的胶囊，歌词随演唱逐字变亮。点按后展开为卡片，显示歌名、歌手、当前歌词和播放进度。暂停 30 秒后自动消失。需要 macOS 27.3 或以上版本，以及搭载 Apple 芯片的 Mac。
+以系统实时活动的形式显示封面和当前歌词：在配备系统灵动岛的 MacBook Pro 上显示在灵动岛中，在其他 Mac 上显示为菜单栏中的胶囊，歌词随演唱逐字变亮。点按后展开为卡片，显示歌名、歌手、当前歌词和播放进度。卡片有三种样式，显示哪些内容可以逐项选择。胶囊左右两侧可以分别显示封面、会动的音浪、歌词、歌名和歌手或时间。暂停 30 秒后自动消失。需要 macOS 27.3 或以上版本，以及搭载 Apple 芯片的 Mac。
 
 - 默认关闭
 - 设置位置：歌词显示 › 实时活动 › 实时活动
+- 设置位置：歌词显示 › 实时活动 › 样式
+- 设置位置：歌词显示 › 实时活动 › 卡片内容
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 行数
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 副行
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 封面
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 歌名和歌手
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 歌词
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 封面配色
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 进度条
+- 设置位置：歌词显示 › 实时活动 › 卡片内容 › 时间
+- 设置位置：歌词显示 › 实时活动 › 菜单栏胶囊
+- 设置位置：歌词显示 › 实时活动 › 菜单栏胶囊 › 左侧
+- 设置位置：歌词显示 › 实时活动 › 菜单栏胶囊 › 右侧
 
 <a id="feature-menu-bar-lyrics"></a>
 
@@ -398,6 +412,15 @@ Spotify 会在部分播客单集中插入广告，文字稿的时间因此对不
 
 - 默认关闭
 - 设置位置：歌词显示 › 触控栏 › 行为 › 输入时收起
+
+<a id="feature-touch-bar-collapse-in-apps"></a>
+
+### 在指定 App 中让出触控栏
+
+选好 App（例如视频播放器）后，切换到这些 App 时触控栏歌词自动收起，露出 App 自己的触控栏，切走后再展开。
+
+- 默认关闭
+- 设置位置：歌词显示 › 触控栏 › 行为 › 在指定 App 中收起
 
 <a id="feature-lyrics-window"></a>
 
@@ -552,10 +575,11 @@ Apple Music、QQ 音乐或网易云音乐上带动态封面的专辑，在完整
 
 ### 指针悬停时显示播放控制
 
-指针移到悬浮歌词上时显示一排快捷按钮。菜单栏歌词也可在指针悬停时显示播放控制。悬浮歌词的播放控制可跟随主题配色。
+指针移到悬浮歌词上时显示一排快捷按钮。菜单栏歌词也可在指针悬停时显示播放控制。悬浮歌词的播放控制可跟随主题配色。悬浮歌词也可设为移到按钮上才显示。
 
 - 默认开启
 - 设置位置：歌词显示 › 悬浮歌词 › 行为 › 悬停时显示播放控制
+- 设置位置：歌词显示 › 悬浮歌词 › 行为 › 播放控制触发区域
 - 设置位置：歌词显示 › 悬浮歌词 › 颜色 › 播放控制跟随主题
 - 设置位置：歌词显示 › 歌词窗口 › 行为 › 悬停时显示播放控制
 - 设置位置：歌词显示 › 菜单栏 › 行为 › 悬停时显示播放控制
@@ -719,7 +743,7 @@ Apple Music、QQ 音乐或网易云音乐上带动态封面的专辑，在完整
 
 ### 三十一款播放器，可多选或自动识别
 
-Apple Music、Spotify、QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、波点音乐、汽水音乐、洛雪音乐、Any Listen、KKBOX、街声、Amazon Music、仿 Winamp 的 reAMP、主打无损和高解析音质的本地播放器 VOX、免费且格式支持很全的本地播放器 Pine Player、从 Windows 移植来的老牌本地播放器 foobar2000、连游戏音乐和 tracker 模块格式都能放的开源本地播放器 Cog、为大曲库设计的本地播放器 Swinsian、播放自建 Plex 服务器曲库的 Plexamp、放本地文件并靠插件接入其它音源的开源播放器 MyGo Music、面向发烧友的高解析音频播放器 Audirvana、专业 DJ 常用的打碟软件 Serato DJ、基于 mpv 的开源影音播放器 IINA、VideoLAN 出品的开源全能播放器 VLC、YouTube Music 客户端 Kaset，开源的 YouTube Music 桌面客户端 Pear Desktop，用 Rust 写的原生 YouTube Music 客户端 Aeri（原名 ytm-rs），曲库由插件提供的开源音乐客户端 Spotube，听书用的微信读书，以及 macOS 自带的 Apple Podcasts（播客单集不当歌，但「播客」缓存了文字稿的单集会逐词显示文字稿）。可同时选择多个，也可保持自动识别，跟随 macOS「正在播放」中的播放器。支持 Apple Music 电台，主持人讲话时显示电台名称和台标。Spotify 的播客单集显示单集名、节目名和封面，Spotify 有同步文字稿的单集还会逐词显示文字稿。
+Apple Music、Spotify、QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、波点音乐、汽水音乐、洛雪音乐、Any Listen、KKBOX、街声、Amazon Music、仿 Winamp 的 Reamp、主打无损和高解析音质的本地播放器 VOX、免费且格式支持很全的本地播放器 Pine Player、从 Windows 移植来的老牌本地播放器 foobar2000、连游戏音乐和 tracker 模块格式都能放的开源本地播放器 Cog、为大曲库设计的本地播放器 Swinsian、播放自建 Plex 服务器曲库的 Plexamp、放本地文件并靠插件接入其它音源的开源播放器 MyGo Music、面向发烧友的高解析音频播放器 Audirvana、专业 DJ 常用的打碟软件 Serato DJ、基于 mpv 的开源影音播放器 IINA、VideoLAN 出品的开源全能播放器 VLC、YouTube Music 客户端 Kaset，开源的 YouTube Music 桌面客户端 Pear Desktop，用 Rust 写的原生 YouTube Music 客户端 Aeri（原名 ytm-rs），曲库由插件提供的开源音乐客户端 Spotube，听书用的微信读书，以及 macOS 自带的 Apple 播客（播客单集不当歌，但「播客」缓存了文字稿的单集会逐词显示文字稿）。可同时选择多个，也可保持自动识别，跟随 macOS「正在播放」中的播放器。支持 Apple Music 电台，主持人讲话时显示电台名称和台标。Spotify 的播客单集显示单集名、节目名和封面，Spotify 有同步文字稿的单集还会逐词显示文字稿。
 
 - 设置位置：播放器 › 音乐 App
 - 设置位置：播放器 › 音乐 App › 选择要识别的版本
@@ -757,7 +781,7 @@ Apple Music、Spotify、QQ 音乐、网易云音乐、酷狗音乐、酷我音�
 
 ### 按需申请权限
 
-Apple Music、Spotify、Kaset、VOX、Swinsian 和 Audirvana 需要「自动化」权限才能读取播放状态；QQ 音乐、酷我音乐、网易云音乐、酷狗音乐需要「完全磁盘访问权限」才能使用本机歌词和播放队列，汽水音乐、VOX 和 Cog 需要该权限读取播放队列，酷我音乐的喜欢状态和本机封面也要用到它；Apple Podcasts 需要该权限逐词显示单集文字稿；街声用它读取歌曲时长、歌词和歌曲页；Amazon Music、Pine Player、Cog 和 IINA 的进度校准，Pine Player 的播放列表，QQ 音乐、酷我音乐、波点音乐、网易云音乐、酷狗音乐、汽水音乐、Amazon Music、reAMP、Pine Player、foobar2000、Cog、Any Listen 和 IINA 的随机、循环、喜欢按钮，foobar2000 和 Cog 的音量，以及其他 App 占用「正在播放」时 QQ 音乐、酷我音乐、波点音乐、网易云音乐、汽水音乐、Pine Player、foobar2000、Cog、MyGo Music、Any Listen 和 IINA 的播放按钮，需要「辅助功能」权限；浏览器中的网页播放器需要为浏览器开启「自动化」权限，并在浏览器中开启「允许 Apple 事件中的 JavaScript」。Firefox 内核的浏览器不需要这两项，安装 Lyrimuse 扩展即可。Serato DJ 首次使用时需要允许「本地网络」访问。在 Pear Desktop 中打开 API 服务器并点「允许」后，Lyrimuse 可识别 MV 和播客，并提前准备接下来几首的歌词。在 Aeri 设置的「连接」中打开 Stream Deck 后，Lyrimuse 可读写它的随机、循环、喜欢和音量，播放进度也更准确。其他播放器无需权限。设置中会标明每项的当前授权状态。VLC 的「自动化」权限只用来调音量，以及在其他 App 占用「正在播放」时控制播放。VLC 的随机、循环按钮和读它的播放列表预取接下来的歌词，只在 Lyrimuse 已有「辅助功能」权限时才有。
+Apple Music、Spotify、Kaset、VOX、Swinsian 和 Audirvana 需要「自动化」权限才能读取播放状态；QQ 音乐、酷我音乐、网易云音乐、酷狗音乐需要「完全磁盘访问权限」才能使用本机歌词和播放队列，汽水音乐、VOX 和 Cog 需要该权限读取播放队列，酷我音乐的喜欢状态和本机封面也要用到它；Apple 播客 需要该权限逐词显示单集文字稿；街声用它读取歌曲时长、歌词和歌曲页；Amazon Music、Pine Player、Cog 和 IINA 的进度校准，Pine Player 的播放列表，QQ 音乐、酷我音乐、波点音乐、网易云音乐、酷狗音乐、汽水音乐、Amazon Music、Reamp、Pine Player、foobar2000、Cog、Any Listen 和 IINA 的随机、循环、喜欢按钮，foobar2000 和 Cog 的音量，以及其他 App 占用「正在播放」时 QQ 音乐、酷我音乐、波点音乐、网易云音乐、汽水音乐、Pine Player、foobar2000、Cog、MyGo Music、Any Listen 和 IINA 的播放按钮，需要「辅助功能」权限；浏览器中的网页播放器需要为浏览器开启「自动化」权限，并在浏览器中开启「允许 Apple 事件中的 JavaScript」。Firefox 内核的浏览器不需要这两项，安装 Lyrimuse 扩展即可。Serato DJ 首次使用时需要允许「本地网络」访问。在 Pear Desktop 中打开 API 服务器并点「允许」后，Lyrimuse 可识别 MV 和播客，并提前准备接下来几首的歌词。在 Aeri 设置的「连接」中打开 Stream Deck 后，Lyrimuse 可读写它的随机、循环、喜欢和音量，播放进度也更准确。其他播放器无需权限。设置中会标明每项的当前授权状态。VLC 的「自动化」权限只用来调音量，以及在其他 App 占用「正在播放」时控制播放。VLC 的随机、循环按钮和读它的播放列表预取接下来的歌词，只在 Lyrimuse 已有「辅助功能」权限时才有。
 
 - 设置位置：播放器 › 权限与服务 › 自动化权限
 - 设置位置：播放器 › 权限与服务 › 完全磁盘访问权限
@@ -769,7 +793,7 @@ Apple Music、Spotify、Kaset、VOX、Swinsian 和 Audirvana 需要「自动化�
 
 ### 播放控制与进度跳转
 
-在歌词窗口和展开的灵动岛上播放、暂停、切歌，拖动进度条跳转。随机、循环、喜欢和音量取决于播放器的支持情况：Apple Music、Spotify、Kaset、QQ 音乐、酷我音乐、波点音乐、Amazon Music、reAMP、VOX、Pine Player、foobar2000、Cog、Swinsian、Plexamp、Pear Desktop、Aeri、IINA、Any Listen、VLC 和浏览器中的 YouTube Music 支持其中部分或全部功能，网易云音乐、酷狗音乐、汽水音乐、洛雪音乐和 MyGo Music 支持喜欢，洛雪音乐在其设置中开启开放 API 后还可调节音量。播放、暂停、切歌和喜欢也可绑定全局快捷键。浏览器视频等 App 占用系统「正在播放」时，QQ 音乐、酷我音乐、波点音乐、网易云音乐、汽水音乐、Pine Player、foobar2000、Cog、MyGo Music、Any Listen 和 IINA 的播放、暂停和切歌改为通过其自身的菜单或播放条操作，此时无法拖动进度跳转。VLC 则改为通过它的 AppleScript 操作。
+在歌词窗口和展开的灵动岛上播放、暂停、切歌，拖动进度条跳转。随机、循环、喜欢和音量取决于播放器的支持情况：Apple Music、Spotify、Kaset、QQ 音乐、酷我音乐、波点音乐、Amazon Music、Reamp、VOX、Pine Player、foobar2000、Cog、Swinsian、Plexamp、Pear Desktop、Aeri、IINA、Any Listen、VLC 和浏览器中的 YouTube Music 支持其中部分或全部功能，网易云音乐、酷狗音乐、汽水音乐、洛雪音乐和 MyGo Music 支持喜欢，洛雪音乐在其设置中开启开放 API 后还可调节音量。播放、暂停、切歌和喜欢也可绑定全局快捷键。浏览器视频等 App 占用系统「正在播放」时，QQ 音乐、酷我音乐、波点音乐、网易云音乐、汽水音乐、Pine Player、foobar2000、Cog、MyGo Music、Any Listen 和 IINA 的播放、暂停和切歌改为通过其自身的菜单或播放条操作，此时无法拖动进度跳转。VLC 则改为通过它的 AppleScript 操作。
 
 - 设置位置：歌词显示 › 灵动岛 › 展开时 › 显示播放控制
 - 设置位置：快捷键 › 播放/暂停
@@ -1095,7 +1119,7 @@ lyrimuse:// 链接可打开设置的任意页面、歌词窗口和歌词管理�
 
 ## 全部设置项
 
-设置窗口里的每一项，按所在位置列出，共 408 项。在设置窗口侧栏顶部的搜索框里输入名称，可以直接跳到那一项。
+设置窗口里的每一项，按所在位置列出，共 424 项。在设置窗口侧栏顶部的搜索框里输入名称，可以直接跳到那一项。
 
 ### 歌词 › 来源
 
@@ -1245,6 +1269,7 @@ lyrimuse:// 链接可打开设置的任意页面、歌词窗口和歌词管理�
 - **悬停时淡化**
 - **悬停时不透明度**
 - **悬停时显示播放控制**
+- **播放控制触发区域**
 - **截屏时隐藏**
 - **暂停时隐藏**
 - **纯音乐/无歌词时隐藏**
@@ -1380,6 +1405,26 @@ lyrimuse:// 链接可打开设置的任意页面、歌词窗口和歌词管理�
 ### 歌词显示 › 实时活动
 
 - **实时活动**：歌词显示在系统灵动岛中，未配备灵动岛的 Mac 显示在菜单栏中
+- **样式**
+- **卡片内容**
+- **菜单栏胶囊**
+
+### 歌词显示 › 实时活动 › 卡片内容
+
+- **行数**
+- **副行**
+- **封面**
+- **歌名和歌手**
+- **歌词**
+- **封面配色**
+- **进度条**
+- **时间**
+
+### 歌词显示 › 实时活动 › 菜单栏胶囊
+
+- **左侧**
+- **右侧**
+- **宽度**
 
 ### 歌词显示 › 触控栏
 
@@ -1396,14 +1441,14 @@ lyrimuse:// 链接可打开设置的任意页面、歌词窗口和歌词管理�
 ### 歌词显示 › 触控栏 › 布局
 
 - **对齐方式**
+- **系统功能栏**：触控栏右侧的亮度、音量等系统按键，可在「系统设置 › 键盘 › 触控栏设置…」中增减或调整顺序
 - **显示封面**
 - **封面位置**
 - **显示播放控制**：上一首、播放/暂停、下一首和设置按钮
 - **播放控制位置**
 - **显示「更多」按钮**：点按后切换到播放进度、歌词校准、喜欢、随机/循环和音量；当前播放器不支持的项不显示
-- **展开时隐藏功能栏**：歌词占满整条触控栏；需要调节亮度、音量等时，请先点按左端的 ✕ 收起歌词
+- **展开时隐藏功能栏**：歌词占满整条触控栏；需要调节亮度、音量等时，请先收起歌词
 - **隐藏收起键**：歌词左端不显示收起键，可在「更多」页左端或用快捷键收起
-- **系统功能栏**：触控栏右侧的亮度、音量等系统按键，可在「系统设置 › 键盘 › 触控栏设置…」中增减或调整顺序
 
 ### 歌词显示 › 触控栏 › 颜色
 
@@ -1418,6 +1463,7 @@ lyrimuse:// 链接可打开设置的任意页面、歌词窗口和歌词管理�
 - **暂停多久后收起**
 - **纯音乐/无歌词时收起**：确认无歌词后才收起，找到歌词后自动展开；搜索期间照常显示
 - **输入时收起**：光标在输入框里时收起，露出输入法候选和输入建议，离开输入框后展开；需要「辅助功能」权限
+- **在指定 App 中收起**：切换到这些 App 时收起，露出 App 自己的触控栏，切走后展开
 
 ### 歌词显示 › 歌词窗口
 

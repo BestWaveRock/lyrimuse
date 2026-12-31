@@ -334,6 +334,8 @@ final class MenuBarPanelController {
         guard let window = panel else { return }
         MenuBarPanelDebugState.quickTarget = nil
         MenuBarPanelDebugState.editing = false
+        // 收面板只是把窗口撤下屏,内容视图的 onDisappear 不一定当场来。
+        WhatsNewCenter.shared.bannerGate.gone()
         teardownDismissWatchers()
         observeAnchorWindow(nil)
         setGalleryVisible(false)
@@ -491,10 +493,14 @@ final class MenuBarPanelController {
         }
         appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] note in
+        ) { [weak self, weak window] note in
+            // 进程号在后台读:读它要同步等系统服务回话(05 章决策 238)。读回来时面板已经关掉重开过,就不收新的那扇。
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard app?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
-            Task { @MainActor in self?.closeFromWatcher() }
+            Task { @MainActor in
+                let isSelf = await Task.detached(priority: .userInitiated) { app?.processIdentifier == getpid() }.value
+                guard !isSelf, let self, let window, self.panel === window else { return }
+                self.closeFromWatcher()
+            }
         }
     }
 
@@ -753,7 +759,7 @@ private struct AutomationAlertBanner: View {
 // MARK: - 「已更新」横条
 
 /// 升级后第一次打开面板时顶部那一条(`WhatsNewCenter.bannerVersion`):点它开「本次更新」卡片,点 ✕ 收起。
-/// 摆出来就记下这一版出过了,下次打开面板不再出。
+/// 摆满两秒、或者点过,才记下这一版出过了、下次打开面板不再出(`BannerSeenGate`)。
 private struct WhatsNewBanner: View {
     let version: String
     let open: () -> Void
@@ -777,7 +783,8 @@ private struct WhatsNewBanner: View {
         .padding(.trailing, 8)
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.14)))
-        .onAppear { WhatsNewCenter.shared.bannerShown() }
+        .onAppear { WhatsNewCenter.shared.bannerGate.appeared() }
+        .onDisappear { WhatsNewCenter.shared.bannerGate.gone() }
     }
 
     private var label: some View {
@@ -1068,9 +1075,13 @@ private struct MenuBarPanelView: View {
             }
         } else if notice == .whatsNew, let version = whatsNewVersion {
             WhatsNewBanner(version: version, open: {
+                WhatsNewCenter.shared.bannerGate.handled()
                 close()
                 AppActions.shared.openWhatsNew?()
-            }, dismiss: { whatsNewVersion = nil })
+            }, dismiss: {
+                WhatsNewCenter.shared.bannerGate.handled()
+                whatsNewVersion = nil
+            })
         } else if notice == .starPrompt {
             StarPromptBanner(open: {
                 close()
@@ -1494,7 +1505,7 @@ private struct MenuBarPanelView: View {
                 coverView
             }
             .buttonStyle(.plain)
-            .help(L10n.t("打开歌词窗口"))
+            .iconButtonName(L10n.t("打开歌词窗口"))
             VStack(alignment: .leading, spacing: 2) {
                 // 三行各自在有简介时可点(下划线 + 提亮),点了面板下半部分翻到那一类简介。
                 EditorialLinkText(text: displayTitle, available: titleOpensSongNotes,
@@ -1551,6 +1562,7 @@ private struct MenuBarPanelView: View {
                     }
                     .buttonStyle(.glassIcon())
                     .modifier(OptionalHelp(text: PlaybackCoordinator.shared.resolvedPlayerDisplayName))
+                    .accessibilityLabel(String(format: L10n.t("打开 %@"), PlaybackCoordinator.shared.resolvedPlayerDisplayName ?? ""))
                 }
                 Spacer(minLength: 0)
                 favoriteControl
@@ -1606,7 +1618,7 @@ private struct MenuBarPanelView: View {
                     coverView(side: 48)
                 }
                 .buttonStyle(.plain)
-                .help(L10n.t("打开歌词窗口"))
+                .iconButtonName(L10n.t("打开歌词窗口"))
                 Spacer(minLength: 0)
                 if let icon = PlaybackCoordinator.shared.resolvedPlayerIcon {
                     Button {
@@ -1620,6 +1632,7 @@ private struct MenuBarPanelView: View {
                     }
                     .buttonStyle(.glassIcon())
                     .modifier(OptionalHelp(text: PlaybackCoordinator.shared.resolvedPlayerDisplayName))
+                    .accessibilityLabel(String(format: L10n.t("打开 %@"), PlaybackCoordinator.shared.resolvedPlayerDisplayName ?? ""))
                 }
             }
             Spacer(minLength: 4)
@@ -1906,7 +1919,7 @@ private struct MenuBarPanelView: View {
         switch lyricDisplay {
         case .plain:
             // 行级 LRC(没有逐字数据)—— 整行一个颜色,不假装有进度。
-            Text(playback.compactLine?.plainText ?? "").foregroundStyle(.primary).lineLimit(1)
+            Text(LyricTextDirection.directed(playback.compactLine?.plainText ?? "")).foregroundStyle(.primary).lineLimit(1)
         case .adBreak:
             // 这一格**故意留空**:广告时卡片标题已经是「广告中」了(见 displayTitle),
             // 正下方再说一遍是同一件事说两遍。另外三个展示面没有标题行,才需要自己说。
@@ -2040,6 +2053,7 @@ private struct MenuBarPanelView: View {
         }
         // 播放控制被拦下时说明原因;没拦下时不弹(空串不出提示)。
         .help(playback.controlsWithheldReason ?? "")
+        .accessibilityLabel(TransportControlName.text(symbol))
     }
 
 
@@ -2117,7 +2131,8 @@ private struct MenuBarPanelView: View {
                 .animation(.easeOut(duration: 0.06), value: pressing)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(title)
-                .accessibilityAddTraits(.isButton)
+                // 开着的格子报「已选中」,跟画面上点亮的那枚图标一致。
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 // 点击全走盖在上面的 AppKit 视图(TileMouseRouter)的鼠标事件,VoiceOver 的「按下」到不了那里:
                 // 把主动作和「长按 / 右键」那一下各挂成一个无障碍动作。
                 .accessibilityAction { if enabled && !editing { action() } }
@@ -2190,6 +2205,7 @@ private struct MenuBarPanelView: View {
         private func iconCircle(_ diameter: CGFloat, glyph: CGFloat) -> some View {
             SymbolImage(name: symbol, size: glyph, weight: .semibold)
                 .environment(\.locale, Locale(identifier: "en"))
+                .accessibilityHidden(true)
                 .foregroundStyle(enabled ? AnyShapeStyle(on ? Color.white : Color.secondary)
                                  : AnyShapeStyle((on ? Color.white : Color.secondary).opacity(layerOpacity)))
                 .frame(width: diameter, height: diameter)
@@ -2405,14 +2421,14 @@ private struct MenuBarPanelView: View {
             // 拖着的那格在要落的位置留个淡影,跟着指针走的是上面那层 `draggedTileCopy`。
             .opacity(draggingTile == p.tile ? 0.3 : 1)
             .gesture(tileDragGesture(p))
-            .contextMenu {
+            .actionContextMenu {
                 ForEach(p.tile.sizes, id: \.self) { size in
-                    Toggle(size.panelName, isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { size == p.size },
-                        set: { if $0 { updateLayout { $0.resize(p.tile, to: size) } } }))
+                        set: { if $0 { updateLayout { $0.resize(p.tile, to: size) } } })) { MenuBlankIconLabel(title: size.panelName) }
                 }
                 Divider()
-                Button(L10n.t("移除")) { updateLayout { $0.remove(p.tile) } }
+                Button(L10n.t("移除"), systemImage: "minus.circle") { updateLayout { $0.remove(p.tile) } }
             }
             .offset(x: frame.minX, y: frame.minY)
     }
@@ -2660,7 +2676,7 @@ private struct MenuBarPanelView: View {
         } else if item == .listenBrainz {
             accountIconBadge(.listenBrainz, size: 11, cornerRadius: 3)
         } else {
-            Image(systemName: item.panelSymbol).font(.system(size: 10.5))
+            Image(systemName: item.panelSymbol).font(.system(size: 10.5)).accessibilityHidden(true)
         }
     }
 
@@ -2988,6 +3004,7 @@ private struct MenuBarPanelView: View {
             .padding(.vertical, 4)
         }
         .modifier(OptionalHelp(text: help ?? (compact ? title : nil)))
+        .namedForAccessibility(compact ? title : nil)
     }
 }
 
@@ -3133,6 +3150,10 @@ private struct PanelProgressSection: View {
                 .allowsHitTesting(seekable)
             }
             .frame(height: 14)
+            .overlay {
+                PlaybackProgressAccessibility(durationMs: durationMs, seekable: seekable) { currentMs }
+                    .allowsHitTesting(false)
+            }
             HStack {
                 Text(Self.mmss(currentMs))
                 Spacer()
@@ -3206,7 +3227,7 @@ private struct PanelProgressSection: View {
     }
 
     private func nudgeHelp(_ verb: String) -> String {
-        "\(verb) \(AppSettings.formattedSeconds(ms: lyricsOffsetStepMs))\(L10n.t("秒"))"
+        "\(verb) \(AppSettings.stepSeconds(ms: lyricsOffsetStepMs))"
     }
 
     private func offsetButton(_ symbol: String, help: String,
@@ -3222,7 +3243,7 @@ private struct PanelProgressSection: View {
                 .foregroundStyle(Color.primary.opacity(0.7))
                 .frame(width: 16, height: 14)
         }
-        .help(help)
+        .iconButtonName(help)
     }
 
     /// 「够条件时才变成可点的归零按钮」。写成 modifier 是因为 SwiftUI 里 if/else 两个分支
@@ -3242,6 +3263,9 @@ private struct PanelProgressSection: View {
                 .contentShape(Rectangle())
                 .onTapGesture { if enabled { action() } }
                 .modifier(OptionalHelp(text: enabled ? L10n.t("点按归零") : nil))
+                .keyboardPressable(enabled, action: action)
+                .accessibilityAddTraits(enabled ? .isButton : [])
+                .accessibilityAction { if enabled { action() } }
         }
     }
 

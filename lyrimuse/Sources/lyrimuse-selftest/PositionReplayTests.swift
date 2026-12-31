@@ -1,5 +1,6 @@
 import Foundation
-import LyrimuseCore
+@testable import LyrimuseCore
+import os
 
 // ---- 位置状态机回放 ----
 // 把一串快照(外加暂停 / 恢复通知)按时间喂给一个独立的 LocalPlaybackSource,断言屏上位置、
@@ -8,7 +9,7 @@ import LyrimuseCore
 // 场景里的数字取自 02 章记录的真机样本。
 
 @MainActor
-private final class ReplayRig {
+final class ReplayRig {
     let defaults: UserDefaults
     var biasWrites: [PositionBiasRecord] = []
     /// 开播晚到锚点补量的持久化(跟酷狗共用的那份文件):重启后把上一个 rig 的 store 搬过来模拟文件还在。
@@ -37,6 +38,8 @@ private final class ReplayRig {
     var anyListenMode: MusicPlaybackController.MusicPlaybackMode?
     /// 最近一次撤会话保持结束(线上由 MediaControlClient 记,见 latestGapHoldEnd)。
     var gapHoldEnd: (bundleID: String, at: Date)?
+    /// 事件流报没报过这份锚点(线上由 stream watcher 记,见 MediaControlClient.anchorSeenByStream)。
+    var anchorSeenByStream = true
     private(set) var source: LocalPlaybackSource!
 
     /// `scenario` 只是写给读测试的人看的场景名。
@@ -62,6 +65,7 @@ private final class ReplayRig {
             spotifyProbeConsume: { _, _, _ in nil },
             spotifyProbeRequestConfirmation: { _ in },
             latestAnchorPublishedWhilePaused: { [unowned self] in self.anchorPublishedWhilePaused },
+            anchorSeenByStream: { [unowned self] _, _, _ in self.anchorSeenByStream },
             browserProbeSeeked: { [unowned self] in self.browserSeeked.append($0) },
             browserProbeReread: { [unowned self] _ in self.browserRereads += 1 },
             lxMusicPlaybackRate: { [unowned self] in self.lxRate },
@@ -101,6 +105,8 @@ private func spotify(_ title: String, artist: String = "陶喆", raw: Double, du
                playing: playing, playbackRate: playing ? 1 : 0, bundleIdentifier: spotifyID, anchorElapsedTime: nil,
                capturedAt: capturedAt)
 }
+
+private typealias PlexampStart = PlexampStartCalibration
 
 private let safariMediaID = "com.apple.WebKit.GPU"
 
@@ -176,7 +182,7 @@ func runPositionReplayTests() {
         rig.tick(mediaControl(id, "A", anchor: 60, elapsed: 60, duration: 0), at: at(5))
         expectEqual(near(rig.shown(at: at(6)), 61), true, "街声跟随新的播放位置")
         rig.tick(mediaControl(id, "B", anchor: 0, elapsed: 0, duration: 0), at: at(6))
-        expectEqual(near(rig.shown(at: at(7)), 1), true, "街声换歌时从新位置计时")
+        expectEqual(near(rig.shown(at: at(7)), 1.35), true, "街声换歌时从新位置计时,没见到带旧进度的那一帧就按补发扣 0.35 秒")
         rig.tick(.forReplay(title: "C", artist: "守夜人", duration: nil, elapsedTime: 8, playing: true,
                             bundleIdentifier: id, anchorElapsedTime: 8), at: at(8))
         expectEqual(near(rig.shown(at: at(9)), 9), true, "街声未报专辑和时长也能推进")
@@ -188,9 +194,12 @@ func runPositionReplayTests() {
     }
 
     replaySpotubeWithoutDuration()
+    replayPlexampStartCalibrated()
     replaySpotifyManualStart()
     replayPearHeldAnchorLag()
     replayAnyListenSeedDroppedAtPause()
+    replayAnchorLagSeedOnlyAtStart()
+    replayMissedStartSignals()
     replayAnyListenLoopRestartSeeded()
     replayAnyListenResumeThenLoopRestart()
     replayAnyListenColdStartZeroRate()
@@ -208,9 +217,10 @@ func runPositionReplayTests() {
     replaySafariPreciseReadingOverNaturalBias()
     replayMyGoGaplessLeadOff()
     replayCaptureLag()
-    replaySodaAnchorLag()
-    replaySodaAnchorLagSampleAge()
-    replaySodaStartReanchorNotLearned()
+    replayUnlistedAnchorLag()
+    replaySodaStartOnce()
+    replayUnlistedAnchorLagSampleAge()
+    replayUnlistedStartReanchorNotLearned()
     replayBrowserProbeReopensOnEveryTrackChange()
     replayQQEarlyStartAnchor()
     replayQQEarlyStartGates()
@@ -284,6 +294,89 @@ private func replayQQUnseenPauseWhileFocusLost() {
                         "回放·网易云 同样序列(反例): 照旧按读数停(\(fmt(atPause)) → \(fmt(handedBack)))")
         }
     }
+}
+
+/// Plexamp 5.0.2 点播另一首(咔哒文件对出声录到的):先来一份没位置的,0.53 秒后那份报 0.25,出声其实已经走到 0.512,之后不再重发。
+/// 从会话原样的 JSON、它的 bundle id 起走到屏上位置:校准到了马上对齐,差在伺服门槛以下的也对齐;之后跳转照新锚点;进程号认不出的
+/// (校准不起)照旧慢 0.262。见 02 章决策 458。
+@MainActor
+private func replayPlexampStartCalibrated() {
+    let measurement = PlexampStart.measurement
+    defer { PlexampStart.measurement = measurement; PlexampStart.onCalibrated = nil; PlexampStart.setWatched(false) }
+    /// `away`:换歌时没人看,放到 17 秒才有人看;`resumed`:这中间暂停、恢复过。
+    func run(_ name: String, pid: Int?, heard: Double, elapsed: Double, away: Bool = false, resumed: Bool = false) -> [Double?] {
+        PlexampStart.setWatched(!away)
+        let rig = ReplayRig("plexamp-\(name)")
+        // 校准只认刚发生的开播,时刻用此刻。
+        let zero = Date().timeIntervalSince1970
+        let gate = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+        let measured = OSAllocatedUnfairLock(initialState: 0)
+        PlexampStart.measurement = { late, _ in
+            measured.withLock { $0 += 1 }
+            gate.wait()
+            return late == away ? zero : nil
+        }
+        PlexampStart.onCalibrated = { done.signal() }
+        func tick(_ title: String, _ el: Double?, _ ts: Double, _ t: Double) {
+            var payload: [String: Any] = ["bundleIdentifier": PlaybackPlayer.plexamp.bundleIdentifier, "title": title + name, "artist": "Lyrimuse测试",
+                                          "album": "校准", "playing": true, "playbackRate": 1, "durationMicros": 46_000_000,
+                                          "timestampEpochMicros": Int64((zero + ts) * 1_000_000)]
+            if let pid { payload["processIdentifier"] = pid }
+            if let el {
+                payload["elapsedTimeMicros"] = Int64(el * 1_000_000)
+                payload["elapsedTimeNowMicros"] = Int64((el + t - ts) * 1_000_000)
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: payload),
+                  let snapshot = MediaControlClient.rawSnapshot(fromPayload: data, now: Date(timeIntervalSince1970: zero + t))?.0 else { return }
+            rig.tick(snapshot, at: Date(timeIntervalSince1970: zero + t))
+        }
+        func off(_ t: Double, from start: Double = 0) -> Double? { rig.shown(at: Date(timeIntervalSince1970: zero + t)).map { $0 - (t - start) } }
+        tick("上一首", 9.8, -20, -10)
+        tick("这一首", nil, -0.018, 0.25)
+        tick("这一首", elapsed, heard, heard + 0.27)
+        tick("这一首", elapsed, heard, 1.6)
+        let before = off(1.7)
+        gate.signal()
+        if away {
+            tick("这一首", elapsed, heard, 5)
+            // 暂停 10 秒再恢复:之后从头算的第 0 秒晚了 10 秒,照原来那个改就错了。
+            if resumed { tick("这一首", 6, 16, 16.1) }
+            let still = off(17, from: resumed ? 10 : 0), quiet = measured.withLock { $0 } == 0
+            PlexampStart.setWatched(true)
+            _ = done.wait(timeout: .now() + (resumed ? 0.05 : 2))
+            if resumed { tick("这一首", 6, 16, 18) } else { tick("这一首", elapsed, heard, 18) }
+            return [before, still, off(18.1, from: resumed ? 10 : 0), quiet ? 1 : 0, Double(measured.withLock { $0 })]
+        }
+        _ = done.wait(timeout: .now() + (pid == nil ? 0.05 : 2))
+        tick("这一首", elapsed, heard, 2.1)
+        let after = off(2.2)
+        tick("这一首", elapsed, heard, 4.1)
+        let steady = off(4.2)
+        // 跳到 20 秒:新锚点本来就准,不再挪。
+        tick("这一首", 20, 8, 8.25)
+        return [before, after, steady, off(8.5, from: -12)]
+    }
+    func text(_ v: [Double?]) -> String { v.map { $0.map { String(format: "%+.3f", $0) } ?? "nil" }.joined(separator: " ") }
+    let stale = run("旧进度", pid: Int(getpid()), heard: 0.512, elapsed: 0.25)
+    expectEqual([near(stale[0], -0.262), near(stale[1], 0), near(stale[2], 0), near(stale[3], 0)], [true, true, true, true],
+                "回放·Plexamp 新起一首: 开播锚点带着旧进度,校准到了当场对齐,跳转照新锚点(\(text(stale)))")
+    let slight = run("差一点", pid: Int(getpid()), heard: 0.512, elapsed: 0.42)
+    // 差 0.092,伺服不动,校准之前还停在头一份从 0 起算的钟上。
+    expectEqual([near(slight[0], 0.018), near(slight[1], 0, 0.005), near(slight[2], 0, 0.005)], [true, true, true],
+                "回放·Plexamp 新起一首: 差在伺服门槛以下也对齐(\(text(slight)))")
+    // 冷启动缓冲:「进度 0」比出声早 0.6 秒,校准前快 0.6。
+    let early = run("缓冲", pid: Int(getpid()), heard: -0.6, elapsed: 0)
+    expectEqual([near(early[1], 0), near(early[2], 0), near(early[3], 0)], [true, true, true],
+                "回放·Plexamp 新起一首: 锚点比出声早的也对齐(\(text(early)))")
+    let away = run("没人看", pid: Int(getpid()), heard: 0.512, elapsed: 0.25, away: true)
+    expectEqual([near(away[1], -0.262), away[3] == 1, near(away[2], 0, 0.005), away[4] == 1], [true, true, true, true],
+                "回放·Plexamp 新起一首: 没人看时不量,有人看了、还在放这首,量一次当场对齐(\(text(away)))")
+    let resumed = run("没人看又暂停过", pid: Int(getpid()), heard: 0.512, elapsed: 0.25, away: true, resumed: true)
+    expectEqual([near(resumed[1], 0), near(resumed[2], 0), resumed[4] == 0], [true, true, true],
+                "回放·Plexamp 新起一首: 没人看时暂停、恢复过,照恢复那份走,不再量(\(text(resumed)))")
+    let unknown = run("认不出进程", pid: nil, heard: 0.512, elapsed: 0.25)
+    expectEqual([near(unknown[1], -0.262), near(unknown[3], 0)], [true, true],
+                "回放·Plexamp 新起一首(反例): 没起校准的照会话那份走(\(text(unknown)))")
 }
 
 /// 一帧 media-control 读数:锚点 `el` 打在 `ts`,读到时已外推到 `t`。
@@ -378,7 +471,7 @@ private func replayOwnSeekFrameAligns() {
     }
 }
 
-/// 反例:同样的序列,不在名单里的(reAMP)、跳转帧对不上目标的(播放器里同时又拖到别处)照旧不挪;跳转帧超过 12 秒才到的也不认。
+/// 反例:同样的序列,不在名单里的(Reamp)、跳转帧对不上目标的(播放器里同时又拖到别处)照旧不挪;跳转帧超过 12 秒才到的也不认。
 @MainActor
 private func replayOwnSeekFrameOthersUnchanged() {
     let s0 = 1000.0
@@ -393,7 +486,7 @@ private func replayOwnSeekFrameOthersUnchanged() {
     let kugouMac = PlaybackPlayer.kugou.bundleIdentifier
     let reamp = run("reamp", bundle: PlaybackPlayer.reamp.bundleIdentifier, frameEl: 180, arrive: 0.229)
     expectEqual(near(reamp, 180.229, 0.005), true,
-                "回放·reAMP 自己跳转(反例): 不在名单里,跳转帧不对齐,屏上仍从发出那一刻按目标外推(\(reamp.map { String(format: "%.3f", $0) } ?? "nil"))")
+                "回放·Reamp 自己跳转(反例): 不在名单里,跳转帧不对齐,屏上仍从发出那一刻按目标外推(\(reamp.map { String(format: "%.3f", $0) } ?? "nil"))")
     // 酷狗 Mac 版认作跳转帧要扣 0.13,扣没扣看得出来;不认时照原来的分支走(差 0.9 秒走伺服、差 12 秒当拖动采信读数)。
     let elsewhere = run("elsewhere", bundle: kugouMac, frameEl: 180.9, arrive: 0.229)
     expectEqual(near(elsewhere, 180.229, 0.005), true,
@@ -1001,7 +1094,7 @@ private func replayQQResumeAudioLag() {
     }
 }
 
-/// reAMP 恢复:先报进度 0,约 0.6 秒后补报一份比真声慢 0.5 秒的锚点。屏上按暂停位置接着走,不被伺服拽到那份锚点上
+/// Reamp 恢复:先报进度 0,约 0.6 秒后补报一份比真声慢 0.5 秒的锚点。屏上按暂停位置接着走,不被伺服拽到那份锚点上
 /// (伺服 1 秒一拍时第 5 拍就会跟过去);之后拖动换了锚点照常采信。见 02 章决策 126。
 @MainActor
 private func replayReampResumeAnchorDistrusted() {
@@ -1015,21 +1108,21 @@ private func replayReampResumeAnchorDistrusted() {
     rig.source.replayResumeSignal(at: at(10))
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.27, duration: 150), at: at(10.27))
     guard let seeded = rig.shown(at: at(10.27)) else {
-        expectEqual(false, true, "回放·reAMP 恢复: 恢复那一拍屏上没有位置")
+        expectEqual(false, true, "回放·Reamp 恢复: 恢复那一拍屏上没有位置")
         return
     }
-    expectEqual(seeded > 28.9 && seeded < 29.2, true, "回放·reAMP 恢复: 先报 0 时按暂停位置接着走(\(fmt(seeded)))")
+    expectEqual(seeded > 28.9 && seeded < 29.2, true, "回放·Reamp 恢复: 先报 0 时按暂停位置接着走(\(fmt(seeded)))")
     for t in stride(from: 10.6, through: 20.6, by: 1) {
         rig.tick(mediaControl(reamp, "Click C.wav", anchor: 29.0, elapsed: 29.0 + (t - 10.6), duration: 150), at: at(t))
     }
     expectEqual(near(rig.shown(at: at(20.6)), seeded + 10.33, 0.02), true,
-                "回放·reAMP 恢复: 补报的那份慢 0.5 秒的锚点 10 秒内不拿来伺服(\(fmt(rig.shown(at: at(20.6)))),想要 \(fmt(seeded + 10.33)))")
+                "回放·Reamp 恢复: 补报的那份慢 0.5 秒的锚点 10 秒内不拿来伺服(\(fmt(rig.shown(at: at(20.6)))),想要 \(fmt(seeded + 10.33)))")
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 60, elapsed: 60, duration: 150), at: at(21))
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 60, elapsed: 61, duration: 150), at: at(22))
-    expectEqual(near(rig.shown(at: at(22)), 61, 0.02), true, "回放·reAMP 恢复后拖动: 新锚点照常采信(\(fmt(rig.shown(at: at(22)))))")
+    expectEqual(near(rig.shown(at: at(22)), 61, 0.02), true, "回放·Reamp 恢复后拖动: 新锚点照常采信(\(fmt(rig.shown(at: at(22)))))")
 }
 
-/// reAMP 暂停在 20 秒时重新打开同一个文件(从头放):先报 0,之后不再补。按住 1.2 秒就放开,屏上回到开头;
+/// Reamp 暂停在 20 秒时重新打开同一个文件(从头放):先报 0,之后不再补。按住 1.2 秒就放开,屏上回到开头;
 /// 按 QQ 那 1.5 秒的话 1.3 秒那拍还停在 21 秒附近。见 02 章决策 126。
 @MainActor
 private func replayReampRestartFromTop() {
@@ -1042,10 +1135,10 @@ private func replayReampRestartFromTop() {
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 20, elapsed: 20, duration: 150, playing: false), at: at(10.1))
     rig.source.replayResumeSignal(at: at(12))
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.1, duration: 150), at: at(12.1))
-    expectEqual((rig.shown(at: at(12.1)) ?? 0) > 19, true, "回放·reAMP 从头重开: 先报 0 那一拍照旧按住(\(fmt(rig.shown(at: at(12.1)))))")
+    expectEqual((rig.shown(at: at(12.1)) ?? 0) > 19, true, "回放·Reamp 从头重开: 先报 0 那一拍照旧按住(\(fmt(rig.shown(at: at(12.1)))))")
     rig.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 1.4, duration: 150), at: at(13.4))
     expectEqual(near(rig.shown(at: at(13.4)), 1.4, 0.05), true,
-                "回放·reAMP 从头重开: 1.3 秒后没补锚点就回到开头(\(fmt(rig.shown(at: at(13.4)))))")
+                "回放·Reamp 从头重开: 1.3 秒后没补锚点就回到开头(\(fmt(rig.shown(at: at(13.4)))))")
 
     // 读得到进度条时:按住那一拍读到它归 0,下一拍就回到开头,不等到点。
     let bar = ReplayRig("reamp-restart-bar")
@@ -1058,7 +1151,7 @@ private func replayReampRestartFromTop() {
     bar.source.replayRestartBar(0)
     bar.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.25, duration: 150), at: at(12.25))
     expectEqual(near(bar.shown(at: at(12.25)), 0.25, 0.05), true,
-                "回放·reAMP 从头重开: 进度条归 0 就当场放开(\(fmt(bar.shown(at: at(12.25)))))")
+                "回放·Reamp 从头重开: 进度条归 0 就当场放开(\(fmt(bar.shown(at: at(12.25)))))")
 
     // 先补一份暂停时的锚点「在放」(当成恢复),0.5 秒后才报晚了 0.49 秒的开头锚点:按恢复信号至今算,不跟那份晚的。
     let late = ReplayRig("reamp-restart-late-zero")
@@ -1070,7 +1163,7 @@ private func replayReampRestartFromTop() {
     late.tick(mediaControl(reamp, "Click C.wav", anchor: 12, elapsed: 12.2, duration: 150), at: at(14.88))
     late.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.268, duration: 150), at: at(15.377))
     expectEqual(near(late.shown(at: at(15.377)), 0.707, 0.02), true,
-                "回放·reAMP 从头重开: 晚到的开头锚点按恢复信号至今算(\(fmt(late.shown(at: at(15.377)))))")
+                "回放·Reamp 从头重开: 晚到的开头锚点按恢复信号至今算(\(fmt(late.shown(at: at(15.377)))))")
     // 同一种重开,读得到进度条:恢复那一拍之后就按恢复信号至今走,不等那份晚到的开头锚点。
     let early = ReplayRig("reamp-restart-bar-early")
     early.tick(mediaControl(reamp, "Click C.wav", anchor: 10, elapsed: 10, duration: 150), at: at(0))
@@ -1082,16 +1175,16 @@ private func replayReampRestartFromTop() {
     early.source.replayRestartBar(0)
     early.tick(mediaControl(reamp, "Click C.wav", anchor: 12, elapsed: 12.3, duration: 150), at: at(14.95))
     expectEqual(near(early.shown(at: at(14.95)), 0.28, 0.02), true,
-                "回放·reAMP 从头重开: 进度条归 0,旧锚点还在时按恢复信号至今走(\(fmt(early.shown(at: at(14.95)))))")
+                "回放·Reamp 从头重开: 进度条归 0,旧锚点还在时按恢复信号至今走(\(fmt(early.shown(at: at(14.95)))))")
     early.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.268, duration: 150), at: at(15.377))
     expectEqual(near(early.shown(at: at(15.377)), 0.707, 0.02), true,
-                "回放·reAMP 从头重开: 之后晚到的开头锚点不拽它(\(fmt(early.shown(at: at(15.377)))))")
+                "回放·Reamp 从头重开: 之后晚到的开头锚点不拽它(\(fmt(early.shown(at: at(15.377)))))")
 
     for t in stride(from: 16.4, through: 26.4, by: 1) {
         late.tick(mediaControl(reamp, "Click C.wav", anchor: 0, elapsed: 0.268 + (t - 15.377), duration: 150), at: at(t))
     }
     expectEqual(near(late.shown(at: at(26.4)), 0.707 + 11.023, 0.02), true,
-                "回放·reAMP 从头重开: 之后不被那份晚的锚点拽回去(\(fmt(late.shown(at: at(26.4)))))")
+                "回放·Reamp 从头重开: 之后不被那份晚的锚点拽回去(\(fmt(late.shown(at: at(26.4)))))")
 }
 
 /// QQ 在暂停态开播一首:暂停态发 `0`、开播后 1.2 秒补 `1.000`(真起点比开播信号晚 0.22 秒)。补的锚点一到就按决策 115 对齐,
@@ -1207,21 +1300,21 @@ private func replayNeteaseLateStartRestore() {
     expectEqual(first.anchorCorrectionWrites.count, 1, "回放·网易云重启接回: 同一份锚点只写一次(\(first.anchorCorrectionWrites.count))")
 
     // 重启:新进程第一拍,在放信号到达时刻没了(没有 replayResumeSignal),当场算 0;文件里那份接着补。
-    // 重启后头一拍读数常比锚点外推晚 0.1~0.5 秒(这里晚 0.5),下一拍才追平;歌已放到 ~50 秒,起点补回 0.425。
+    // 重启后头一拍读数常比锚点外推晚 0.1~0.5 秒(这里晚 0.5),下一拍才追平;歌已放到 ~56 秒,起点补回 0.425。
     let relaunch = ReplayRig("netease-late-start-relaunch")
     relaunch.anchorCorrectionStore = first.anchorCorrectionStore
-    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 49.5, duration: 209), at: at(100))
-    expectEqual(near(relaunch.shown(at: at(100)), 49.925, 0.03), true,
+    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 55.125, duration: 209), at: at(100))
+    expectEqual(near(relaunch.shown(at: at(100)), 55.55, 0.03), true,
                 "回放·网易云重启接回: 重启第一拍读数晚 0.5 秒、读回 0.425 接着补(\(fmt(relaunch.shown(at: at(100)))))")
     expectEqual(relaunch.anchorCorrectionWrites.isEmpty, true, "回放·网易云重启接回: 读回不是当场补、不再落盘")
 
     // 第二拍读数追平锚点外推(头一拍晚、下一拍对齐):补量已折进偏置,这一跳不把它拉回,逐拍保持 +0.425。
     // 修前只加进位置、没折进偏置,追平这一拍就把补量拉回(晚 0.5 秒时整个丢光、掉回 raw);这条能被变异打红。
-    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 52, duration: 209), at: at(102))
-    expectEqual(near(relaunch.shown(at: at(102)), 52.425, 0.03), true,
+    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 57.625, duration: 209), at: at(102))
+    expectEqual(near(relaunch.shown(at: at(102)), 58.05, 0.03), true,
                 "回放·网易云重启接回: 第二拍追平锚点,补量折进偏置不掉回(\(fmt(relaunch.shown(at: at(102)))))")
-    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 54, duration: 209), at: at(104))
-    expectEqual(near(relaunch.shown(at: at(104)), 54.425, 0.03), true,
+    relaunch.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 59.625, duration: 209), at: at(104))
+    expectEqual(near(relaunch.shown(at: at(104)), 60.05, 0.03), true,
                 "回放·网易云重启接回: 对齐后再几拍仍保持补量(\(fmt(relaunch.shown(at: at(104)))))")
 
     // 补上后跳转到新位置(原始锚点位置从 0 变 30)→ held 偏置作废,回到 raw。跟洛雪 / plexamp 折进偏置后同一套释放。
@@ -1232,11 +1325,11 @@ private func replayNeteaseLateStartRestore() {
     // 补上后暂停→恢复:恢复那份锚点身份变了(原始锚点位置不再是 0),held 偏置作废,按恢复读数走。
     let pr = ReplayRig("netease-late-start-restore-then-pause")
     pr.anchorCorrectionStore = first.anchorCorrectionStore
-    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 50, duration: 209), at: at(100))
-    expectEqual(near(pr.shown(at: at(100)), 50.425, 0.03), true, "回放·网易云重启接回: 暂停前读回补上(\(fmt(pr.shown(at: at(100)))))")
-    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 52, duration: 209, playing: false), at: at(102))
-    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 52, elapsed: 52, duration: 209), at: at(110))
-    expectEqual(near(pr.shown(at: at(110)), 52, 0.08), true,
+    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 55.625, duration: 209), at: at(100))
+    expectEqual(near(pr.shown(at: at(100)), 56.05, 0.03), true, "回放·网易云重启接回: 暂停前读回补上(\(fmt(pr.shown(at: at(100)))))")
+    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 57.625, duration: 209, playing: false), at: at(102))
+    pr.tick(mediaControl(neID, "Pretty Eyes", anchor: 57.625, elapsed: 57.625, duration: 209), at: at(110))
+    expectEqual(near(pr.shown(at: at(110)), 57.625, 0.08), true,
                 "回放·网易云重启接回: 暂停恢复后锚点换了,held 偏置作废按读数走(\(fmt(pr.shown(at: at(110)))))")
 
     // 当场补的那一支(live)逐拍不折进偏置:换歌开播补上后,同一锚点第二拍回到 raw(跟修前一致,只有读回那支才 held)。
@@ -1252,6 +1345,62 @@ private func replayNeteaseLateStartRestore() {
     moved.tick(mediaControl(neID, "Pretty Eyes", anchor: 12, elapsed: 50, duration: 209), at: at(100))
     expectEqual(near(moved.shown(at: at(100)), 50, 0.05), true,
                 "回放·网易云重启接回: 锚点位置变了不补(\(fmt(moved.shown(at: at(100)))))")
+
+    /// 重启后头一拍看到的位置,`played` 是这一次开播走了多久。
+    func shownAfterRelaunch(_ rig: ReplayRig, title: String = "Pretty Eyes", played: Double, at t: Double) -> Double? {
+        let next = ReplayRig("netease-late-start-again")
+        next.anchorCorrectionStore = rig.anchorCorrectionStore
+        next.tick(mediaControl(neID, title, anchor: 0, elapsed: played, duration: 209), at: at(t))
+        return next.shown(at: at(t))
+    }
+    func other(_ rig: ReplayRig, from: Double) {
+        for t in [from, from + 10] { rig.tick(mediaControl(neID, "u got me", anchor: 40, elapsed: 40 + t - from, duration: 212), at: at(t)) }
+    }
+    /// 又点了一遍这首,锚点比在放信号晚 `late` 秒(0 = 准点,一起到)。
+    func again(_ rig: ReplayRig, at start: Double, late: Double) {
+        rig.source.replayPlayerStateEvent(at: at(start - 0.16), freeze: true)
+        rig.source.replayResumeSignal(at: at(start))
+        rig.tick(mediaControl(neID, "Pretty Eyes", anchor: 0, elapsed: 0.025, duration: 209), at: at(start + late + 0.025))
+    }
+    // 上一次晚到的记录还在盘上,同一首后来又从头放(Lyrimuse 没开着、没机会改记录):身份一样,时刻对不上,不补。
+    let replayed = shownAfterRelaunch(first, played: 20, at: 400)
+    expectEqual(near(replayed, 20, 0.05), true, "回放·网易云重启接回: 同一首又从头放过,不套上一次的补量(\(fmt(replayed)))")
+
+    // 准点开播作废旧记录:晚到一次 → 放别的 → 同一首准点开播。
+    let onTime = ReplayRig("netease-late-start-then-on-time")
+    playNeteaseLateStart(onTime)
+    other(onTime, from: 60)
+    again(onTime, at: 80, late: 0)
+    expectEqual([onTime.anchorCorrectionWrites.count == 2, onTime.anchorCorrectionStore?.correctionSecs == 0], [true, true],
+                "回放·网易云重启接回: 准点开播作废同一首的旧记录(\(onTime.anchorCorrectionWrites.map(\.correctionSecs)))")
+    let afterOnTime = shownAfterRelaunch(onTime, played: 20, at: 100)
+    expectEqual(near(afterOnTime, 20, 0.05), true, "回放·网易云重启接回: 准点开播之后重启不补(\(fmt(afterOnTime)))")
+
+    // 同一首又晚到一次、晚的量不一样:重写,重启后按新的补。
+    let changed = ReplayRig("netease-late-start-changed")
+    playNeteaseLateStart(changed)
+    other(changed, from: 60)
+    again(changed, at: 80, late: 0.6)
+    let afterChanged = shownAfterRelaunch(changed, played: 20, at: 100.6)
+    expectEqual([changed.anchorCorrectionWrites.count == 2, near(changed.anchorCorrectionStore?.correctionSecs, 0.6), near(afterChanged, 20.6, 0.03)], [true, true, true],
+                "回放·网易云重启接回: 同一首再晚到一次按新的量(\(fmt(changed.anchorCorrectionStore?.correctionSecs)),重启后 \(fmt(afterChanged)))")
+
+    // 单曲循环回到开头也补过,重启后一样接得上;同一个进程里上一次开播的记录被它换掉。
+    let loop = ReplayRig("netease-late-start-loop")
+    for t in stride(from: 0.0, through: 19, by: 1) { loop.tick(mediaControl(neID, "SC LoopM", anchor: 0, elapsed: t, duration: 20.066), at: at(t)) }
+    loop.source.replayPlayerStateEvent(at: at(19.55), freeze: true)
+    loop.tick(mediaControl(neID, "SC LoopM", anchor: 20.024, elapsed: 20.024, duration: 20.066, playing: false), at: at(19.6))
+    loop.source.replayResumeSignal(at: at(20.0))
+    loop.tick(mediaControl(neID, "SC LoopM", anchor: 20.024, elapsed: 20.29, duration: 20.066), at: at(20.26))
+    loop.tick(mediaControl(neID, "SC LoopM", anchor: 0, elapsed: 0.01, duration: 20.066), at: at(20.4))
+    let afterLoop = shownAfterRelaunch(loop, title: "SC LoopM", played: 10, at: 30.39)
+    expectEqual([near(loop.anchorCorrectionStore?.correctionSecs, 0.39), near(afterLoop, 10.39, 0.03)], [true, true],
+                "回放·网易云重启接回: 单曲循环补的那截也记下(\(fmt(loop.anchorCorrectionStore?.correctionSecs)),重启后 \(fmt(afterLoop)))")
+
+    let environment = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("LyrimuseCore/Local/PlaybackPositionEnvironment.swift"), encoding: .utf8)) ?? ""
+    expectEqual(sourceHas(environment, "writeAnchorStartCorrection: { AnchorStartCorrectionFile.writeInBackground($0) },"), true,
+                "回放·网易云重启接回: 线上在后台写盘,不占主线程")
 
     // 名单外:洛雪在 lateStartAnchorPlayers、当场照补,但不在 restoresLateStartLead,一律不落盘。
     let lx = ReplayRig("lx-late-start-no-persist")
@@ -1863,24 +2012,83 @@ private func replayCaptureLag() {
     expectEqual(near(late.shown(at: at(0)), 160.0), true, "回放·读数时刻: 超过 2s 当读数不可信,不补")
 }
 
-/// 汽水音乐:开播锚点晚打、整首恒定落后;播放器曲中重发一次真值锚点时学到滞后量(第一份直接采信),
+/// 没登记的播放器(走默认档),滞后学习的几条回放拿它当代表。
+private let unlistedPlayerID = "com.example.unlisted-player"
+
+/// 走滞后学习的播放器:开播锚点晚打、整首恒定落后;播放器曲中重发一次真值锚点时学到滞后量(第一份直接采信),
 /// 下一首开播直接预置(滞后 0.43)。
 @MainActor
-private func replaySodaAnchorLag() {
-    let rig = ReplayRig("soda-lag")
-    let soda = PlaybackPlayer.soda.bundleIdentifier
+private func replayUnlistedAnchorLag() {
+    let rig = ReplayRig("unlisted-lag")
+    let player = unlistedPlayerID
     let lag = 0.43
     for t in stride(from: 0.0, through: 98, by: 2) {
-        rig.tick(mediaControl(soda, "My Anata", anchor: 0, elapsed: 0.3 + t, duration: 104), at: at(t))
+        rig.tick(mediaControl(player, "My Anata", anchor: 0, elapsed: 0.3 + t, duration: 104), at: at(t))
     }
-    rig.tick(mediaControl(soda, "My Anata", anchor: 100.3 + lag, elapsed: 100.3 + lag, duration: 104), at: at(100))
+    rig.tick(mediaControl(player, "My Anata", anchor: 100.3 + lag, elapsed: 100.3 + lag, duration: 104), at: at(100))
     let table = rig.defaults.string(forKey: "np:anchorLagByPlayer")
         .flatMap { $0.data(using: .utf8) }
         .flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:]
-    expectEqual(near(table[soda], lag, 0.01), true,
-                "回放·汽水锚点滞后: 曲中重发的真值锚点学到 0.43(\(table[soda].map { String(format: "%.3f", $0) } ?? "nil"))")
-    rig.tick(mediaControl(soda, "情话", anchor: 0, elapsed: 0.2, duration: 200), at: at(104.2))
-    expectEqual(near(rig.shown(at: at(104.2)), 0.2 + lag, 0.01), true, "回放·汽水锚点滞后: 下一首开播预置 +0.43")
+    expectEqual(near(table[player], lag, 0.01), true,
+                "回放·没登记的播放器锚点滞后: 曲中重发的真值锚点学到 0.43(\(table[player].map { String(format: "%.3f", $0) } ?? "nil"))")
+    rig.tick(mediaControl(player, "情话", anchor: 0, elapsed: 0.2, duration: 200), at: at(104.2))
+    expectEqual(near(rig.shown(at: at(104.2)), 0.2 + lag, 0.01), true, "回放·没登记的播放器锚点滞后: 下一首开播预置 +0.43")
+}
+
+/// 汽水换歌连播:真机那三份(只换歌名的、0.534 秒后开播那份、再重报一份),锚点在解码时已挪回真起点。
+/// 以前学到 0.43 的和没学过的走出来一样,不再补第二遍,也不按旧歌剩下的时长扣;曲中准锚点来了也不学。
+@MainActor
+private func replaySodaStartOnce() {
+    let soda = PlaybackPlayer.soda.bundleIdentifier
+    SodaSessionAnchor.restart(store: .init(read: { nil }, write: { _ in }))
+    defer { SodaSessionAnchor.restart(store: .file) }
+    let base = Date().timeIntervalSince1970.rounded()
+    /// 系统会话这一份挪过之后、推到 `now`(相对 base 的秒数)的快照。
+    func read(_ title: String, _ artist: String, _ duration: Double, _ elapsed: Double, _ stamp: Double, now: Double) -> MediaControlSnapshot? {
+        let s = SodaSessionAnchor.filled(
+            bundleID: soda, title: title, artist: artist, album: artist, playing: true, elapsed: elapsed,
+            timestamp: MediaControlMicros.timestampString((base + stamp) * 1_000_000), rate: 1, duration: duration, now: Date(timeIntervalSince1970: base + now))
+        guard let anchor = s.elapsed, let at = MediaControlClient.parseTimestamp(s.timestamp) else { return nil }
+        return .forReplay(title: title, artist: artist, album: artist, duration: duration, elapsedTime: anchor + base + now - at.timeIntervalSince1970,
+                          playing: true, playbackRate: 1, bundleIdentifier: soda, anchorElapsedTime: anchor,
+                          capturedAt: Date(timeIntervalSince1970: base + now))
+    }
+    func run(_ learned: Double?) -> (shown: [Double], bias: Double, table: Double?, late: [Double]) {
+        SodaSessionAnchor.restart(store: .init(read: { nil }, write: { _ in }))
+        let rig = ReplayRig("soda-start-\(learned.map { "\($0)" } ?? "none")")
+        if let learned { rig.defaults.set("{\"\(soda)\":\(learned)}", forKey: "np:anchorLagByPlayer") }
+        func tick(_ s: MediaControlSnapshot?, _ now: Double) {
+            guard let s else { return expectEqual(false, true, "回放·汽水开播: 每一份都有位置和时刻") }
+            rig.tick(s, at: Date(timeIntervalSince1970: base + now))
+        }
+        for now in stride(from: -100.0, through: -2, by: 2) { tick(read("旧歌", "甲", 100, 0, -100, now: now), now) }
+        tick(read("新歌", "甲", 100, 0, 0, now: 0.05), 0.05)
+        tick(read("新歌", "乙", 180, 0, 0.534, now: 0.56), 0.56)
+        var shown: [Double] = [], late: [Double] = []
+        for now in stride(from: 1.4, through: 31.4, by: 2) {
+            tick(read("新歌", "乙", 180, 0, 1.2, now: now), now)
+            shown.append((rig.shown(at: Date(timeIntervalSince1970: base + now)) ?? -1) - now)
+        }
+        let bias = rig.source.replayReportedBiasSecs
+        tick(read("新歌", "乙", 180, 34, 33.5, now: 33.6), 33.6)
+        // 刚跳到曲尾就按下一首:位置 0 的第一份离跳转那份 0.6 秒(压后才发),第二份晚 0.57 秒才定得下起点。
+        tick(read("新歌", "乙", 180, 176.8, 40, now: 40.1), 40.1)
+        tick(read("第三首", "丙", 200, 0, 40.6, now: 40.65), 40.65)
+        for now in stride(from: 41.4, through: 61.4, by: 2) {
+            tick(read("第三首", "丙", 200, 0, 41.17, now: now), now)
+            late.append((rig.shown(at: Date(timeIntervalSince1970: base + now)) ?? -1) - now + 41.17)
+        }
+        return (shown, bias, learnedLagTable(rig)[soda], late)
+    }
+    let want = SodaSessionAnchor.startLagSecs - 0.534
+    for learned in [nil, 0.43] as [Double?] {
+        let out = run(learned)
+        let worst = out.shown.map { abs($0 - want) }.max() ?? 9
+        expectEqual([worst < 0.02, out.bias == 0, out.table == learned], [true, true, true],
+                    "回放·汽水开播(\(learned.map { "学过 \($0)" } ?? "没学过")): 从头到尾按挪好的起点走、偏置为 0、滞后表不动(最多差 \(String(format: "%.3f", worst)))")
+        let off = out.late.map { abs($0 - SodaSessionAnchor.heldBackPairLagSecs - 0.57) }.max() ?? 9
+        expectEqual(off < 0.02, true, "回放·汽水曲尾换歌: 第二份定下的起点当拍到屏上(最多差 \(String(format: "%.3f", off)))")
+    }
 }
 
 /// Pear Desktop:开播锚点比真声晚约 0.4 秒、不估自然切歌超前量。开播按学到的滞后补上之后,这一截要一直保持到锚点换掉,
@@ -1897,7 +2105,7 @@ private func replayPearHeldAnchorLag() {
             if [0, 6, 12, 20, 46].contains(t) { shown[t] = rig.shown(at: at(t)) }
         }
         rig.tick(mediaControl(pear, "September", anchor: 48.67, elapsed: 48.67, duration: 215), at: at(48))
-        return (shown, sodaLagTable(rig)[pear])
+        return (shown, learnedLagTable(rig)[pear])
     }
     // 补的这一截超过伺服门槛时,不保持就会被一步步拉回原始锚点(真机:补 1.5 秒,约每 6 秒拉回 0.49)。
     let held = run("pear-lag-held", learned: 0.9)
@@ -1947,6 +2155,90 @@ private func replayAnyListenSeedDroppedAtPause() {
     let resumed = rig.shown(at: at(38))
     expectEqual(near(resumed, 27, 0.05), true,
                 "回放·any-listen 锚点滞后: 暂停中跳到 20 秒再恢复,跟新锚点走、不带补的那截(\(resumed.map { String(format: "%.3f", $0) } ?? "nil"))")
+}
+
+/// 学到的锚点滞后只补开播写的 0 秒锚点:Lyrimuse 中途启动时头一次看到的那份如果是暂停恢复、拖动写的(位置不在开头),它是准的,
+/// 不补。any-listen 没学过时按 0.46 补开播那份。别的播放器照旧都补。见 02 章决策 464。
+@MainActor
+private func replayAnchorLagSeedOnlyAtStart() {
+    func fmt(_ v: Double?) -> String { v.map { String(format: "%.3f", $0) } ?? "nil" }
+    let al = PlaybackPlayer.anyListen.bundleIdentifier, pear = PlaybackPlayer.pearDesktop.bundleIdentifier
+    /// 中途启动后头几拍:锚点位置 `anchor`,启动时已走了 30 秒。
+    func launch(_ bundle: String, anchor: Double, learned: Double?) -> Double? {
+        let rig = ReplayRig("lag-seed-\(bundle)-\(anchor)")
+        if let learned { rig.defaults.set("{\"\(bundle)\":\(learned)}", forKey: "np:anchorLagByPlayer") }
+        for t in stride(from: 0.0, through: 8, by: 2) {
+            rig.tick(mediaControl(bundle, "AL Click E", anchor: anchor, elapsed: anchor + 30 + t, duration: 200), at: at(t))
+        }
+        return rig.shown(at: at(8))
+    }
+    for bundle in [al, pear] {
+        let resumed = launch(bundle, anchor: 40.2, learned: 0.46), started = launch(bundle, anchor: 0, learned: 0.46)
+        expectEqual(near(resumed, 78.2, 0.02), true, "回放·锚点滞后(\(bundle)): 启动时是恢复写的锚点,不补(\(fmt(resumed)))")
+        expectEqual(near(started, 38.46, 0.02), true, "回放·锚点滞后(\(bundle)): 启动时还是开播那份,照补(\(fmt(started)))")
+    }
+    let fresh = launch(al, anchor: 0, learned: nil), freshResumed = launch(al, anchor: 40.2, learned: nil), freshPear = launch(pear, anchor: 0, learned: nil)
+    expectEqual(near(fresh, 38.46, 0.02), true, "回放·锚点滞后: any-listen 没学过,开播那份先按 0.46 补(\(fmt(fresh)))")
+    expectEqual(near(freshResumed, 78.2, 0.02), true, "回放·锚点滞后: any-listen 没学过,恢复写的锚点不补(\(fmt(freshResumed)))")
+    expectEqual(near(freshPear, 38, 0.02), true, "回放·锚点滞后: 别的播放器没学过不补(\(fmt(freshPear)))")
+    // 没学过时先补了 0.46、暂停帧量出还差 0.04:学进去的是 0.50,不是从 0 起的 0.04。
+    let rig = ReplayRig("lag-prior-learns")
+    for t in stride(from: 0.0, through: 14, by: 1) {
+        rig.tick(mediaControl(al, "AL Click F", anchor: 0, elapsed: t, duration: 200), at: at(t))
+    }
+    rig.source.replayPlayerStateEvent(at: at(14.5), freeze: true)
+    rig.tick(mediaControl(al, "AL Click F", anchor: 15, elapsed: 15, duration: 200, playing: false, capturedAt: at(14.5)), at: at(14.6))
+    let table = rig.defaults.string(forKey: "np:anchorLagByPlayer") ?? ""
+    expectEqual(near(fmtLag(table, al), 0.5, 0.03), true, "回放·锚点滞后: 头一次学是在 0.46 上接着学(\(table))")
+    // 启动时看到的是 0.5 秒处恢复写的那份:没补过,后面暂停帧差出来的不是开播滞后,不学。
+    let nearStart = ReplayRig("lag-resumed-near-start")
+    nearStart.defaults.set("{\"\(al)\":0.46}", forKey: "np:anchorLagByPlayer")
+    for t in stride(from: 0.0, through: 14, by: 1) {
+        nearStart.tick(mediaControl(al, "AL Click G", anchor: 0.5, elapsed: 0.8 + t, duration: 200), at: at(t))
+    }
+    nearStart.source.replayPlayerStateEvent(at: at(14.5), freeze: true)
+    nearStart.tick(mediaControl(al, "AL Click G", anchor: 15.6, elapsed: 15.6, duration: 200, playing: false, capturedAt: at(14.5)), at: at(14.6))
+    let kept = nearStart.defaults.string(forKey: "np:anchorLagByPlayer") ?? ""
+    expectEqual(near(fmtLag(kept, al), 0.46, 0.001), true, "回放·锚点滞后: 从 0.5 秒处恢复的锚点不当开播样本学(\(kept))")
+}
+
+/// `np:anchorLagByPlayer` 里某一家的值。
+private func fmtLag(_ table: String, _ bundle: String) -> Double? {
+    (try? JSONSerialization.jsonObject(with: Data(table.utf8)) as? [String: Double])?[bundle]
+}
+
+/// 事件流漏了换歌那几行(没有在放信号、也没报过新锚点),只剩轮询读到晚到的 0 秒锚点:网易云按平时晚多少补,之后几拍保持住。
+/// 事件流正常、App 刚启动、别的播放器都不补。洛雪反过来:事件流报过锚点、又一直在放没停过的才补。见 02 章决策 464。
+@MainActor
+private func replayMissedStartSignals() {
+    func fmt(_ v: Double?) -> String { v.map { String(format: "%.3f", $0) } ?? "nil" }
+    let ne = PlaybackPlayer.netease.bundleIdentifier, lx = PlaybackPlayer.lxMusic.bundleIdentifier
+    func play(_ bundle: String, seen: Bool = false, signalAt: Double? = nil, relaunch: Bool = false,
+              late: Double = 0) -> Double? {
+        let rig = ReplayRig("missed-start-\(bundle)-\(seen)")
+        rig.anchorSeenByStream = seen
+        if !relaunch {
+            for t in stride(from: 0.0, through: 12, by: 2) {
+                rig.tick(mediaControl(bundle, "u got me", anchor: 40, elapsed: 40 + t, duration: 212), at: at(t))
+            }
+        }
+        if let signalAt { rig.source.replayResumeSignal(at: at(signalAt)) }
+        for t in stride(from: 14.0, through: 40, by: 2) {
+            rig.tick(mediaControl(bundle, "Pretty Eyes", anchor: 0, elapsed: t - 13 - (t == 14 ? late : 0), duration: 209), at: at(t))
+        }
+        return rig.shown(at: at(40))
+    }
+    let neLead = LocalPlaybackSource.neteaseMissedSignalLeadSecs, lxLead = LocalPlaybackSource.lxMusicSteadySwitchLeadSecs
+    expectEqual(near(play(ne), 27 + neLead, 0.02), true, "回放·漏了开播信号: 网易云补 \(neLead)、26 秒后还在(\(fmt(play(ne))))")
+    let jitter = play(ne, late: 0.5)
+    expectEqual(near(jitter, 27 + neLead, 0.05), true, "回放·漏了开播信号: 头一拍读数晚 0.5 秒、下一拍追平,补的那截不掉(\(fmt(jitter)))")
+    expectEqual(near(play(ne, seen: true), 27, 0.02), true, "回放·漏了开播信号: 事件流报过这份锚点,不补(\(fmt(play(ne, seen: true))))")
+    expectEqual(near(play(lx, seen: true), 27 + lxLead, 0.02), true, "回放·洛雪直接换歌: 补 \(lxLead)、26 秒后还在(\(fmt(play(lx, seen: true))))")
+    expectEqual(near(play(lx), 27, 0.02), true, "回放·洛雪直接换歌: 事件流没报过锚点,分不出缓冲过没有,不补(\(fmt(play(lx))))")
+    expectEqual(near(play(lx, seen: true, signalAt: 13), 27, 0.02), true, "回放·洛雪直接换歌: 缓冲完出声时才报在放,不补")
+    expectEqual(near(play(lx, seen: true, relaunch: true), 27, 0.02), true, "回放·洛雪直接换歌: App 刚启动不补")
+    expectEqual(near(play(ne, relaunch: true), 27, 0.02), true, "回放·漏了开播信号: App 刚启动说明不了漏没漏,不补(\(fmt(play(ne, relaunch: true))))")
+    expectEqual(near(play(PlaybackPlayer.kkbox.bundleIdentifier), 27, 0.02), true, "回放·漏了开播信号: 别的播放器不补")
 }
 
 /// any-listen 单曲循环:放到曲尾撤会话约 0.5 秒,再从 0 秒报起,这份锚点跟换歌开播那份一样晚。回到开头这一拍按开播补学到的
@@ -2123,42 +2415,42 @@ private func replayAnyListenLagScalesWithRate() {
     expectEqual(near(wrapped, 15 + 0.43 * rate, 0.02), true, "回放·any-listen 1.5 倍速回到开头(锚点报 0.013): 同样乘倍速补(\(fmt(wrapped)))")
     let truePos = (restart + 11 - restart + trueLag) * rate
     rig.tick(snap(truePos, anchor: truePos, playing: false), at: at(restart + 11))
-    let learned = sodaLagTable(rig)[al]
+    let learned = learnedLagTable(rig)[al]
     expectEqual(near(learned, 0.43 + LocalPlaybackSource.anchorLagLearnAlpha * (trueLag - 0.43), 0.005), true,
                 "回放·any-listen 1.5 倍速暂停: 残差按倍速除回墙钟再学(\(fmt(learned)),不除会学成 0.466)")
 }
 
-private func sodaLagTable(_ rig: ReplayRig) -> [String: Double] {
+private func learnedLagTable(_ rig: ReplayRig) -> [String: Double] {
     rig.defaults.string(forKey: "np:anchorLagByPlayer")
         .flatMap { $0.data(using: .utf8) }
         .flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:]
 }
 
-/// 汽水曲中重发的锚点是 0.27 秒前发的、这一拍才处理:量的是播放器报的、外推到这一拍的位置,不是锚点值本身。
+/// 曲中重发的锚点是 0.27 秒前发的、这一拍才处理:量的是播放器报的、外推到这一拍的位置,不是锚点值本身。
 @MainActor
-private func replaySodaAnchorLagSampleAge() {
-    let rig = ReplayRig("soda-lag-age")
-    let soda = PlaybackPlayer.soda.bundleIdentifier
+private func replayUnlistedAnchorLagSampleAge() {
+    let rig = ReplayRig("unlisted-lag-age")
+    let player = unlistedPlayerID
     for t in stride(from: 0.0, through: 98, by: 2) {
-        rig.tick(mediaControl(soda, "千言萬語", anchor: 0, elapsed: 0.3 + t, duration: 104), at: at(t))
+        rig.tick(mediaControl(player, "千言萬語", anchor: 0, elapsed: 0.3 + t, duration: 104), at: at(t))
     }
-    rig.tick(mediaControl(soda, "千言萬語", anchor: 100.73, elapsed: 101.0, duration: 104), at: at(100.27))
-    let learned = sodaLagTable(rig)[soda]
+    rig.tick(mediaControl(player, "千言萬語", anchor: 100.73, elapsed: 101.0, duration: 104), at: at(100.27))
+    let learned = learnedLagTable(rig)[player]
     expectEqual(near(learned, 0.43, 0.01), true,
-                "回放·汽水锚点滞后: 锚点发出到处理隔 0.27 秒,仍学到 0.43(\(learned.map { String(format: "%.3f", $0) } ?? "nil"))")
+                "回放·没登记的播放器锚点滞后: 锚点发出到处理隔 0.27 秒,仍学到 0.43(\(learned.map { String(format: "%.3f", $0) } ?? "nil"))")
 }
 
-/// 汽水开播约 1 秒后补发一个近 0 锚点(0.023):不是真位置,不能把学到的滞后拽回 0。
+/// 开播约 1 秒后补发一个近 0 锚点(0.023):不是真位置,不能把学到的滞后拽回 0。
 @MainActor
-private func replaySodaStartReanchorNotLearned() {
-    let rig = ReplayRig("soda-lag-reanchor")
-    let soda = PlaybackPlayer.soda.bundleIdentifier
-    rig.defaults.set("{\"\(soda)\":0.43}", forKey: "np:anchorLagByPlayer")
-    rig.tick(mediaControl(soda, "Loving You", anchor: 0, elapsed: 0.2, duration: 195), at: at(0))
-    rig.tick(mediaControl(soda, "Loving You", anchor: 0.023, elapsed: 0.27, duration: 195), at: at(0.8))
-    let learned = sodaLagTable(rig)[soda]
+private func replayUnlistedStartReanchorNotLearned() {
+    let rig = ReplayRig("unlisted-lag-reanchor")
+    let player = unlistedPlayerID
+    rig.defaults.set("{\"\(player)\":0.43}", forKey: "np:anchorLagByPlayer")
+    rig.tick(mediaControl(player, "Loving You", anchor: 0, elapsed: 0.2, duration: 195), at: at(0))
+    rig.tick(mediaControl(player, "Loving You", anchor: 0.023, elapsed: 0.27, duration: 195), at: at(0.8))
+    let learned = learnedLagTable(rig)[player]
     expectEqual(near(learned, 0.43, 0.001), true,
-                "回放·汽水锚点滞后: 开播后补发的近 0 锚点不学(\(learned.map { String(format: "%.3f", $0) } ?? "nil"))")
+                "回放·没登记的播放器锚点滞后: 开播后补发的近 0 锚点不学(\(learned.map { String(format: "%.3f", $0) } ?? "nil"))")
 }
 
 /// 精确读数是页面自己的钟,不在流读数的钟域里:流上已有自然切歌估的偏置时,不能先扣那份旧偏置再比。
@@ -2183,7 +2475,7 @@ private func replaySafariPreciseReadingOverNaturalBias() {
 
 /// MyGo 插件流换歌时系统那份的时长晚约 2 秒才到,这段延迟里旧钟外推走过头、旧歌剩余时长被当成超前量,数值上落进
 /// 自然连播窗口。开播锚点已由 MyGoSessionAnchor 按真实出声挪准,再估这道超前量就白慢,carriesGaplessLead 对它
-/// 返回 false 挡掉;同档(cleanExtrapolated)的别家(汽水)照常估。删掉那条 return false,MyGo 会和汽水一样
+/// 返回 false 挡掉;同档(cleanExtrapolated)没登记的播放器照常估。删掉那条 return false,MyGo 会和它一样
 /// 估出偏置,这里「偏置为 0」打红。见 02 章决策 452。
 @MainActor
 private func replayMyGoGaplessLeadOff() {
@@ -2201,10 +2493,10 @@ private func replayMyGoGaplessLeadOff() {
                 "回放·MyGo 换歌时长晚到: 不估自然连播超前量,偏置为 0(实际 \(String(format: "%.3f", mgRig.source.replayReportedBiasSecs)))")
     expectEqual(near(mgRig.shown(at: at(101.465)), 1.774, 0.03), true,
                 "回放·MyGo 换歌时长晚到: 屏上没被扣掉自然连播那段超前量")
-    let sdRig = ReplayRig("mygo-gapless-off-soda")
-    changeTrack(sdRig, PlaybackPlayer.soda.bundleIdentifier)
-    expectEqual(near(sdRig.source.replayReportedBiasSecs, 0.309, 0.03), true,
-                "回放·MyGo 换歌(对照汽水): 同档别家照常估出自然连播偏置 0.309(实际 \(String(format: "%.3f", sdRig.source.replayReportedBiasSecs)))")
+    let plainRig = ReplayRig("mygo-gapless-off-unlisted")
+    changeTrack(plainRig, unlistedPlayerID)
+    expectEqual(near(plainRig.source.replayReportedBiasSecs, 0.309, 0.03), true,
+                "回放·MyGo 换歌(对照没登记的播放器): 同档别家照常估出自然连播偏置 0.309(实际 \(String(format: "%.3f", plainRig.source.replayReportedBiasSecs)))")
 }
 
 /// helper 的暂停状态是权威值:元数据速率仍为 1 时,App 消费结果后也不能继续推进位置。
@@ -2259,6 +2551,42 @@ private func replayStreetVoiceClock() {
         for t in [1.05, 2, 5] { rig.tick(frame("乙", 0, 1.040, t), at: at(s0 + t)) }
         let shown = rig.shown(at: at(s0 + 10))
         expectEqual(near(shown, 10, 0.05), true, "回放·街声下一首: 第三份 0 帧不再追(\(fmt(shown)))")
+    }
+    // 漏了带旧进度的那一帧:轮询头一份读到的就是 0 帧(同 next2 的序列,拿掉第一帧)。
+    for (name, seen, later) in [("补发那份", 0.392, nil), ("之后还来一份", 0.392, 1.040), ("只见到第三份", 0.35, 3.771)] as [(String, Double, Double?)] {
+        let rig = ReplayRig("streetvoice-missed-\(name)")
+        for t in [-20.0, -10, -1] { rig.tick(frame("甲", 0, -23.684, t), at: at(s0 + t)) }
+        for t in [0.95] { rig.tick(frame("乙", 0, seen, t), at: at(s0 + t)) }
+        for t in [2.9, 4.9] { rig.tick(frame("乙", 0, (later.map { $0 < t } ?? false) ? later! : seen, t), at: at(s0 + t)) }
+        let shown = rig.shown(at: at(s0 + 10))
+        expectEqual(near(shown, 10, 0.05), true, "回放·街声漏了换歌帧(\(name)): 头一份 0 帧扣 0.35 秒(\(fmt(shown)))")
+    }
+    for (name, gap) in [("刚启动", nil), ("隔了很久", 60.0)] as [(String, Double?)] {
+        let rig = ReplayRig("streetvoice-missed-not-\(name)")
+        if let gap { rig.tick(frame("甲", 0, -90, -gap), at: at(s0 - gap)) }
+        for t in [1.0, 3, 5] { rig.tick(frame("乙", 0, 0, t), at: at(s0 + t)) }
+        let shown = rig.shown(at: at(s0 + 10))
+        expectEqual(near(shown, 10, 0.02), true, "回放·街声(\(name)): 没一直看着的头一份 0 帧原样采用(\(fmt(shown)))")
+    }
+    do {
+        // 旧歌停着时换过去的,头一份 0 帧就是真开播。
+        let rig = ReplayRig("streetvoice-missed-not-停着")
+        for t in [-20.0, -10] { rig.tick(frame("甲", 0, -23.684, t), at: at(s0 + t)) }
+        rig.tick(frame("甲", 21, -2.7, -1, playing: false), at: at(s0 - 1))
+        for t in [1.0, 3, 5] { rig.tick(frame("乙", 0, 0, t), at: at(s0 + t)) }
+        let shown = rig.shown(at: at(s0 + 10))
+        expectEqual(near(shown, 10, 0.02), true, "回放·街声(停着时换歌): 头一份 0 帧原样采用(\(fmt(shown)))")
+    }
+    do {
+        // 换歌帧带旧进度、补发那份收过,之后停一下再来的 0 帧照旧不采用。
+        let rig = ReplayRig("streetvoice-carry-pause")
+        for t in [-20.0, -10, -1] { rig.tick(frame("甲", 0, -23.684, t), at: at(s0 + t)) }
+        rig.tick(frame("乙", 23.534, -0.150, -0.14), at: at(s0 - 0.14))
+        rig.tick(frame("乙", 0, 0.392, 0.40), at: at(s0 + 0.40))
+        rig.tick(frame("乙", 0, 1.2, 1.21, playing: false), at: at(s0 + 1.21))
+        for t in [1.75, 3, 5] { rig.tick(frame("乙", 0, 1.74, t), at: at(s0 + t)) }
+        let shown = rig.shown(at: at(s0 + 10))
+        expectEqual(near(shown, 10, 0.05), true, "回放·街声换歌帧见到了又停过一下: 迟到的 0 帧照旧不采用(\(fmt(shown)))")
     }
     do {
         let rig = ReplayRig("streetvoice-late-zero")

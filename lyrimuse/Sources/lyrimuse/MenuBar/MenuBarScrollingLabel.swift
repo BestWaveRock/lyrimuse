@@ -116,6 +116,11 @@ final class MenuBarScrollingLabel: NSView {
     private var gapDotLayers: [CALayer] = []
     /// 副行装不下时右端渐隐用的遮罩(只在装不下时挂到 secondaryClipLayer.mask 上,见 placeSecondaryText)。
     private let secondaryFadeMask = CAGradientLayer()
+    /// 主行装不下时两头淡出用的遮罩,只在装不下时挂到 `mirrorLayer.mask` 上(跟着从右往左的句子一起翻)。
+    /// 四个色标:两端各 `MenuBarLyricRows.tailFadeWidth` 宽,淡多少由两头那两个色标的不透明度定,跟着滚动走
+    /// (`setEdgeFade` / `animateEdgeFade`),凡是动 `contentLayer.position.x` 的地方都要一起调。
+    private let edgeFadeMask = CAGradientLayer()
+    private static let edgeFadeAnimationKey = "lyrimuse.marquee.edgeFade"
 
     /// 歌词旁边那枚带播放进度的图标要不要画、画哪一款、摆哪边(nil = 关着)。
     ///
@@ -352,6 +357,9 @@ final class MenuBarScrollingLabel: NSView {
         secondaryFadeMask.startPoint = CGPoint(x: 0, y: 0.5)
         secondaryFadeMask.endPoint = CGPoint(x: 1, y: 0.5)
         secondaryFadeMask.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
+        edgeFadeMask.anchorPoint = .zero
+        edgeFadeMask.startPoint = CGPoint(x: 0, y: 0.5)
+        edgeFadeMask.endPoint = CGPoint(x: 1, y: 0.5)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) 不使用") }
@@ -391,6 +399,8 @@ final class MenuBarScrollingLabel: NSView {
     /// - Parameter secondaryText / secondaryKind: 副行(双排),见 Plan 里两个字段的注释。
     ///   默认 nil / .off = 单行。
     /// - Parameter clockPaced / lineIndex / inlineTranslationStart: 见 Plan 同名字段。
+    /// - Returns: 参数跟正显示着的一样、什么都没动时为 false。
+    @discardableResult
     func present(text: String, windowWidth: CGFloat, pacing: MenuBarMarquee.ScrollPacing?,
                  fillPath: [MenuBarMarquee.KaraokeFillPoint]? = nil,
                  followPath: [MenuBarMarquee.KaraokeFillPoint]? = nil,
@@ -401,7 +411,7 @@ final class MenuBarScrollingLabel: NSView {
                  secondaryKind: LyricSecondaryLine = .off,
                  inlineTranslationStart: Int? = nil,
                  gapWindow: GapWindow? = nil,
-                 holdsStill: Bool = false) {
+                 holdsStill: Bool = false) -> Bool {
         let next = Plan(text: text, windowWidth: windowWidth,
                         alignment: alignmentOverride
                             ?? Self.restingAlignment(setting: AppSettings.shared.menuBarLyricsAlignment),
@@ -416,8 +426,9 @@ final class MenuBarScrollingLabel: NSView {
                         inlineTranslationStart: inlineTranslationStart,
                         gapWindow: gapWindow, holdsStill: holdsStill)
         guard next != plan else {
+            let wasHidden = isHidden
             isHidden = false
-            return
+            return wasHidden
         }
         // 起点按存底时钟记;还没对过表就等 updateKaraokeClock 第一次喂进来时补记。
         if clockPaced, pacedStart?.belongs(toText: text, line: lineIndex) != true {
@@ -480,6 +491,7 @@ final class MenuBarScrollingLabel: NSView {
         // 彩虹一圈的上限是槽宽:只换槽宽、不重排位图时也要重摆(全局相位,重装不跳色)。
         if bitmapsUnchanged { applyRainbow() }
         needsLayout = true
+        return true
     }
 
     /// 逐字染色对表:MenuBarStatusItem 在锚点/暂停位置/时间轴偏移变化时喂进来。
@@ -576,9 +588,10 @@ final class MenuBarScrollingLabel: NSView {
 
     /// 退出滚动模式(这一句装得下、菜单栏歌词关掉、或者没在播放)。
     /// 必须真的把动画摘掉:留一条 repeatCount = .infinity 的动画在隐藏图层上,
-    /// 渲染层会一直为它做无用功。
-    func clear() {
-        guard plan != nil || !isHidden else { return }
+    /// 渲染层会一直为它做无用功。返回值:原本就没在显示时为 false。
+    @discardableResult
+    func clear() -> Bool {
+        guard plan != nil || !isHidden else { return false }
         plan = nil
         prepared = nil
         pacedStart = nil
@@ -591,6 +604,7 @@ final class MenuBarScrollingLabel: NSView {
         iconFillClipLayer.removeAnimation(forKey: Self.iconFillAnimationKey)
         iconBaseClipLayer.removeAnimation(forKey: Self.iconBasePositionAnimationKey)
         iconBaseClipLayer.removeAnimation(forKey: Self.iconBaseBoundsAnimationKey)
+        removeEdgeFade()
         removeLiveIconMaskAnimations()
         setLiveIcon(nil)
         removeGapDotsAnimations()
@@ -610,6 +624,7 @@ final class MenuBarScrollingLabel: NSView {
         iconHostLayer.isHidden = true
         CATransaction.commit()
         isHidden = true
+        return true
     }
 
     /// 只把**歌词**收掉、那枚进度图标留在原地(悬停三键接管时用)。
@@ -635,6 +650,7 @@ final class MenuBarScrollingLabel: NSView {
         baseClipLayer.removeAnimation(forKey: Self.baseBoundsAnimationKey)
         // 三点那条呼吸是无限循环,图层藏起来它也照跑(同 clear() 头注那条理由)。
         removeGapDotsAnimations()
+        removeEdgeFade()
         preparedSecondary = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -819,6 +835,7 @@ final class MenuBarScrollingLabel: NSView {
             ? CATransform3DConcat(CATransform3DMakeScale(-1, 1, 1),
                                   CATransform3DMakeTranslation(geometry.lyrics.width, 0, 0))
             : CATransform3DIdentity
+        placeEdgeFade()
         // 只写 y。x 由滚动动画接管(动的是 contentLayer),这里碰它会跟滚动打架。
         contentLayer.position = CGPoint(x: contentLayer.position.x, y: 0)
         if let secondary = geometry.secondary {
@@ -1322,6 +1339,7 @@ final class MenuBarScrollingLabel: NSView {
             CATransaction.setDisableActions(true)
             contentLayer.position = CGPoint(x: alignedX, y: contentLayer.position.y)
             CATransaction.commit()
+            setEdgeFade(at: 0)
             return
         }
         let animation = CAKeyframeAnimation(keyPath: "position.x")
@@ -1334,6 +1352,73 @@ final class MenuBarScrollingLabel: NSView {
         animation.isRemovedOnCompletion = false
         MenuBarAnimation.capped(animation, fps: MenuBarAnimation.scrollFPS)
         contentLayer.add(animation, forKey: Self.scrollAnimationKey)
+        animateEdgeFade(offsets: frames.offsets, matching: animation)
+    }
+
+    // MARK: - 滚动时两头淡出
+
+    /// 主行比格子宽出多少;不到半点按装得下算(同 `MenuBarMarqueeRenderer.presentation`),返回 nil。
+    private var edgeFadeOverflow: CGFloat? {
+        guard let plan, let prepared, plan.text != MenuBarMarqueeRenderer.gapDotsToken else { return nil }
+        let overflow = prepared.textWidth - plan.windowWidth
+        return overflow > 0.5 ? overflow : nil
+    }
+
+    private static func edgeFadeColors(leading: Double, trailing: Double) -> [CGColor] {
+        [CGColor(gray: 0, alpha: 1 - leading), CGColor(gray: 0, alpha: 1), CGColor(gray: 0, alpha: 1),
+         CGColor(gray: 0, alpha: 1 - trailing)]
+    }
+
+    /// 遮罩铺满歌词格。格子窄到放不下两段淡出时按三分之一收。
+    private func placeEdgeFade() {
+        let width = mirrorLayer.bounds.width
+        guard width > 0 else { return }
+        edgeFadeMask.frame = mirrorLayer.bounds
+        let share = Double(min(MenuBarLyricRows.tailFadeWidth, width / 3) / width)
+        edgeFadeMask.locations = [0, NSNumber(value: share), NSNumber(value: 1 - share), 1]
+    }
+
+    /// 静止停在 `offset` 时的两头淡出;装得下就把遮罩摘掉,短句不多一次离屏合成。
+    private func setEdgeFade(at offset: CGFloat) {
+        edgeFadeMask.removeAnimation(forKey: Self.edgeFadeAnimationKey)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let overflow = edgeFadeOverflow else {
+            mirrorLayer.mask = nil
+            return
+        }
+        let share = MenuBarMarquee.edgeFade(offset: offset, maxOffset: overflow, fade: MenuBarLyricRows.tailFadeWidth)
+        edgeFadeMask.colors = Self.edgeFadeColors(leading: share.leading, trailing: share.trailing)
+        if mirrorLayer.mask == nil { mirrorLayer.mask = edgeFadeMask }
+    }
+
+    /// 跟 `scroll` 这条滚动动画同起同止的两头淡出,`offsets` 是它各关键帧的偏移。模型值放终态,同滚动那条。
+    private func animateEdgeFade(offsets: [CGFloat], matching scroll: CAKeyframeAnimation) {
+        setEdgeFade(at: offsets.last ?? 0)
+        guard let overflow = edgeFadeOverflow, let keyTimes = scroll.keyTimes?.map(\.doubleValue) else { return }
+        let frames = MenuBarMarquee.edgeFadeKeyframes(
+            offsets: offsets, keyTimes: keyTimes, maxOffset: overflow, fade: MenuBarLyricRows.tailFadeWidth)
+        let animation = CAKeyframeAnimation(keyPath: "colors")
+        animation.values = zip(frames.leading, frames.trailing).map { Self.edgeFadeColors(leading: $0, trailing: $1) }
+        animation.keyTimes = frames.keyTimes.map { NSNumber(value: $0) }
+        animation.calculationMode = .linear
+        animation.duration = scroll.duration
+        animation.repeatCount = scroll.repeatCount
+        animation.beginTime = scroll.beginTime
+        animation.timingFunction = scroll.timingFunction
+        animation.fillMode = scroll.fillMode
+        animation.isRemovedOnCompletion = scroll.isRemovedOnCompletion
+        MenuBarAnimation.capped(animation, fps: MenuBarAnimation.scrollFPS)
+        edgeFadeMask.add(animation, forKey: Self.edgeFadeAnimationKey)
+    }
+
+    private func removeEdgeFade() {
+        edgeFadeMask.removeAnimation(forKey: Self.edgeFadeAnimationKey)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mirrorLayer.mask = nil
+        CATransaction.commit()
     }
 
     // MARK: - 跟唱滚动
@@ -1378,6 +1463,7 @@ final class MenuBarScrollingLabel: NSView {
         // 偏移量是"文字往左走多少",落到 position.x 上就是负的。
         func rest(at offset: CGFloat) {
             contentLayer.position = CGPoint(x: -offset, y: contentLayer.position.y)
+            setEdgeFade(at: offset)
         }
         guard let clock = karaokeClock else {
             // 还没对表:停在开头。showFixedWidth 紧接着就会 force 对一次表,那时再装。
@@ -1401,18 +1487,20 @@ final class MenuBarScrollingLabel: NSView {
             animation.fillMode = .forwards
             MenuBarAnimation.capped(animation, fps: MenuBarAnimation.scrollFPS)
             contentLayer.add(animation, forKey: Self.scrollAnimationKey)
+            animateEdgeFade(offsets: frames.widths, matching: animation)
         } else if restsAtStartWhenPaused, !clock.playing,
                   case let offset = MenuBarMarquee.followScrollOffset(atMs: nowMs, path: path), offset > 0 {
             // 模型值放句首,一条延后起步的缓动盖着,延后的那一段停在滚到的地方。
             rest(at: 0)
-            let ease = CABasicAnimation(keyPath: "position.x")
-            ease.fromValue = NSNumber(value: Double(-offset))
-            ease.toValue = NSNumber(value: 0)
+            let ease = CAKeyframeAnimation(keyPath: "position.x")
+            ease.values = [NSNumber(value: Double(-offset)), NSNumber(value: 0)]
+            ease.keyTimes = [0, 1]
             ease.beginTime = contentLayer.convertTime(CACurrentMediaTime(), from: nil) + MarqueeMath.pausedRestDelay
             ease.duration = MarqueeMath.pausedRestDuration
             ease.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             ease.fillMode = .backwards
             contentLayer.add(ease, forKey: Self.scrollAnimationKey)
+            animateEdgeFade(offsets: [offset, 0], matching: ease)
             pausedRestText = plan?.text
         } else {
             rest(at: MenuBarMarquee.followScrollOffset(atMs: nowMs, path: path))

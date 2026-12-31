@@ -304,7 +304,7 @@ final class MenuBarOccupancy {
     }
 
     /// 主线程只取 App 列表,激活策略、进程号在后台队列上读:读它们要同步等系统服务(06 章决策 128)。取列表别挪进后台:
-    /// 后台线程上查 App 表偶尔返回空,一次全量少了 App 会清掉它的图标位置(02 章决策 262)。
+    /// 上面观察着这张表,别的线程同时读会崩(02 章决策 463);后台线程上查 App 表还偶尔返回空,一次全量少了 App 会清掉它的图标位置(02 章决策 262)。
     private func scanAll() {
         let apps = NSWorkspace.shared.runningApplications
         scan(full: true) { apps.filter { $0.activationPolicy != .prohibited }.map(\.processIdentifier) }
@@ -503,6 +503,28 @@ final class MenuBarOccupancy {
 @MainActor
 final class MenuBarCenterContentView: NSView {
     var onMouseDown: ((MenuBarCenterContentView, NSEvent) -> Void)?
+    /// 读屏软件按下这一扇:当左键点在三个键之外,弹面板。
+    var onAccessibilityPress: ((MenuBarCenterContentView) -> Void)?
+    /// 装提示那一刻的尺寸。
+    private var toolTipSize: CGSize?
+
+    /// 这一扇此刻的整段文字:悬停提示,也是读屏软件念的名字(图层上的字它读不到);nil = 收起了。
+    /// `NSView.toolTip` 按设置那一刻的尺寸圈触发范围,格宽逐句变,所以尺寸变了也要先清掉再设一遍。
+    func setSpokenText(_ text: String?) {
+        guard toolTip != text || toolTipSize != bounds.size else { return }
+        toolTip = nil
+        toolTip = text
+        toolTipSize = bounds.size
+        setAccessibilityElement(text != nil)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(text)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onAccessibilityPress else { return false }
+        onAccessibilityPress(self)
+        return true
+    }
 
     // 不激活的面板当不了 key,第一下点击就要算数。
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -558,6 +580,8 @@ final class MenuBarCenterLyrics {
 
     /// 本机验证用(`debug/menubar-center?ignore-notch=1`):当作没有刘海、直接压在正中,刘海屏的开发机才验得到无刘海屏的摆法。
     static var ignoresNotchForDebug = false
+    /// 本机验证用(`debug/notch-island`):正中歌词按这颗假装的摄像头孔让位,跟灵动岛那份同时设。只管让位,`notchRange` 仍是真的。
+    static var simulatedIsland: NotchIslandSimulation?
 
     /// 每一扇里的标签(对表、换色、冻住动画都要挨个喂)。
     var labels: [MenuBarScrollingLabel] { slots.values.map(\.label) }
@@ -568,6 +592,7 @@ final class MenuBarCenterLyrics {
     var debugSlots: [[String: Any]] {
         slots.map { id, slot in
             var out: [String: Any] = ["screenID": id, "visible": slot.panel.isVisible,
+                                      "spoken": slot.content.toolTip.map { $0 as Any } ?? NSNull(),
                                       "frame": [slot.panel.frame.minX, slot.panel.frame.minY,
                                                 slot.panel.frame.width, slot.panel.frame.height]]
             if let reading = readings[id] {
@@ -598,6 +623,14 @@ final class MenuBarCenterLyrics {
               let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
               right.minX > left.maxX else { return nil }
         return left.maxX...right.minX
+    }
+
+    /// 正中歌词给刘海让开的那一段:刘海屏就是 `notchRange`,岛屏上放宽到系统灵动岛放歌时盖不到的地方。
+    static func yieldRange(of screen: NSScreen) -> ClosedRange<CGFloat>? {
+        if let island = simulatedIsland, island.screenID == nil || island.screenID == ScreenIdentity.id(of: screen) {
+            return NotchIsland.menuBarYield(cutout: island.cutout(in: screen.frame), cutoutHeight: island.height)
+        }
+        return notchRange(of: screen).map { NotchIsland.menuBarYield(cutout: $0, cutoutHeight: screen.safeAreaInsets.top) }
     }
 
     /// 菜单栏歌词归不归居中的窗口画(选了「菜单栏正中」且有能用的屏,不管菜单栏歌词开没开),由菜单栏那一项每次刷新时报。
@@ -634,7 +667,7 @@ final class MenuBarCenterLyrics {
 
     /// 这块屏的菜单栏里能放歌词的那一段。nil = 两侧挤得放不下。
     func span(on screen: NSScreen) -> ClosedRange<CGFloat>? {
-        let occupied = Self.occupiedSpan(on: screen, notch: Self.notchRange(of: screen))
+        let occupied = Self.occupiedSpan(on: screen, notch: Self.yieldRange(of: screen))
         readings[Self.key(of: screen)] = occupied.span.map { ($0, occupied.menusMaxX, occupied.statusItemsMinX) }
         return occupied.span
     }
@@ -672,7 +705,8 @@ final class MenuBarCenterLyrics {
 
     /// 把 `screen` 上那一扇摆到菜单栏的 `span` 里、宽 `contentWidth`(以屏幕中线居中)并显示,返回它的标签。
     /// 标签的高按状态栏按钮算、在菜单栏里竖直居中 —— 跟状态栏那一格同一套行高与双排落位。
-    func show(on screen: NSScreen, span: ClosedRange<CGFloat>, contentWidth: CGFloat) -> MenuBarScrollingLabel {
+    /// `spoken`:悬停提示和读屏念的整段文字。
+    func show(on screen: NSScreen, span: ClosedRange<CGFloat>, contentWidth: CGFloat, spoken: String) -> MenuBarScrollingLabel {
         pendingHide?.cancel()
         pendingHide = nil
         let key = Self.key(of: screen)
@@ -687,6 +721,7 @@ final class MenuBarCenterLyrics {
         if slot.label.frame != labelFrame { slot.label.frame = labelFrame }
         let controlsFrame = NSRect(x: 0, y: 0, width: width, height: barHeight)
         if slot.hoverControls.frame != controlsFrame { slot.hoverControls.frame = controlsFrame }
+        slot.content.setSpokenText(spoken)
         if !slot.panel.isVisible {
             slot.panel.orderFrontRegardless()
             logger.notice("center lyrics shown screen=\(key, privacy: .public) x=\(frame.minX, privacy: .public) w=\(frame.width, privacy: .public)")
@@ -728,6 +763,7 @@ final class MenuBarCenterLyrics {
         for (id, slot) in slots where slot.panel.isVisible && isAnchoringPanel?(slot.content) != true {
             slot.panel.orderOut(nil)
             slot.label.clear()
+            slot.content.setSpokenText(nil)
             forgetPointer(on: id)
             hidden = true
         }
@@ -745,6 +781,8 @@ final class MenuBarCenterLyrics {
         panel.hasShadow = false
         // 明说 false:不设时全透明的像素照样把点击漏给底下,字缝里点不中。
         panel.ignoresMouseEvents = false
+        // App 不在前台时窗口默认不弹提示,而菜单栏上的字恰恰总是在别的 App 里看。
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
@@ -765,6 +803,9 @@ final class MenuBarCenterLyrics {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let menu = event.type == .rightMouseDown || flags.contains(.control)
             self?.onClick?(menu ? .menu : .primary, view, view.convert(event.locationInWindow, from: nil))
+        }
+        content.onAccessibilityPress = { [weak self] view in
+            self?.onClick?(.primary, view, NSPoint(x: -1, y: -1))
         }
         slots[key] = slot
         return slot

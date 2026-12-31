@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -101,11 +100,11 @@ type importIdentity struct {
 }
 
 var (
-	importStemHashRe   = regexp.MustCompile(`~[0-9a-f]{6,8}$`)
-	importTrackNumRe   = regexp.MustCompile(`^\d{1,3}$`)
-	importTrackPrefRe  = regexp.MustCompile(`^\d{1,3}\s*[.)_]\s*`)
-	importStemSplitter = regexp.MustCompile(`\s+[-–—－]\s+`)
-	importStemTightRe  = regexp.MustCompile(`[-–—－]`)
+	importStemHashRe   = lazyRE(`~[0-9a-f]{6,8}$`)
+	importTrackNumRe   = lazyRE(`^\d{1,3}$`)
+	importTrackPrefRe  = lazyRE(`^\d{1,3}\s*[.)_]\s*`)
+	importStemSplitter = lazyRE(`\s+[-–—－]\s+`)
+	importStemTightRe  = lazyRE(`[-–—－]`)
 )
 
 // importIdentityGuesses:这一组可能是哪首歌,按可信程度排:文件里写的(标签、TTML / QRC 的头部、Lyrimuse 自己的文件头),
@@ -174,15 +173,15 @@ func importNormName(s string) string {
 	return loosenEnrichKey(cleanMediaTag(s))
 }
 
-func buildImportLibrary(cache map[string]enrichEntry) importLibrary {
+func buildImportLibrary(cache enrichMap) importLibrary {
 	lib := importLibrary{byTitle: map[string][]int{}, byBareTitle: map[string][]int{}}
-	keys := make([]string, 0, len(cache))
-	for k := range cache {
+	keys := make([]string, 0, cache.size())
+	for k := range cache.keys() {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		e := cache[k]
+		e := cache.at(k)
 		if strings.Count(k, "|") < 2 {
 			continue
 		}
@@ -355,7 +354,7 @@ func importBetter(a, b importPlanItem) bool {
 	return a.ID < b.ID
 }
 
-func planLyricsImport(files []importLyricsFile, trTarget string, cache map[string]enrichEntry) importPlan {
+func planLyricsImport(files []importLyricsFile, trTarget string, cache enrichMap) importPlan {
 	lib := buildImportLibrary(cache)
 	groups := groupImportFiles(files)
 	plan := importPlan{Items: make([]importPlanItem, 0, len(groups))}
@@ -622,7 +621,7 @@ func applyImportBatchLocked(req enrichEditRequest) enrichEditOutcome {
 			}
 			continue
 		}
-		e, ok := enrichCache[it.Key]
+		e, ok := enrichCache.get(it.Key)
 		if !ok || (e.ManualLyrics && !it.Force) {
 			continue
 		}
@@ -657,7 +656,7 @@ func applyImportBatchLocked(req enrichEditRequest) enrichEditOutcome {
 			e.LyricsCredit = c.Credit
 			e.LyricsDecisionApplied = nil
 		}
-		enrichCache[it.Key] = e
+		enrichCache.set(it.Key, e)
 		cancelInFlightEnrichLocked(it.Key)
 		exports = append(exports, it.Key)
 		written++

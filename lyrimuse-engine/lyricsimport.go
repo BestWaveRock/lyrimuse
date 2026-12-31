@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -14,11 +13,11 @@ import (
 )
 
 var (
-	lyricsHeaderArtistRe = regexp.MustCompile(`^\[ar:(.*)\]$`)
-	lyricsHeaderTitleRe  = regexp.MustCompile(`^\[ti:(.*)\]$`)
-	lyricsHeaderAlbumRe  = regexp.MustCompile(`^\[al:(.*)\]$`)
-	lyricsHeaderSourceRe = regexp.MustCompile(`^\[source:(.*)\]$`)
-	lyricsHeaderManualRe = regexp.MustCompile(`^\[manual:1\]$`)
+	lyricsHeaderArtistRe = lazyRE(`^\[ar:(.*)\]$`)
+	lyricsHeaderTitleRe  = lazyRE(`^\[ti:(.*)\]$`)
+	lyricsHeaderAlbumRe  = lazyRE(`^\[al:(.*)\]$`)
+	lyricsHeaderSourceRe = lazyRE(`^\[source:(.*)\]$`)
+	lyricsHeaderManualRe = lazyRE(`^\[manual:1\]$`)
 )
 
 // parsedLyricsFile 是解析一个 .lrc/.yrc 文件后拆出的头部+正文。
@@ -157,14 +156,14 @@ func migrateStaleAppliedDecisions() {
 	}
 	enrichMu.Lock()
 	cleared := 0
-	for k, e := range scope.entries() {
+	for k, e := range scope.entries().all() {
 		d := e.LyricsDecisionApplied
 		if d == nil || d.Winner == "" || d.Winner == e.LyricsSource || e.Lyrics.IsZero() || e.ManualLyrics ||
 			e.LyricsSourceChoice != "" || e.LyricsEntityOrigin != "" || e.Instrumental {
 			continue
 		}
 		e.LyricsDecisionApplied = nil
-		enrichCache[k] = e
+		enrichCache.set(k, e)
 		cleared++
 	}
 	if cleared > 0 {
@@ -262,7 +261,7 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 	if dir == "" {
 		return nil, nil
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := readDirFiles(dir)
 	if err != nil {
 		return nil, nil // 目录还不存在(全新安装,还没导出过任何东西)是正常情况
 	}
@@ -277,11 +276,8 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 		unchanged int
 	}
 	groups := make(map[string]*group)
-	for _, ent := range entries {
-		if ent.IsDir() {
-			continue
-		}
-		name := ent.Name()
+	for _, info := range entries {
+		name := info.Name()
 		// writeLyricsFileAtomic 崩溃/断电时可能留下 `X.lrc.tmp.123456` 这种临时文件,只在
 		// 启动时清一次——导出过程中不能扫(会误删另一轮正在写的临时文件)。不在四个后缀里,
 		// 下面的分组本来也认不出它,清扫只是别让它永远躺在文件夹里。
@@ -303,11 +299,9 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 		}
 		g.files[suffix] = filepath.Join(dir, name)
 		if useState {
-			if info, err := ent.Info(); err == nil {
-				g.infos[suffix] = info
-				if _, same := lyricsFileUnchanged(dir, name, info); same {
-					g.unchanged++
-				}
+			g.infos[suffix] = info
+			if _, same := lyricsFileUnchanged(dir, name, info); same {
+				g.unchanged++
 			}
 		}
 	}
@@ -395,9 +389,9 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 		// 跟播放时查缓存同一个兜底(canonicalEnrichKey 的第一步):旧规则那条已经是另一种带括号写法的不借。
 		// 不这样的话老文件会把一条已经归并好的记录又拆成两条。
 		key := enrichKey(parsed.artist, parsed.title, parsed.album)
-		if _, ok := enrichCache[key]; !ok {
+		if !enrichCache.has(key) {
 			if legacy := legacyOfEnrichKey(key); legacy != key {
-				if le, ok := enrichCache[legacy]; ok && !enrichLegacyClaimedByOther(le, parsed.title) {
+				if le, ok := enrichCache.get(legacy); ok && !enrichLegacyClaimedByOther(le, parsed.title) {
 					key = legacy
 				}
 			}
@@ -415,7 +409,7 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 			return p.body, true
 		}
 
-		e := enrichCache[key] // 不存在时是 enrichEntry{} 零值,TS 自然留 0
+		e := enrichCache.at(key) // 不存在时是 enrichEntry{} 零值,TS 自然留 0
 		// 逐字取哪一份:设置里的主格式那份在就以它为准,不在就按 lyricsWordFormatsAll 的先后取文件夹里有的(比如自己放进来的 .ttml)。
 		wordFormat, hasWordFile := pickImportedWordFile(words, variantBody)
 		if hasWordFile && wordFormat != lyricsWordYRC {
@@ -547,7 +541,7 @@ func importLyricsRun(dir string, persist, cleanTemps bool) (adopted, restored []
 			pinExportRoma(key, &e)
 		}
 		if changed {
-			enrichCache[key] = e
+			enrichCache.set(key, e)
 			enrichDirty = true
 			adopted = append(adopted, key)
 			// 只因正文缺了才补回的(restoreKeys):整组没动过,或补回的正文跟主缓存记的校验值相同,都是引擎自己导出的那一份。

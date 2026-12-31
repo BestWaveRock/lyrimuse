@@ -1203,6 +1203,13 @@ func runDeepLinkTests() {
         expectEqual([link("lyrimuse://debug/overlay-hover"), link("lyrimuse://debug/overlay-hover?at=middle&fade=1"),
                      link("lyrimuse://debug/overlay-hover?opacity=-1"), link("lyrimuse://debug/overlay-hover?opacity=nan")],
                     [nil, nil, nil, nil], "debug: 悬停淡化什么都没带、位置不认、不透明度是负数或不是数的不认")
+        expectEqual([link("lyrimuse://debug/overlay-hover?at=controlsGap&keep=1"), link("lyrimuse://debug/overlay-hover?trigger=controlsonly"),
+                     link("lyrimuse://debug/overlay-hover?at=text&trigger=lyricsAndControls")],
+                    [.debug(.overlayHover(at: .controlsgap, keep: true)), .debug(.overlayHover(at: nil, trigger: .controlsOnly)),
+                     .debug(.overlayHover(at: .text, trigger: .lyricsAndControls))],
+                    "debug: 指针从上一个点移到两颗按钮之间、换播放控制触发区域")
+        expectEqual([link("lyrimuse://debug/overlay-hover?keep=1"), link("lyrimuse://debug/overlay-hover?at=text&trigger=buttons")],
+                    [nil, nil], "debug: 只带 keep、触发区域不认的不认")
         expectEqual([link("lyrimuse://debug/overlay-place?mode=bottomcenter"), link("lyrimuse://debug/overlay-place?screen=Next"),
                      link("lyrimuse://debug/overlay-place?mode=free&screen=next")],
                     [.debug(.overlayPlace(mode: .bottomCenter)), .debug(.overlayPlace(mode: nil, nextScreen: true)),
@@ -1232,6 +1239,14 @@ func runDeepLinkTests() {
                      link("lyrimuse://debug/touchbar-typing?state=auto")],
                     [.debug(.touchBarTyping(override: true)), .debug(.touchBarTyping(override: false)),
                      .debug(.touchBarTyping(override: nil))], "debug: 触控栏当作在 / 不在输入框里、交还")
+        expectEqual([link("lyrimuse://debug/touchbar-front-app?bundle=com.colliderli.iina"), link("lyrimuse://debug/touchbar-front-app?bundle=AUTO"),
+                     link("lyrimuse://debug/touchbar-front-app"), link("lyrimuse://debug/touchbar-front-app?bundle=")],
+                    [.debug(.touchBarFrontApp(override: "com.colliderli.iina")), .debug(.touchBarFrontApp(override: nil)), nil, nil],
+                    "debug: 触控栏把前台当作某个 App、交还,没带不认")
+        expectEqual([link("lyrimuse://debug/touchbar-collapse-apps?bundles=a.b,c.d"), link("lyrimuse://debug/touchbar-collapse-apps?bundles="),
+                     link("lyrimuse://debug/touchbar-collapse-apps"), link("lyrimuse://debug/touchbar-collapse-apps?bundles=a.b,")],
+                    [.debug(.touchBarCollapseApps(bundles: ["a.b", "c.d"])), .debug(.touchBarCollapseApps(bundles: [])), nil, nil],
+                    "debug: 触控栏指定 App 名单整份换掉、清空,没带和带空项不认")
         expectEqual([link("lyrimuse://debug/touchbar-pause-collapse?delay=20"), link("lyrimuse://debug/touchbar-pause-collapse?delay=60&on=1"),
                      link("lyrimuse://debug/touchbar-pause-collapse?on=0")],
                     [.debug(.touchBarPauseCollapse(on: nil, delaySecs: 20)), .debug(.touchBarPauseCollapse(on: true, delaySecs: 60)),
@@ -1252,7 +1267,15 @@ func runDeepLinkTests() {
                      .debug(.liveActivity(.showAgain)), .debug(.liveActivity(.notice(.systemOff))), .debug(.liveActivity(.notice(.dismissed))),
                      .debug(.liveActivity(.notice(.needsWindow))), .debug(.liveActivity(.notice(.overlap))),
                      .debug(.liveActivity(.notice(nil)))], "debug: 实时活动给不给用、开关、手动关掉、重新显示、固定提示")
-        expectEqual(["", "?offer=maybe", "?on=yes", "?act=start", "?notice=none", "?offer=on&on=1"]
+        expectEqual(["card=list", "lines=7", "pill=wide", "pill-width=80"].map { link("lyrimuse://debug/live-activity?" + $0) },
+                    [.debug(.liveActivity(.card(.list))), .debug(.liveActivity(.lines(7))), .debug(.liveActivity(.pill(.init(style: .wide)))),
+                     .debug(.liveActivity(.pillWidth(80)))],
+                    "debug: 实时活动换样式、行数、胶囊、胶囊宽度")
+        expectEqual(["pill=cover-wave", "wave=0", "wave=3", "wave=auto"].map { link("lyrimuse://debug/live-activity?" + $0) },
+                    [.debug(.liveActivity(.pill(LiveActivityPillPreset.native.sides))), .debug(.liveActivity(.wave(0))), .debug(.liveActivity(.wave(3))), .debug(.liveActivity(.wave(nil)))],
+                    "debug: 实时活动胶囊自选左右、音浪层数")
+        expectEqual(["", "?offer=maybe", "?on=yes", "?act=start", "?notice=none", "?offer=on&on=1", "?card=x", "?lines=4", "?pill=x", "?pill-width=0", "?pill-width=119", "?pill-width=a", "?pill=cover-cover", "?wave=4", "?wave=x",
+                     "?pill=wide&pill-width=80", "?card=list&lines=3"]
                         .map { link("lyrimuse://debug/live-activity" + $0) }.allSatisfy { $0 == nil }, true,
                     "debug: 实时活动没带、认不出、一次带两项都不认")
         expectEqual(["on=1", "on=0", "dock=1", "dock=0", "low-power=on", "low-power=OFF", "low-power=auto", "render=1"]
@@ -1925,8 +1948,12 @@ func runDeepLinkTests() {
                      sourceHas(idleResumeHandler, "\"playerID\": p.currentPlayerID ?? \"\",")],
                     [true, true, true, true, true], "debug 控制 expect: 喜欢、跳转、音量发之前先核当前播放器,debug/state 报同一个 id")
         expectEqual(link("lyrimuse://debug/seek?seconds=99.7"), .debug(.seek(seconds: 99.7)), "debug: 跳转")
-        expectEqual([link("lyrimuse://debug/seek?seconds=-1"), link("lyrimuse://debug/seek"), link("lyrimuse://debug/seek?seconds=nan")]
-                        .allSatisfy { $0 == nil }, true, "debug: 跳转负数、没带、不是数都认不出")
+        expectEqual([link("lyrimuse://debug/seek?seconds=-1"), link("lyrimuse://debug/seek"), link("lyrimuse://debug/seek?seconds=nan"),
+                     link("lyrimuse://debug/seek?seconds=1e20"), link("lyrimuse://debug/seek?seconds=86401")]
+                        .allSatisfy { $0 == nil }, true, "debug: 跳转负数、没带、不是数、超过一天都认不出")
+        expectEqual(link("lyrimuse://debug/seek?seconds=86400"), .debug(.seek(seconds: 86_400)), "debug: 跳转最多一天")
+        expectEqual(link("lyrimuse://debug/simulate?title=T&duration=1e20&position=1e20&playing-duration=1e20"),
+                    link("lyrimuse://debug/simulate?title=T"), "debug: 模拟的时长、位置离谱的当没带,不进换算")
         for leg in ["apple-music-script", "spotify-script", "kaset-script", "player-file", "foobar-slider", "cog-slider", "cog-playlist"] {
             expectEqual(link("lyrimuse://debug/knockout?leg=\(leg)&on=0").map { "\($0)" }?.contains("knockout") ?? false, true,
                         "debug: 拔腿开关认得 \(leg)")
@@ -2170,7 +2197,7 @@ func runDeepLinkTests() {
                 .components(separatedBy: "if s.").dropFirst().map { String($0.prefix { $0.isLetter }) }
             expectEqual([typed.count >= 15, typed.filter { !keys.contains("Keys.\($0),") } == []], [true, true],
                         "debug/restore: 还原时设回去的每个开关,退出时那份键单里都有")
-            expectEqual((theme + layout + ["overlayFadeOnHover", "overlayHoverOpacity", "classicOverlayEnabled"])
+            expectEqual((theme + layout + ["overlayFadeOnHover", "overlayHoverOpacity", "overlayHoverControlsTrigger", "classicOverlayEnabled"])
                             .filter { !keys.contains("Keys.\($0),") }, [],
                         "debug/restore: 换主题、改排版、开淡化写的每个键都连存没存过一起记下")
             let quit = sourceBody("func applicationShouldTerminate(_ sender: NSApplication)", in: source("lyrimuse/AppDelegate.swift"))
@@ -2685,6 +2712,8 @@ func runDeepLinkTests() {
             .debug(.notchLyricsColor(color: .custom, hex: "#FF8000FF")), .debug(.notchLyricsColor(color: .rainbow, hex: nil)),
             .debug(.notchLyricsColor(color: .accent, hex: "")),
             .debug(.touchBarTyping(override: true)), .debug(.touchBarTyping(override: false)), .debug(.touchBarTyping(override: nil)),
+            .debug(.touchBarFrontApp(override: "com.colliderli.iina")), .debug(.touchBarFrontApp(override: nil)),
+            .debug(.touchBarCollapseApps(bundles: ["a.b", "c.d"])), .debug(.touchBarCollapseApps(bundles: [])),
             .debug(.touchBarPauseCollapse(on: nil, delaySecs: 30)), .debug(.touchBarPauseCollapse(on: true, delaySecs: 60)),
             .debug(.touchBarPauseCollapse(on: false, delaySecs: nil)),
             .debug(.touchBarHideCollapseKey(on: true)), .debug(.touchBarHideCollapseKey(on: false)),
@@ -2692,6 +2721,8 @@ func runDeepLinkTests() {
             .debug(.liveActivity(.offer(true))), .debug(.liveActivity(.offer(false))), .debug(.liveActivity(.offer(nil))),
             .debug(.liveActivity(.enabled(true))), .debug(.liveActivity(.enabled(false))), .debug(.liveActivity(.dismiss)),
             .debug(.liveActivity(.showAgain)), .debug(.liveActivity(.notice(.systemOff))), .debug(.liveActivity(.notice(nil))),
+            .debug(.liveActivity(.card(.focus))), .debug(.liveActivity(.lines(3))), .debug(.liveActivity(.pill(.init(style: .lyricsAndSecondary)))), .debug(.liveActivity(.pill(LiveActivityPillPreset.waveAndLyrics.sides))),
+            .debug(.liveActivity(.wave(1))), .debug(.liveActivity(.wave(nil))),
             .debug(.dockProgress(.enabled(true))), .debug(.dockProgress(.enabled(false))), .debug(.dockProgress(.showInDock(true))),
             .debug(.dockProgress(.showInDock(false))), .debug(.dockProgress(.lowPower(true))), .debug(.dockProgress(.lowPower(false))),
             .debug(.dockProgress(.lowPower(nil))), .debug(.dockProgress(.render)),
@@ -2845,6 +2876,8 @@ func runDeepLinkTests() {
             .debug(.overlayText(opacity: 0.5, color: "custom", stroke: true, strokeWidth: .standard)),
             .debug(.overlayControls(.init(show: false, adjust: true))),
             .debug(.overlayHover(at: .controls)), .debug(.overlayHover(at: .outside, fade: false, opacity: 0)),
+            .debug(.overlayHover(at: .controlsseam, keep: true)), .debug(.overlayHover(at: nil, trigger: .controlsOnly)),
+            .debug(.overlayHover(at: .controlsedge, fade: true, opacity: 0.2, keep: true, trigger: .lyricsAndControls)),
             .debug(.overlayPlace(mode: .topCenter)), .debug(.overlayPlace(mode: nil, nextScreen: true)),
             .debug(.overlayDrag(.begin)), .debug(.overlayDrag(.move, dx: -3.5, dy: 20)),
             .debug(.overlayDrag(.drop, dx: 1, movesPointer: false)),

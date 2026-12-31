@@ -8,11 +8,9 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -76,7 +74,7 @@ var enrichKeyVersionWordTokens = []string{"ver", "solo", "size"}
 
 // 只匹配**结尾**的一组括号。中间出现的括号不动:那种位置的括号更可能是歌名本身的一部分,
 // 而结尾括号在各家曲库里几乎专门用来挂译名/版本标注。半角全角、圆括号方括号方头括号都收。
-var enrichKeyTrailingBracket = regexp.MustCompile(`\s*[（(\[【]([^）)\]】]*)[）)\]】]\s*$`)
+var enrichKeyTrailingBracket = lazyRE(`\s*[（(\[【]([^）)\]】]*)[）)\]】]\s*$`)
 
 // enrichKey 是歌词缓存 key 的唯一构造点。所有会往 enrichCache 里写/查的地方都必须走它
 // (trackEnrichment / 专辑预取 / 从 lyrics 文件导入),漏掉一处就会重新长出重复条目。查不到时的兜底见 canonicalEnrichKey。
@@ -93,9 +91,7 @@ func legacyEnrichKey(artist, title, album string) string {
 
 // legacyOfEnrichKey:一条缓存 key 按旧规则算出来的样子(歌名里的时长变体位「~durN」照留);切不出三段时原样返回。按 key 记忆化。
 func legacyOfEnrichKey(key string) string {
-	legacyKeyMemoMu.RLock()
-	v, ok := legacyKeyMemo[key]
-	legacyKeyMemoMu.RUnlock()
+	v, ok := legacyKeyMemo.get(key)
 	if ok {
 		return v
 	}
@@ -109,19 +105,11 @@ func legacyOfEnrichKey(key string) string {
 		a, t, al := splitEnrichKey(v)
 		v = a + "|" + t + suffix + "|" + al
 	}
-	legacyKeyMemoMu.Lock()
-	if len(legacyKeyMemo) >= looseKeyMemoMax {
-		legacyKeyMemo = map[string]string{}
-	}
-	legacyKeyMemo[key] = v
-	legacyKeyMemoMu.Unlock()
+	legacyKeyMemo.put(key, v)
 	return v
 }
 
-var (
-	legacyKeyMemoMu sync.RWMutex
-	legacyKeyMemo   = map[string]string{}
-)
+var legacyKeyMemo = newTextMemo(looseKeyMemoMax)
 
 // enrichLegacyClaimedByOther:旧规则那条条目已经是另一种带括号写法的(播放器原样报的歌名记在 Reported 里,跟 title 去括号后
 // 相同、本身不同,而且 title 不在其中):「Song (#11)」不借「Song (#6)」放出来的那条。没记过原样写法的不算。纯函数。
@@ -406,9 +394,9 @@ func staleExportKeys(newKey, winnerKey string, olds []string) []string {
 
 // planEnrichKeyMigration 把当前缓存里的 key 按归一化结果分组,返回"新 key → 这一组的旧
 // key(已排序)"。纯函数,好测;真正改内存/删文件的是下面的 migrateEnrichKeys。
-func planEnrichKeyMigration(cache map[string]enrichEntry) map[string][]string {
+func planEnrichKeyMigration(cache enrichMap) map[string][]string {
 	buckets := map[string][]string{}
-	for k := range cache {
+	for k := range cache.keys() {
 		artist, title, album := splitEnrichKey(k)
 		if artist == "" && title == "" && album == "" {
 			buckets[k] = append(buckets[k], k) // 拆不出三段的畸形 key,原样留着别动
@@ -432,7 +420,7 @@ func planEnrichKeyMigration(cache map[string]enrichEntry) map[string][]string {
 		}
 		var keep []string
 		for _, k := range buckets[vnk] {
-			if slices.ContainsFunc(buckets[base], func(b string) bool { return variantFoldsIntoBase(cache[k], cache[b]) }) {
+			if slices.ContainsFunc(buckets[base], func(b string) bool { return variantFoldsIntoBase(cache.at(k), cache.at(b)) }) {
 				buckets[base] = append(buckets[base], k)
 				folded[k] = true
 			} else {
@@ -486,7 +474,7 @@ func planEnrichKeyMigration(cache map[string]enrichEntry) map[string][]string {
 // nk 恰好等于组内某个旧 key 本身、但那条 entry 时长又跟其它成员冲突时("这个名字该归
 // 谁"三方打架的边界情况),直接放弃整组合并 —— 宁可这一轮什么都不合并,也不要把冲突的
 // 那条错塞进本该属于别人的名字里。
-func splitByDuration(cache map[string]enrichEntry, nk string, ks []string) (merge, standalone []string) {
+func splitByDuration(cache enrichMap, nk string, ks []string) (merge, standalone []string) {
 	if len(ks) == 1 {
 		return ks, nil
 	}
@@ -494,13 +482,13 @@ func splitByDuration(cache map[string]enrichEntry, nk string, ks []string) (merg
 	sort.Strings(sorted)
 	anchor := sorted[0]
 	for _, k := range sorted[1:] {
-		if betterEnrichEntry(cache[k], cache[anchor], k, anchor) {
+		if betterEnrichEntry(cache.at(k), cache.at(anchor), k, anchor) {
 			anchor = k
 		}
 	}
-	anchorDur := cache[anchor].DurationSecs
+	anchorDur := cache.at(anchor).DurationSecs
 	for _, k := range sorted {
-		if durationMismatch(anchorDur, cache[k].DurationSecs) {
+		if durationMismatch(anchorDur, cache.at(k).DurationSecs) {
 			if k == nk {
 				return nil, ks
 			}
@@ -545,18 +533,18 @@ func enrichKeyDurationVariant(key string, n int) string {
 // 消歧变体位:遇到时长兼容的就复用,遇到空位就停在那里当新 key。8 个变体位都跟当前时长
 // 冲突(几乎不可能:同一个标题下同时存在 8 种互不相容时长的"重名录音")才放弃消歧、退回
 // 原 key —— 宁可退化回旧行为(会覆盖),不要无限增殖变体位。
-func resolveEnrichKeyForDuration(cache map[string]enrichEntry, key string, durationSecs float64) (string, enrichEntry, bool) {
-	if e, ok := cache[key]; !ok || !durationMismatch(e.DurationSecs, durationSecs) {
+func resolveEnrichKeyForDuration(cache enrichMap, key string, durationSecs float64) (string, enrichEntry, bool) {
+	if e, ok := cache.get(key); !ok || !durationMismatch(e.DurationSecs, durationSecs) {
 		return key, e, ok
 	}
 	for n := 2; n <= maxEnrichKeyDurationVariants; n++ {
 		vk := enrichKeyDurationVariant(key, n)
-		e, ok := cache[vk]
+		e, ok := cache.get(vk)
 		if !ok || !durationMismatch(e.DurationSecs, durationSecs) {
 			return vk, e, ok
 		}
 	}
-	return key, cache[key], true
+	return key, cache.at(key), true
 }
 
 // migrateEnrichKeys 把存量缓存迁到归一化 key 上,并清掉合并后不再对应任何条目的导出文件。
@@ -577,16 +565,16 @@ func migrateEnrichKeys() {
 // backupEnrichKeyMergeGroups 把这一次要合并的组(不止一条的)原样写到 `<缓存>.keynorm-<时间>.bak`。
 // 没有要合并的组(只改名)不写。调用方持 enrichMu。
 func backupEnrichKeyMergeGroups(groups map[string][]string) error {
-	losers := map[string]enrichEntry{}
+	losers := newEnrichMap(0)
 	for _, olds := range groups {
 		if len(olds) < 2 {
 			continue
 		}
 		for _, k := range olds {
-			losers[k] = enrichCache[k]
+			losers.set(k, enrichCache.at(k))
 		}
 	}
-	if len(losers) == 0 {
+	if losers.size() == 0 {
 		return nil
 	}
 	data, err := json.Marshal(losers)
@@ -597,7 +585,7 @@ func backupEnrichKeyMergeGroups(groups map[string][]string) error {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return err
 	}
-	log.Printf("enrich key migration: backed up %d entries about to be merged to %s", len(losers), filepath.Base(path))
+	log.Printf("enrich key migration: backed up %d entries about to be merged to %s", losers.size(), filepath.Base(path))
 	return nil
 }
 
@@ -632,7 +620,7 @@ func applyEnrichKeyMigration() bool {
 					warnf("enrich key migration: backup failed (%v), aborting", err)
 					return false
 				}
-				log.Printf("enrich key migration: backed up %d entries to %s", len(enrichCache), filepath.Base(backup))
+				log.Printf("enrich key migration: backed up %d entries to %s", enrichCache.size(), filepath.Base(backup))
 			}
 		} else if err == nil {
 			// 最初那份已经在了(不覆盖它),这一次的合并另留一份:只存这一次要并到一起的那几组,每次各留各的 ——
@@ -644,30 +632,30 @@ func applyEnrichKeyMigration() bool {
 		}
 	}
 
-	merged := make(map[string]enrichEntry, len(groups))
+	merged := newEnrichMap(len(groups))
 	stale := map[string]bool{} // 需要删掉导出文件的旧 key
 	renamed, mergedAway := 0, 0
 	for nk, olds := range groups {
 		winnerKey := olds[0]
 		for _, k := range olds[1:] {
-			if betterEnrichEntry(enrichCache[k], enrichCache[winnerKey], k, winnerKey) {
+			if betterEnrichEntry(enrichCache.at(k), enrichCache.at(winnerKey), k, winnerKey) {
 				winnerKey = k
 			}
 		}
-		e := enrichCache[winnerKey]
+		e := enrichCache.at(winnerKey)
 		for _, k := range olds {
 			if k == winnerKey {
 				continue
 			}
-			e = mergePeripheralInto(e, enrichCache[k])
+			e = mergePeripheralInto(e, enrichCache.at(k))
 			mergedAway++
 			// 说"丢掉哪条、留下哪条",不写成 "merging X into N":落选条目的 key 常常**正好
 			// 等于**归一化后的 N(带译名的那条胜出时必然如此),那样打出来两边字符串一模一样,
 			// 看着像个空操作。
 			log.Printf("enrich key migration: dropping %q (source=%s score=%d) in favour of %q",
-				k, enrichCache[k].LyricsSource, enrichCache[k].LyricsScore, winnerKey)
+				k, enrichCache.at(k).LyricsSource, enrichCache.at(k).LyricsScore, winnerKey)
 		}
-		merged[nk] = e
+		merged.set(nk, e)
 		if winnerKey != nk {
 			renameDecisionSidecar(winnerKey, nk) // 判决明细跟着 key 走(decisionstore.go);被并掉的留给启动清理
 		}
@@ -698,7 +686,7 @@ func applyEnrichKeyMigration() bool {
 	}
 
 	log.Printf("enrich key migration: %d entries -> %d (%d renamed, %d merged away, %d stale files removed)",
-		len(merged)+mergedAway, len(merged), renamed, mergedAway, removedFiles)
+		merged.size()+mergedAway, merged.size(), renamed, mergedAway, removedFiles)
 	enrichCache = merged
 	canonicalMemoReset()
 	enrichDirty = true
